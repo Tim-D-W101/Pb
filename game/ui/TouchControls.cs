@@ -843,10 +843,36 @@ public partial class TouchControls : CanvasLayer
             return;
         }
 
-        float perCm = _settings.TouchLookDegPerCm * (Aiming ? _def.Aim.LookScale : 1f);
+        float perCm = _settings.TouchLookDegPerCm * (Aiming ? _def.Aim.LookScale : 1f) * AimHelp();
         Vector2 degrees = (relative / (_mm * 10f) * perCm).LimitLength(_def.MaxStep_deg);
         // Dragging right turns you right (yaw goes down), dragging up looks up.
         _player.Turn(-Mathf.DegToRad(degrees.X), -Mathf.DegToRad(degrees.Y));
+    }
+
+    /// <summary>
+    /// Aim help (Settings; on at first): how much slower a drag turns you just now. While the crosshair's on an opponent
+    /// still in, or within the data's radius of one, in range and in sight (nothing of the level between your eyes and
+    /// where the widened line met them), the data's share of the look's speed; anywhere else, all of it. Your own drag
+    /// is slowed and nothing more: no pull, and the ball goes where you've aimed it.
+    /// </summary>
+    private float AimHelp()
+    {
+        TouchAimHelpDef help = _def.AimHelp;
+        PlayerState you = _player.State;
+        if (!_settings.TouchAimHelp || !you.Alive || !_sim.IsLive || you.OnLadder)
+        {
+            return 1f;
+        }
+
+        System.Numerics.Vector3 eye = you.EyePosition;
+        System.Numerics.Vector3 far = eye + Pb.Sim.Core.ViewAngles.Forward(_player.AimYaw, _player.AimPitch) * help.Range_m;
+        if (!_sim.Receivers.SweepSphere(eye, far, help.Radius_m, _sim.Tick, you.Id, out HitboxHit hit) || !PlayerHitboxes.IsPlayer(hit.ReceiverId) ||
+            _sim.FindPlayer(PlayerHitboxes.PlayerIdOf(hit.ReceiverId)) is not { Alive: true } other || other.Team == you.Team)
+        {
+            return 1f;
+        }
+
+        return _sim.Collision.SweepSphere(eye, hit.Point, 0f, out SweepHit wall) && wall.T < 0.98f ? 1f : help.LookScale;
     }
 
     /// <summary>The stick's push (x right, y forward), and whether it's out past its ring (sprinting).</summary>

@@ -2094,3 +2094,15 @@ blocking the shot, and a server's checks all see ordinary pulls. Off, a held FIR
 mouse button is). The touch demo holds FIRE for a second and counts the balls (most of the pulls, no more than them),
 then turns the setting off and counts one.
 
+### 20.5 Aim help by touch (as built, M7.5)
+
+`TouchControls.Look` scales a drag by `AimHelp()`: `touch.aimHelp.lookScale` while a ball of `radius_m` swept along
+your aim (`PlayerController.AimYaw` / `AimPitch`, from your eyes, out to `range_m`) first meets an opponent still in
+(`HitReceivers.SweepSphere`, the sweep paint is tested by, with a wider ball) and nothing of the level lies between your
+eyes and where it met them; otherwise 1. It multiplies with AIM's own slowing. That's all it does: the look is slower
+to leave a target, and nothing turns it toward one; the command's aim and the ball are as you left them, so a server
+sees nothing but a steadier hand. `GameSettings.TouchAimHelp`, on at first and for settings saved before it; a mouse
+and a pad's stick are untouched. The touch demo makes the same half-millimetre drag with the crosshair on an opponent
+(it must turn the data's share of the full amount, within 12 %), off them (all of it) and on them with the setting off
+(all of it).
+
