@@ -48,8 +48,8 @@ In a round the screen is mostly the game. What's always there (the **Minimal** l
   drawn there until you do); push it the way you want to go. Push it out past its ring to sprint.
 - **Looking:** drag anywhere on the right that isn't a button. Dragging on **FIRE** while you hold it turns you too, so
   you can follow what you're shooting at.
-- **FIRE**, **AIM** and **JUMP** by your right thumb. **AIM** is a tap to aim and a tap to stop: the view closes in a
-  little and turns slower, for a careful shot.
+- **FIRE**, **AIM** and **JUMP** by your right thumb. **Hold FIRE to keep firing**; a tap is one ball. **AIM** is a tap
+  to aim and a tap to stop: the view closes in a little and turns slower, for a careful shot.
 - **Crouching:** put a finger on **JUMP** and draw it down (the little arrow under the button). The button then says
   **STAND**: tap it to get up. Drawn down while you sprint, you slide and end up crouched. A plain tap on JUMP jumps.
 - **Pause** (the two bars) and **···** in the top corner, with your paint and air beside them: the loader and how many
@@ -87,6 +87,8 @@ In **Settings, Controls** (at the top on a phone):
   GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES, VIEW and CHAT along the top), a ring where the stick waits,
   and the big paint and air panel.
 - how fast dragging turns you, how big the buttons are and how see-through, and **Left-handed**, which swaps the sides;
+- **Hold FIRE to keep firing**, on at first: the game pulls the trigger for you, seven times a second, while you hold
+  the button. Off, a held button is one ball and every ball needs its own tap.
 - **Tap to fire**: a quick tap on the looking side fires a ball. **Auto-fire**: the game fires for you while your
   crosshair is on an opponent you can see within 30 m. Both are off until you turn them on.
 

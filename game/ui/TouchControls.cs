@@ -59,6 +59,9 @@ public partial class TouchControls : CanvasLayer
 
         /// <summary>On JUMP: the swipe has done its job, so lifting does nothing more.</summary>
         public bool Swiped;
+
+        /// <summary>On a button: how long it's been held, in the sim's time (s); the trigger's pulls are timed by it.</summary>
+        public float Held;
     }
 
     /// <summary>A button where it's drawn this frame.</summary>
@@ -150,6 +153,9 @@ public partial class TouchControls : CanvasLayer
 
     /// <summary>The layout in use (Settings, Controls).</summary>
     public TouchLayoutDef LayoutInUse => _layout ?? _def.LayoutOf(_settings.TouchLayout);
+
+    /// <summary>The touch controls' data (presentation.jsonc's touch), for the demo.</summary>
+    public TouchDef Def => _def;
 
     /// <summary>Playing by touch now: the player takes its moves, buttons and look from here.</summary>
     public bool InControl => _active && !_suspended && !OnlyTop;
@@ -554,7 +560,21 @@ public partial class TouchControls : CanvasLayer
             // JUMP with a swipe acts as it's swiped or let go, not while it's held.
             if (f.Role == Role.Button && f.Button is { } spot && !(spot.Def.Id == "jump" && SwipeToCrouch))
             {
-                held |= ButtonFor(spot.Def.Id);
+                InputButtons button = ButtonFor(spot.Def.Id);
+                // A held FIRE (Settings; on at first) is the trigger pulled and let go at the data's rate, the first pull
+                // as the finger lands: the marker's semi-automatic fires once a pull, and its ramping wants pulls too.
+                if (button == InputButtons.Fire && _settings.TouchHoldFire)
+                {
+                    float period = 1f / _def.HoldFire.Pulls_hz;
+                    bool pulled = f.Held % period < period * 0.5f;
+                    f.Held += _sim.Dt;
+                    if (!pulled)
+                    {
+                        continue;
+                    }
+                }
+
+                held |= button;
             }
         }
 

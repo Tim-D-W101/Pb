@@ -110,9 +110,11 @@ public partial class SettingsMenu : VBoxContainer
         page.AddChild(UiKit.SliderRow("Button opacity", touch.OpacityRange[0], touch.OpacityRange[1], 0.05, _settings.TouchOpacity,
             v => Set(() => _settings.TouchOpacity = (float)v), v => $"{v * 100:0}%"));
         page.AddChild(UiKit.CheckRow("Left-handed", _settings.TouchLeftHanded, on => Set(() => _settings.TouchLeftHanded = on)));
+        page.AddChild(UiKit.CheckRow("Hold FIRE to keep firing", _settings.TouchHoldFire, on => Set(() => _settings.TouchHoldFire = on)));
         page.AddChild(UiKit.CheckRow("Tap to fire", _settings.TouchTapFire, on => Set(() => _settings.TouchTapFire = on)));
         page.AddChild(UiKit.CheckRow("Auto-fire", _settings.TouchAutoFire, on => Set(() => _settings.TouchAutoFire = on)));
-        page.AddChild(UiKit.Body($"Tap to fire: a quick tap on the looking side fires a ball. Auto-fire: fires for you while your crosshair is on an opponent within {touch.AutoFire.Range_m:0} m.",
+        page.AddChild(UiKit.Body($"Hold FIRE: keeps pulling the trigger while you hold it (off: one ball a touch). Tap to fire: a quick tap on the looking side fires a ball. " +
+                                 $"Auto-fire: fires for you while your crosshair is on an opponent within {touch.AutoFire.Range_m:0} m.",
             16, UiKit.Dim, wrap: true));
     }
 

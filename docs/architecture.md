@@ -2081,3 +2081,16 @@ briefing was built: a person's flag or escort round never started (Phase 5 to M7
 attackers' side (the VIP's name through `nameOf`, the ways out from `ObjectiveState.CountingExits`), the VIP yourself, or
 defending. `LevelMain` builds the card in a bot match too and frees it unseen, so every mode and objective CI plays
 proves its card.
+
+### 20.4 A held FIRE keeps firing by touch (as built, M7.4)
+
+`TouchControls.TakeButtons`: while a finger is on FIRE and `GameSettings.TouchHoldFire` is on (it is at first, and for
+settings saved before the choice), the command's `Fire` is held for the first half of each `1 / touch.holdFire.pulls_hz`
+and let go for the second, timed from the finger's landing in the sim's own time (`Finger.Held`, a tick's length a
+call), so the first pull is the touch itself and a quick tap is still one ball. The sim sees a trigger pulled seven
+times a second: in semi-automatic that's seven balls a second, under the marker's cap of 10.5; in ramping mode it's
+above the 5 a second that ramping needs. Nothing else changes: the loader, the air, the cap, a refill or a sprint
+blocking the shot, and a server's checks all see ordinary pulls. Off, a held FIRE is one pull, as it was (and as a held
+mouse button is). The touch demo holds FIRE for a second and counts the balls (most of the pulls, no more than them),
+then turns the setting off and counts one.
+
