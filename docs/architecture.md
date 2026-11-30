@@ -1976,3 +1976,13 @@ Tim's complaint from his phone: too many controls, and they take over the screen
   Classic, Phase 6's steps. `--touch-shots=DIR` saves the screen at each step, at the window's own size (Movie Maker
   films at the project's 1600 × 900, whatever the window). CI runs Minimal at three phone shapes and Classic at one;
   `SettingsTests` covers the new settings and a Phase 6 file.
+
+### 20.3 Capture the flag's and VIP escort's briefings (as built, M7.3)
+
+`RoundScreens.Goal(mode, objective, you, nameOf)` writes the goal for all four objectives; it had only retrieve's and
+hold's, and capture the flag and VIP escort fell into hold's (`objective.Room!`, null for them), which threw as the
+briefing was built: a person's flag or escort round never started (Phase 5 to M7.1). Capture the flag's lines come from
+`FlagRules` (what sends a flag home, whether yours must be home to capture); VIP escort's depend on `you`: on the
+attackers' side (the VIP's name through `nameOf`, the ways out from `ObjectiveState.CountingExits`), the VIP yourself, or
+defending. `LevelMain` builds the card in a bot match too and frees it unseen, so every mode and objective CI plays
+proves its card.

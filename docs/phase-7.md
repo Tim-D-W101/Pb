@@ -99,7 +99,13 @@ come later if it's wanted.
 
 ## C. Improvements (M7.3 on)
 
-Picked after A and B, each its own small pull request with a note of why. Already found while working on A, for that list:
+Picked after A and B, each its own small pull request with a note of why. Found while working on A, for that list:
+
+- **Capture the flag and VIP escort couldn't be started by a person (M7.3, fixed straight after A, out of turn).** The
+  briefing card had no words for their goal and threw as it was built, so the round stopped with "The round couldn't
+  start" (before Phase 6, a grey screen). It has been so since the two modes were added in Phase 5: every CI run of them
+  is a bot match or a demo, which skips the card. It's a fix of a few lines to two whole modes, on a computer and a
+  phone alike, so it didn't wait behind the camera.
 
 - **Holding FIRE fires one ball.** The marker starts in semi-automatic, one ball a pull, and on a touch screen a held
   button is one pull: to keep firing you must tap FIRE several times a second (a mouse button is easier to click fast

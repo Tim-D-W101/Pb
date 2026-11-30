@@ -138,6 +138,52 @@ that ··· opens.
 
 M7.2: the third-person camera.
 
+## M7.3 (C) — Capture the flag and VIP escort start again
+
+**Branch:** `claude/eager-cannon-c05kkv-briefings` (on M7.1)
+
+Done out of turn, straight after A: it's a few lines, and without it two modes can't be played at all.
+
+### What was wrong
+
+Picking **Capture the flag** or **VIP escort** and pressing Start ended in "The round couldn't start:
+NullReferenceException" (since Phase 6; before that, a grey screen), on a computer and a phone alike, alone or with
+others. The briefing card writes out the round's goal, and it had words for retrieve and hold only: for the two newer
+objectives it fell into hold's and asked for a room that isn't there. It has been so since the modes were added in
+Phase 5. Nothing caught it because every run of those modes in CI is a bot match or a demo, and those skip the card.
+
+### What was built
+
+- **The two briefings.** Capture the flag: where the flags are, taking theirs home, that a carrier can't sprint and
+  drops it when hit, what sends a fallen flag home (from the rules' own values), and that time up is nobody's win. VIP
+  escort, by which side you're on: who your VIP is and which ways out count (the far ones), or that you're the VIP, or
+  that it's theirs to stop.
+- **Bot matches build the card too** (unseen), so CI's bot matches in every mode and objective now fail if a card can't
+  be built.
+
+![Capture the flag's briefing](phase-7/c1-flag-briefing.jpg)
+
+![VIP escort's briefing: who the VIP is, and the ways out that count](phase-7/c1-escort-briefing.jpg)
+
+### How to run it
+
+```bash
+godot --path game res://scenes/Level.tscn -- --mode=teams --size=4 --objective=flag       # or --objective=escort
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Before | `--mode=teams --size=4 --objective=flag` (and `escort`), headless, on Phase 6's build and on M7.1: "The round couldn't start: System.NullReferenceException … RoundScreens.Goal", exit 1. |
+| After | Both reach their briefing and wait for Start (pictures above, drawn on a computer). |
+| Bot matches, each now building its card | Capture the flag, VIP escort, retrieve and hold (3 v 3 on Oxbarrow Works) pass; CI runs these and the rest of its bot matches. |
+
+### Known issues
+
+- The round tour (`--round-tour`) and the menus' own smoke test still don't start a flag or escort round as a person
+  does; the bot matches' card is the check.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
