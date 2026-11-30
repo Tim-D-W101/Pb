@@ -49,10 +49,14 @@ public sealed class MarkingPainter
         _pixels = new byte[_size * _size * 2];
     }
 
-    public ImageTexture Paint()
+    /// <param name="ahead">
+    /// Painted ahead of the dressing (<see cref="PaintAhead"/>): the cells take their turns with the other pictures
+    /// being painted, where painted in place they have every core.
+    /// </param>
+    public Pixels Paint(bool ahead = false)
     {
         // Each cell from its own seed into its own part of the atlas: painted side by side on the cores (M5.8).
-        System.Threading.Tasks.Parallel.For(0, Columns * Columns, cell =>
+        System.Threading.Tasks.Parallel.For(0, Columns * Columns, ahead ? PaintAhead.Parts : new System.Threading.Tasks.ParallelOptions(), cell =>
         {
             Func<float, float, float>? shape = cell switch
             {
@@ -70,9 +74,7 @@ public sealed class MarkingPainter
             }
         });
 
-        Image image = Image.CreateFromData(_size, _size, false, Image.Format.La8, _pixels);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(_size, _size, Image.Format.La8, _pixels);
     }
 
     /// <summary>Paints one cell: coverage from <paramref name="shape"/> (cell coordinates 0–1, y up), worn by noise seeded per cell.</summary>

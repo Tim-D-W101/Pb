@@ -56,10 +56,16 @@ into a run, to check that.
 
 A level is built a part at a time (Phase 7; `LevelMain.Setup`, `NextPart`), a frame drawn between the parts so the
 loading card's bar moves (`game/ui/LoadingCard.cs`); the tree is paused and the 3D pass off until the last part, which
-runs in one frame as the whole used to. So every run of a level, headless too, starts with ten frames of the card
+runs in one frame as the whole used to. So every run of a level, headless too, starts with eight frames of the card
 (the `Load:` line says what they took), and a film of one starts with them. `--load-shots=DIR` saves the screen as each
 part begins (drawn runs), and `-- --menu-play` on the main scene starts the level list's round by its Start button, as a
 click would, with the level's own options (`--bot-match`, say): the way a person gets into a round, which CI runs.
+
+The dressing's pictures (markings, creepers, damp, graffiti, old paint: painted in code, `game/world/*Painter.cs`) are
+painted on other cores while the level builds (`game/world/PaintAhead.cs`; the `Level dressing:` line says what was
+painted where and whether the dressing had to wait). A painter must stay plain arithmetic on its own arrays, with no
+shared state and nothing of the engine's: `-- --paint-check` paints each again in place and fails if a byte differs
+(CI runs it, and again with `--paint-cores=1`, one painting core, where the dressing paints some itself).
 
 The menu's picture of each place (`game/ui/places/LEVEL_PLACE.jpg`) is taken in the game, from the viewpoint the level
 file's place names in `"still"`; retake a level's after changing it (under lavapipe, below), then import:

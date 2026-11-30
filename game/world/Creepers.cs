@@ -22,6 +22,20 @@ public partial class Creepers : Node3D
 
     private static readonly Dictionary<int, ImageTexture> Atlases = new();
 
+    private static int Seed(LevelLayout level) => LevelBuilder.StableHash(level.Id) ^ 0xC12EE9;
+
+    private static string Picture(int seed) => $"creepers {seed:x}";
+
+    /// <summary>Begins painting <paramref name="level"/>'s creepers on another core, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly(LevelLayout level)
+    {
+        int seed = Seed(level);
+        if (!Atlases.ContainsKey(seed))
+        {
+            PaintAhead.Begin(Picture(seed), () => new CreeperPainter(seed).Paint());
+        }
+    }
+
     public int PatchCount { get; private set; }
 
     public void Build(LevelLayout level, CollisionWorld world, CreepersDef def)
@@ -31,7 +45,7 @@ public partial class Creepers : Node3D
             child.QueueFree();
         }
 
-        int seed = LevelBuilder.StableHash(level.Id) ^ 0xC12EE9;
+        int seed = Seed(level);
         var random = new Random(seed);
         var on = new HashSet<string>(def.On, StringComparer.Ordinal);
         var survey = new GroundSurvey(level, world);
@@ -106,7 +120,7 @@ public partial class Creepers : Node3D
 
         if (!Atlases.TryGetValue(seed, out ImageTexture? atlas))
         {
-            atlas = new CreeperPainter(seed).Paint();
+            atlas = PaintAhead.Take(Picture(seed), () => new CreeperPainter(seed).Paint()).ToTexture();
             Atlases[seed] = atlas;
         }
 

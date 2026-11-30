@@ -17,6 +17,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.9 (C) | A phone buzzes when you're hit | #31 |
 | M7.10 (C) | The fire mode by touch | #32 |
 | M7.11 (C) | A loading bar: the place built a part at a time | #33 |
+| M7.12 (C) | A shorter first load: the dressing's pictures painted on other cores | #34 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
@@ -777,6 +778,80 @@ Each load's `Load:` line now ends with what the frames between the parts took.
   the one that caught this part out, rightly, but a hair more and it would fail on nothing. Its limit is Phase 5's and
   wasn't touched.
 
+## M7.12 (C) — A shorter first load: the dressing's pictures painted on other cores
+
+**Branch:** `claude/eager-cannon-c05kkv-paint-ahead` (on M7.11)
+
+### Why
+
+M7.11 showed where the first place's wait goes. A quarter to a third of it was painting: the worn markings, creepers,
+damp, graffiti, old paint and stains are cards cut from pictures painted in code as the place loads, on the main
+thread, in the middle of the dressing. They're kept once painted, which is why a second round loads so much faster,
+but the first round after starting the game is the one everyone waits for.
+
+### What was built
+
+- **The pictures are painted on other cores while the main thread builds the place.** Painting is plain arithmetic and
+  needs nothing of the place but its name, so it starts as soon as the level knows which place it is. By the time the
+  dressing wants a picture, it's done.
+- **Not on every core.** All but two paint (two of this machine's four; at most four), the first wanted first. Painting
+  on all of them at once crowded the main thread, and half the gain went on everything else getting slower.
+- **If a picture isn't done when it's wanted, the main thread paints too** rather than stand and wait. So on a
+  two-core phone it's still better than before, though by less.
+- **The pictures are the same to the byte.** A check (`--paint-check`) paints each again the old way and compares; CI
+  runs it.
+- The loading bar has eight parts now, not ten: with the painting gone, what's left of the dressing is two.
+
+### Measured
+
+The first load after starting the game, art on, headless, on this four-core machine:
+
+| Place, preset | Before | After | Saved |
+|---|---|---|---|
+| Thornwick Woods, mobile | 9.7 s | 8.2 s | 1.5 s (16 %) |
+| Oxbarrow Works, mobile | 8.0 s | 5.7 s | 2.2 s (28 %) |
+| Hospital Wing, mobile | 7.7 s | 6.2 s | 1.5 s (20 %) |
+| Cold Store, mobile | 7.8 s | 5.9 s | 1.9 s (24 %) |
+| Rail Yard, mobile | 8.2 s | 5.6 s | 2.6 s (32 %) |
+| Thornwick Woods, High | 10.6 s | 7.8 s | 2.8 s (26 %) |
+| Oxbarrow Works, High | 8.7 s | 5.7 s | 3.0 s (34 %) |
+
+The dressing itself went from about 3 to 4.4 s to about 0.7 to 1.1 s, and never waited for a picture. With one
+painting core instead of two (Oxbarrow at High), the load was 6.3 s: the main thread painted five of the ten pictures
+itself. A second load in the same session is unchanged (about 2 s: nothing to paint).
+
+### How to run it
+
+```bash
+godot --headless --path game res://scenes/Level.tscn -- --bot-match --time-limit=5 --level=thornwick_woods --preset=high
+#   the "Level dressing:" line ends with what was painted where; the "Load:" line has the times
+godot --headless --path game res://scenes/Level.tscn -- --bot-match --time-limit=5 --preset=high --paint-check --paint-cores=1
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| The pictures, byte for byte (`--paint-check`) | Thornwick Woods, the Cold Store and Oxbarrow Works at High: all ten pictures painted ahead are the same as painted in place. With one painting core, the five the main thread painted itself and the five from the other core too. CI's smoke suite runs both. |
+| The whole headless smoke suite (57 runs) | Passes, with the two paint checks in it. |
+| Drawn | Oxbarrow Works at High on the desktop's renderer (Forward+ on lavapipe): the stencilled bay numbers, the creepers, the old paint and the damp are where they were (the picture below). |
+| The networked rounds, `dotnet test` | Pass: four rounds with a dedicated server and five players; 588 sim tests and 73 network tests. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+![A warehouse front at Oxbarrow Works: BAY 2 and BAY 3 stencilled over its doors, creepers at the foot of the wall, old paint splats on the brick](phase-7/c7-painted-ahead.jpg)
+
+Oxbarrow Works with its markings, creepers and old paint painted on other cores while the place was built.
+
+### Known issues
+
+- **Only the first load of a place gains.** Later ones had nothing to paint already.
+- **A phone's gain is unknown.** It has more cores than this machine, and slower ones; the painting is the same work.
+  The log's `Level dressing:` line says how long the dressing waited for its pictures.
+- **More memory for a moment.** Up to ten pictures' pixels are held at once while they wait to be made into textures
+  (about 40 MB at High), where they were painted and handed over one at a time.
+- What still makes the first load long is on the main thread and tied to the engine: the world's meshes, the bots'
+  map of the place, and fitting the characters' animations to their models (1.3 s, also kept after the first round).
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -788,8 +863,8 @@ In short, in the order it would be noticed:
 - how third person feels: the camera's distance, the look's speed, VIEW being behind ··· (M7.2);
 - whether holding FIRE at seven a second, and the look slowing on an opponent, feel right (M7.4, M7.5);
 - that the phone buzzes when you're hit, and how hard (M7.9);
-- how long a place takes to load on it, and whether the bar's steps come evenly (M7.11). The log's `Load:` line has
-  each part's time;
+- how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
+  cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer
   picture looks (M7.6). The log's `RENDER:` lines say what it did.
 
@@ -798,9 +873,9 @@ In short, in the order it would be noticed:
 Things this phase found and left, for Tim to pick from:
 
 - **The numbers above, once they've been felt on a phone.** Each is a line of data.
-- **The first round's wait.** After the first round a place loads in a quarter of the time: its painted textures
-  (markings, creepers, damp, graffiti, old paint) and the characters' animation sets are made once and kept. They could
-  be made on other cores while you're still in the menu, which would take about a third off the first wait too.
+- **The rest of the first round's wait** (M7.12 took a sixth to a third off it). What's left is tied to the engine
+  and the main thread: the characters' animations fitted to their models (1.3 s, once a session), the world's meshes,
+  and the bots' map of the place, which could be made on another core beside the world.
 - **A host's say** over what a player may turn on in a game with others: third person, aim help, auto-fire.
 - **The gear locker** the spec has and no phase has built: the brief for third person expected its clothes to show.
 - **Publishing the test build only from one place.** Every pull request's CI run replaces the "latest test build"

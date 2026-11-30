@@ -36,7 +36,7 @@ public sealed class GraffitiPainter
     /// <summary>Whether a cell holds a throw-up (the top two rows) rather than a tag.</summary>
     public static bool IsThrowUp(int cell) => cell < Columns * 2;
 
-    public ImageTexture Paint()
+    public Pixels Paint()
     {
         for (int cell = 0; cell < Columns * Rows; cell++)
         {
@@ -51,9 +51,7 @@ public sealed class GraffitiPainter
             }
         }
 
-        Image image = Image.CreateFromData(Width, Height, false, Image.Format.Rgba8, _rgba);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(Width, Height, Image.Format.Rgba8, _rgba);
     }
 
     private float R(float a, float b) => a + (float)_random.NextDouble() * (b - a);

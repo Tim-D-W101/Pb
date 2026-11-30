@@ -19,6 +19,19 @@ public partial class WallHangings : Node3D
 {
     private static ImageTexture? _atlas;
 
+    private const int PainterSeed = 0x4A9;
+
+    private const string Picture = "wall hangings";
+
+    /// <summary>Begins painting the things on the walls on another core, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly()
+    {
+        if (_atlas is null)
+        {
+            PaintAhead.Begin(Picture, () => new HangingPainter(PainterSeed).Paint());
+        }
+    }
+
     public int Count { get; private set; }
 
     public void Build(LevelLayout level, WallHangingsDef def)
@@ -132,7 +145,7 @@ public partial class WallHangings : Node3D
             return;
         }
 
-        _atlas ??= new HangingPainter(0x4A9).Paint();
+        _atlas ??= PaintAhead.Take(Picture, () => new HangingPainter(PainterSeed).Paint()).ToTexture();
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/wall_hangings.gdshader") };
         material.SetShaderParameter("atlas", _atlas);
         var multimesh = new MultiMesh

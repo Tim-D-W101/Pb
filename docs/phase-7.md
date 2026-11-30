@@ -134,6 +134,11 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   a part at a time and a bar on the loading card fills as it goes, with the place's picture and a word on what's being
   built.
 
+- **The first round's wait (M7.12, done in part).** After the first round a place loaded in a quarter of the time:
+  what's painted in code for its dressing was kept. The first time, that painting was two to three seconds on the main
+  thread. It needs nothing of the engine, so other cores now do it while the main thread builds the place, and the
+  first load is a sixth to a third shorter. The pictures are the same to the byte.
+
 - **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
   a buzz when you're put out, and a short light one when your ball puts someone else out.

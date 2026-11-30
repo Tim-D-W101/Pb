@@ -2187,9 +2187,10 @@ cap. The touch demo taps MODE, holds FIRE for 1.6 s and counts more balls than p
 
 A place was built in one go inside `LevelMain._Ready`: seven to ten seconds on a computer, more on a phone, with the
 screen standing still on whatever was drawn last (the menu's card saying what was loading, or the round just ended).
-Now `LevelMain.Setup` is an `async` method that builds it in ten parts (`LoadPart`: the data, the bots' grid, the
-world in three (`LevelBuilder.BuildInParts`, an iterator over what `Build` does), the dressing in four, and everyone
-and everything else), and before each part awaits the tree's next frame (`NextPart`), so a frame is drawn with the
+Now `LevelMain.Setup` is an `async` method that builds it in eight parts (`LoadPart`: the data, the bots' grid, the
+world in three (`LevelBuilder.BuildInParts`, an iterator over what `Build` does), the dressing in two (four before
+§20.12 took its painting off this thread), and everyone and everything else), and before each part awaits the tree's
+next frame (`NextPart`), so a frame is drawn with the
 loading card's bar moved on and the part's name under it. The bar shows what's done: each part has a rough share of the
 whole (`LoadParts`, measured on every place), and the card goes when the last part is built, without a frame at 100 %.
 
@@ -2230,11 +2231,48 @@ again (`Restart`: the pause menu, the summary's retry, F5) passes its own on. St
 others the card has no words until the data is read.
 
 `LoadClock` leaves the frames out of each part's time (`Wait`, `Resume`) and counts them: the `Load:` line ends
-"N ms in all and M ms for the 10 frames drawn between its parts". `--load-shots=DIR` saves the screen as each part
+"N ms in all and M ms for the 8 frames drawn between its parts". `--load-shots=DIR` saves the screen as each part
 begins. `--menu-play` on the main scene presses the level list's Start as a click would, so a scripted run (CI's
 `menu-play`, with `--bot-match`) goes the way a person does: the menu's choice, its card, the level's.
 
 The menu's 3D backdrop (`MenuBackdrop`) stops building when a round starts loading, and frees the sky, sun and
 builder it had made and not yet added: started within the backdrop's first frames, a round used to leave them behind
 (Godot reported them at exit).
+
+### 20.12 The dressing's pictures painted ahead, on other cores (as built, M7.12)
+
+A place's worn markings, creepers, damp, graffiti, old paint, stains, debris and the things on its walls are cards cut
+from pictures painted in code (`MarkingPainter`, `CreeperPainter`, `DampPainter` and the rest), seeded so they're the
+same every time and kept once painted. Painting them was 2.5 to 3.5 s of the first place's 8 to 10 s, on the main
+thread in the middle of the dressing. A painter only does arithmetic on its own arrays and its seed: nothing of the
+engine's until the texture is made. So each painter now returns `Pixels` (size, format, bytes), and
+`Pixels.ToTexture` makes the image, its mipmaps and the texture on the main thread.
+
+`PaintAhead` runs them early. As soon as a level knows which place and preset it is (the end of its data part), it
+begins each picture its dressing will want (`Creepers.PaintEarly(level)` and the like, in the dressing's order; nothing
+for one already kept), and each builder takes its picture when it comes to it (`PaintAhead.Take(key, paint)`), giving
+the same painter and seed to paint it in place if nobody began it (the menu's backdrop, the training ground, a preset
+picked later). By then the main thread has read the level, mapped it for the bots and built the world, and the
+pictures are done.
+
+- **Only so many at once.** They run on `PaintAhead`'s own queue (a `TaskScheduler`): `Cores` at a time, all the
+  machine's but two (the main thread's, and one for the methods compiled and the sounds made meanwhile), at least one
+  and at most four, first begun first. The markings paint their 64 cells side by side; ahead, their loop takes its
+  turns in the same queue (`PaintAhead.Parts`). Painted all at once on four cores, the pictures crowded the main thread
+  and half of what the dressing saved was lost on the bots' grid, which took three times as long.
+- **Whoever asks for a picture that isn't done paints too.** Waiting for one that hasn't started runs it on the asking
+  thread (the scheduler lets a waiter take a task out of the queue), and while another core is on the one asked for,
+  the asker paints whatever is waiting behind it. With one painting core (a two-core phone, or `--paint-cores=1`) the
+  main thread ends up painting about half of them itself, which is still a second better than all of them.
+- **The same pictures.** `--paint-check` paints every picture taken from another core again in place, once the dressing
+  is done, and compares the two byte for byte; an error if any differs. CI's smoke suite runs it on Thornwick Woods at
+  High (all ten pictures) and again with one painting core. What keeps them the same is that a painter has no state but
+  its own.
+- What's begun and never asked for (a place with no creepers) is dropped when the dressing ends: if its turn hasn't
+  come, it never does.
+
+The dressing's log line says what was painted where: how many pictures, each one's time on its core, how long the
+dressing waited for them, how many it painted itself and what it painted in place. On this four-core machine the first
+load of a place is 1.5 to 3.0 s shorter (16 to 34 %), and the dressing never waited. With little left of the dressing
+but placing cards, the loading bar's four dressing parts became two.
 

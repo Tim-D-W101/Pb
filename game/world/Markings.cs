@@ -24,6 +24,20 @@ public partial class Markings : Node3D
 
     private static readonly Dictionary<uint, ImageTexture> Atlases = new();
 
+    private static uint Seed(LevelLayout level) => (uint)LevelBuilder.StableHash(level.Id) ^ 0x3A2C1u;
+
+    private static string Picture(uint seed) => $"markings {seed:x}";
+
+    /// <summary>Begins painting <paramref name="level"/>'s markings on other cores, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly(LevelLayout level)
+    {
+        uint seed = Seed(level);
+        if (!Atlases.ContainsKey(seed))
+        {
+            PaintAhead.Begin(Picture(seed), () => new MarkingPainter(seed).Paint(ahead: true));
+        }
+    }
+
     public int CardCount { get; private set; }
 
     public void Build(LevelLayout level, MarkingsViewDef view)
@@ -33,7 +47,7 @@ public partial class Markings : Node3D
             child.QueueFree();
         }
 
-        uint seed = (uint)LevelBuilder.StableHash(level.Id) ^ 0x3A2C1u;
+        uint seed = Seed(level);
         var random = new Random((int)(seed & 0x7fffffff));
         var cards = new List<Card>();
         var painted = new List<(MarkingsDef Markings, PlanFrame Frame, ColumnDef[] Columns)>();
@@ -89,7 +103,7 @@ public partial class Markings : Node3D
 
         if (!Atlases.TryGetValue(seed, out ImageTexture? atlas))
         {
-            atlas = new MarkingPainter(seed).Paint();
+            atlas = PaintAhead.Take(Picture(seed), () => new MarkingPainter(seed).Paint()).ToTexture();
             Atlases[seed] = atlas;
         }
 

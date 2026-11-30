@@ -54,6 +54,9 @@
 #          team round with the art played by a bot in third person (the camera and your own body through a whole round)
 #   preset (Phase 7, --preset-then): a round begun on the mobile preset, which leaves unbuilt the ground detail and old
 #          paint it doesn't show, with Medium picked two seconds in: fails unless they're built then
+#   paint-check (Phase 7, --paint-check): a place whose dressing's pictures were painted on other cores while it was built
+#          has each painted again in place, and fails if any differs by a byte; then another with one core painting
+#          (--paint-cores=1), so the dressing comes to some before their turn and paints them itself
 #   menu-play (Phase 7, --menu-play): the round the menu's level list offers, started by its Start button and played by a
 #          bot: the way a person gets into a round, from the menu's choice and its loading card to the level's own card
 #          and the place built a part at a time behind it (every run of a level builds it so; this one comes at it
@@ -137,6 +140,8 @@ run third-cold-store res://scenes/Level.tscn -- --third-person-demo --level=cold
 run touch-third res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=300 --screen=1600x720 --third-person
 run match-third res://scenes/Level.tscn -- --bot-match --time-limit=60 --mode=teams --size=4 --seed=5 --max-pop=15 --third-person
 run match-preset-change res://scenes/Level.tscn -- --bot-match --time-limit=20 --no-art --preset=mobile --preset-then=medium
+run paint-check res://scenes/Level.tscn -- --bot-match --time-limit=10 --no-art --level=thornwick_woods --preset=high --paint-check
+run paint-check-one-core res://scenes/Level.tscn -- --bot-match --time-limit=10 --no-art --preset=high --paint-check --paint-cores=1
 run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 --no-art
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080

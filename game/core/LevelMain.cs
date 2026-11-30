@@ -82,6 +82,9 @@ namespace Pb.Game.Core;
 ///                         touch layout in use; --touch-layout=ID plays another (minimal, classic); drawn, --touch-shots=DIR
 ///                         saves the screen at each of its steps, at the window's own size
 ///   --load-shots=DIR      saves the screen as each part of the place is built (the loading card and its bar), drawn runs
+///   --paint-check         each of the dressing's pictures painted on another core while the place was built is painted
+///                         again in place, an error if the two differ; --paint-cores=N has N cores paint (CI: one, so
+///                         the dressing comes to pictures before their turn and paints them itself)
 /// Scripted runs skip the briefing and the summary, and keep the bots passive until a script wakes
 /// them. In solo, bots play their spawn's behaviour; in free-for-all and teams, one dealt from the
 /// mode's chances. All play at the tier's difficulty; F3 shows what they're thinking.
@@ -186,22 +189,21 @@ public partial class LevelMain : Node3D, ISimEventListener
     /// <summary>
     /// The parts a place is built in, in their order: what the loading card says while each is built, and the share of
     /// the whole wait it is, roughly (measured on every place with the phone's preset and with High: they only place the
-    /// bar, so near enough is enough). The shares add up to one.
+    /// bar, so near enough is enough). The shares add up to one. (The dressing's pictures are painted on other cores
+    /// meanwhile, <see cref="PaintAhead"/>: what's left of the dressing is placing the cards.)
     /// </summary>
-    private enum LoadPart { Data, Grid, Props, Shapes, Surroundings, Ground, Paint, Markings, Walls, Players }
+    private enum LoadPart { Data, Grid, Props, Shapes, Surroundings, Ground, Paint, Players }
 
     private static readonly (string Words, float Share)[] LoadParts =
     {
-        ("Reading the data", 0.11f),
-        ("Mapping the ground for the bots", 0.07f),
-        ("Setting out the props", 0.09f),
-        ("Building the walls and the ground", 0.10f),
-        ("The woods and the horizon", 0.07f),
-        ("Weeds and worn paths", 0.08f),
-        ("Old paint and creepers", 0.09f),
-        ("Markings and run-off", 0.08f),
-        ("Damp, graffiti and litter", 0.11f),
-        ("Bringing everyone on", 0.20f),
+        ("Reading the data", 0.14f),
+        ("Mapping the ground for the bots", 0.17f),
+        ("Setting out the props", 0.11f),
+        ("Building the walls and the ground", 0.12f),
+        ("The woods and the horizon", 0.09f),
+        ("Weeds and worn paths", 0.09f),
+        ("Old paint, damp and graffiti", 0.04f),
+        ("Bringing everyone on", 0.24f),
     };
 
     /// <summary>
@@ -380,6 +382,15 @@ public partial class LevelMain : Node3D, ISimEventListener
         _sun = GetNode<DirectionalLight3D>("Sun");
 
         _building = true;
+        // --paint-check (CI): each of the dressing's pictures painted on another core is painted again in place, and the
+        // two must be the same to the byte.
+        PaintAhead.NewLoad();
+        PaintAhead.Check = Args.Has("--paint-check");
+        if (int.TryParse(Args.Value("--paint-cores"), out int paintCores))
+        {
+            PaintAhead.Cores = paintCores;
+        }
+
         GetTree().Paused = true;
         GetViewport().Disable3D = true;
         _hud.Visible = false;
@@ -515,6 +526,30 @@ public partial class LevelMain : Node3D, ISimEventListener
             : seeded ? given
             : repeatable && _net is null ? _data.Config.MatchSeed
             : (ulong)System.Random.Shared.NextInt64();
+        // The mobile bench measures the mobile preset (Phase 6), as a phone starts on it.
+        bool mobileBench = Args.Has("--mobile-bench");
+        GraphicsPresetDef preset = _view.Graphics.Effective(Args.Value("--preset") ?? (mobileBench ? _view.Graphics.DefaultPresetMobile : _settings.GraphicsPreset),
+            mobileBench ? new GraphicsParts() : _settings.Graphics);
+        // The dressing's pictures (the markings, the creepers, the damp and the rest) are wanted last and need only the
+        // place's name: other cores paint them from here on, while this thread reads the level and builds the world.
+        // (Begun in the order the dressing comes to them: they're painted a few at a time, first begun first.)
+        if (preset.GroundDetail)
+        {
+            GroundDetail.PaintEarly(_level);
+            FloorDebris.PaintEarly(_level);
+        }
+
+        if (preset.OldPaint)
+        {
+            OldPaint.PaintEarly(_level);
+        }
+
+        Creepers.PaintEarly(_level);
+        Markings.PaintEarly(_level);
+        WallHangings.PaintEarly();
+        Damp.PaintEarly();
+        Graffiti.PaintEarly(_view.Graffiti);
+
         clock.Lap("data");
         if (!await NextPart(LoadPart.Grid, clock))
         {
@@ -588,10 +623,6 @@ public partial class LevelMain : Node3D, ISimEventListener
         Color teamColor = TeamColor(state.Team);
         _teamColor = teamColor;
 
-        // The mobile bench measures the mobile preset (Phase 6), as a phone starts on it.
-        bool mobileBench = Args.Has("--mobile-bench");
-        GraphicsPresetDef preset = _view.Graphics.Effective(Args.Value("--preset") ?? (mobileBench ? _view.Graphics.DefaultPresetMobile : _settings.GraphicsPreset),
-            mobileBench ? new GraphicsParts() : _settings.Graphics);
         clock.Lap("starts");
         foreach (LevelBuilder.Part next in _world.BuildInParts(_level, new MaterialLibrary(_level.Materials), preset.AmbientProbes, _view.Horizon, _view.Woods,
                      _view.TerrainView))
@@ -708,12 +739,6 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(_creepers);
         _creepers.Build(_level, _sim.Collision, _view.Creepers);
         Lap("creepers");
-        if (!await NextPart(LoadPart.Markings, clock))
-        {
-            return;
-        }
-
-        Waited();
         var runOff = new RunOff { Name = "RunOff" };
         AddChild(runOff);
         runOff.Build(_level, _sim.Collision, _world.Drips, _view.RunOff);
@@ -722,12 +747,6 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(markings);
         markings.Build(_level, _view.Markings);
         Lap("markings");
-        if (!await NextPart(LoadPart.Walls, clock))
-        {
-            return;
-        }
-
-        Waited();
         _contact = new ContactShadows { Name = "ContactShadows" };
         AddChild(_contact);
         _contact.Build(_level, _view.ContactShadows);
@@ -775,7 +794,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         _shafts.Build(_level, _sim.Collision, _view.Lighting, _view.Shafts, _view.Dust, _view.WindowLight);
         Lap("light");
         GD.Print($"Level dressing: {_weeds.TuftCount} weed tufts, {paths.Count} worn paths ({paths.Length_m:0} m), {cracks.Count} cracks ({cracks.Length_m:0} m), {_groundDetail.CardCount} things on the ground, {_floorDebris.Count} on the floors indoors, {fittings.Count} manholes and drains, {_oldPaint.SplatCount} old paint splats, {_creepers.PatchCount} creepers, {runOff.Count} run-off streaks, {markings.CardCount} marking cards, {_contact.Count} contact shadows, {cobwebs.Count} cobwebs, {hangings.Count} things on the walls, {damp.Count} damp patches, {graffiti.Count} graffiti, {bags.Count} bags on the wire, {boundary.Length_m:0} m of tape on {boundary.PostCount} posts round the place, {litter.Count} bits of litter blowing about, {tatters.Count} tatters under the roof holes, {_birds.Count} birds, {_shafts.BeamCount} sunbeams, {_shafts.LightCount} window and bounce lights " +
-                 $"in {dressWatch.Elapsed.TotalMilliseconds - dressWaited:0} ms ({laps})");
+                 $"in {dressWatch.Elapsed.TotalMilliseconds - dressWaited:0} ms ({laps}); {PaintAhead.Finish()}");
         clock.Lap("dressing");
         if (!await NextPart(LoadPart.Players, clock))
         {

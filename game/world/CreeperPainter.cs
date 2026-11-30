@@ -30,7 +30,7 @@ public sealed class CreeperPainter
         _rgba = new float[_width * CellHeight * 4];
     }
 
-    public ImageTexture Paint()
+    public Pixels Paint()
     {
         for (int v = 0; v < Variants; v++)
         {
@@ -55,9 +55,7 @@ public sealed class CreeperPainter
             bytes[i * 4 + 3] = ToByte(a);
         }
 
-        Image image = Image.CreateFromData(_width, CellHeight, false, Image.Format.Rgba8, bytes);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(_width, CellHeight, Image.Format.Rgba8, bytes);
     }
 
     /// <summary>

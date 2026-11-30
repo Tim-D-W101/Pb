@@ -21,6 +21,21 @@ public partial class Graffiti : Node3D
 
     private static ImageTexture? _atlas;
 
+    private const string Picture = "graffiti";
+
+    private static GraffitiPainter Painter(GraffitiDef def) => new(0x6AFF, def.Words, Colours(def.Fills), Colours(def.Outlines));
+
+    /// <summary>Begins painting the graffiti on another core, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly(GraffitiDef def)
+    {
+        if (_atlas is null)
+        {
+            // (The painter is made here, on the main thread: it reads the data's words and colours.)
+            GraffitiPainter painter = Painter(def);
+            PaintAhead.Begin(Picture, () => painter.Paint());
+        }
+    }
+
     public int Count { get; private set; }
 
     private sealed record Face(Vector3 Centre, Vector3 Along, Vector3 Normal, float Half, float Foot, float Height, float Weight)
@@ -162,7 +177,7 @@ public partial class Graffiti : Node3D
             return;
         }
 
-        _atlas ??= new GraffitiPainter(0x6AFF, def.Words, Colours(def.Fills), Colours(def.Outlines)).Paint();
+        _atlas ??= PaintAhead.Take(Picture, () => Painter(def).Paint()).ToTexture();
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/graffiti.gdshader"), RenderPriority = -2 };
         material.SetShaderParameter("atlas", _atlas);
         material.SetShaderParameter("grid", new Vector2(GraffitiPainter.Columns, GraffitiPainter.Rows));
