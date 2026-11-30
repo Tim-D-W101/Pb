@@ -105,7 +105,9 @@ the duel demo counts the requests). Drawn, `--touch-shots=DIR` saves the screen 
 at the window's own size: Movie Maker films at the project's 1600x900 whatever `--resolution` says, so a phone-shaped
 picture comes from this (`xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_compatibility
 --rendering-driver opengl3_es --resolution 2400x1080 --fixed-fps 10 res://scenes/Level.tscn -- --touch-demo
---level=thornwick_woods --preset=mobile --dpi=400 --touch-shots=/tmp/shots`). On a phone the developer's read-out (F4) starts
+--level=thornwick_woods --preset=mobile --dpi=400 --touch-shots=/tmp/shots`). A phone's still screens aren't drawn again
+(`game/core/IdleDrawing.cs`: the engine's low-processor mode in the menus, and a paused round kept as a picture with the 3D
+pass off, `PauseMenu.Freeze`); both touch demos check it, counting drawn frames when they're run drawn. On a phone the developer's read-out (F4) starts
 off; Settings, Video has the frame rate alone.
 
 Third person (Phase 7; `game/player/PlayerController.cs` `PlaceCamera` and `Aim`, the distances in presentation.jsonc

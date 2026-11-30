@@ -143,6 +143,10 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   call, the home button, the notifications. A round of your own used to carry on behind whatever had come up, or pick
   up mid-fight when you came back. Now it pauses, and waits at the pause menu.
 
+- **A phone that works while nothing happens (M7.14, done).** The engine draws every frame whether anything changed
+  or not: a menu left alone, a round paused because a call came in. On a phone that's battery and heat for nothing.
+  Now a still menu isn't drawn again, and a paused round is a picture under the pause menu.
+
 - **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
   a buzz when you're put out, and a short light one when your ball puts someone else out.

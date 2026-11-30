@@ -45,6 +45,7 @@ public partial class RangeMain : Node3D, ISimEventListener
 
     public override void _Ready()
     {
+        IdleDrawing.Idle = false;
         _hud = GetNode<Hud>("Hud");
         _driver = GetNode<SimDriver>("SimDriver");
         _world = GetNode<RangeBuilder>("World");
@@ -126,6 +127,7 @@ public partial class RangeMain : Node3D, ISimEventListener
         _hud.ShotMarkColor = Color.FromHtml(_view.ThirdPerson.BlockedColor);
         _hud.ShotMark = () => _player.ShotMark is { } at && !_player.Camera.IsPositionBehind(at) ? _player.Camera.UnprojectPosition(at) : null;
         _pause.Touching = () => _touch.Active;
+        _pause.BeforeStill = _touch.PutAway;
         _touch.Suspend = () => _pause.Open || _player.AutoPilot is not null;
         AddChild(_touch);
         _player.Touch = _touch;

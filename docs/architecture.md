@@ -2289,3 +2289,31 @@ nothing over a card or an autopilot). A computer's window losing focus pauses no
 the notification on the briefing (nothing opens) and mid-round (the menu is up and the tree paused; Resume puts you
 back in control).
 
+### 20.14 A phone's still screens aren't drawn again (as built, M7.14)
+
+The engine draws every frame whether or not anything on the screen has changed. A menu nobody was touching was drawn
+60 times a second here (30 at a phone's cap), the whole screen each time, and so was a paused round with the place
+behind the pause menu. On a phone that's battery and heat for nothing, in just the places a phone is left.
+
+- **Menus.** `IdleDrawing.Idle` is the engine's low-processor mode (`OS.LowProcessorUsageMode`), taken up only on a
+  phone (`TouchUi.Phone`): a frame is drawn only when the renderer has been told of a change. The main menu and the
+  lobby turn it on; a level and the training ground turn it off as they start (a round changes every frame, and the
+  mode sleeps a few milliseconds between frames). Measured drawn on Mesa: a title screen left alone for 5 s was drawn
+  304 times before, 0 after. A menu with the place behind it (a preset that has the backdrop) still draws every frame:
+  its camera moves.
+- **A paused round.** The mode isn't enough there: with the tree paused and every node of the level hidden, the screen
+  was still drawn every frame, because a 3D pass asks for the next frame itself (anything in it whose shader reads the
+  time: the sky, the wind in the weeds). With the viewport's 3D off it was drawn 0 times in 20. So `PauseMenu.Freeze`
+  (when the menu pauses the game, on a phone) reads the screen back as it was last drawn, puts that picture under the
+  menu in its own layer and turns the 3D pass off; `Thaw` (on Resume, a restart, leaving, `_ExitTree`) takes the
+  picture down and turns it on. The menu then redraws over a picture when it's tapped, not over the place. If the
+  screen can't be read back (headless), the round is left drawn as before. A round with others isn't paused, so
+  neither is its drawing. The picture is taken a frame after the pause is asked for: the touch controls are put away
+  at once (`PauseMenu.BeforeStill`, `TouchControls.PutAway`), one frame is drawn without them, and the menu comes up
+  over that (`PauseMenu._Process`; `Open` is true from the asking). Taken at once it had the buttons in it.
+
+A computer never has either: its menus have the place drifting behind them, and its paused round stays live behind
+the menu, as before (the menu's own check fails a computer whose menus are idle). The menu touch demo leaves the title
+alone for 60 frames and, drawn, fails if more than 6 were drawn; the touch demo does the same for a second of a paused
+round and fails if the round isn't frozen. Headless, nothing is drawn at all, and they check the switches.
+

@@ -62,7 +62,8 @@
 #          and the place built a part at a time behind it (every run of a level builds it so; this one comes at it
 #          through the menu). Fails if the menu's card and the level's say different rounds
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
-#          than the phone, its buttons can't be reached, or a tap or a drag (to scroll) doesn't do its job
+#          than the phone, its buttons can't be reached, a tap or a drag (to scroll) doesn't do its job, or a phone's
+#          menus are set to be drawn every frame (the touch demo checks the same of a paused round)
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail

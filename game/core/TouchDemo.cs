@@ -953,7 +953,8 @@ public partial class TouchDemo : Node, ISimEventListener
             Name = "tap pause",
             Seconds = 0.4f,
             Begin = () => TapButton("pause"),
-            Check = () => _pause.Open && _touch.Suspended && Input.EmulateMouseFromTouch ? null : $"pause open {_pause.Open}, taps as clicks {Input.EmulateMouseFromTouch}",
+            Check = () => !IdleDrawing.Idle ? "a paused round is still drawn every frame"
+                : _pause.Open && _touch.Suspended && Input.EmulateMouseFromTouch ? null : $"pause open {_pause.Open}, taps as clicks {Input.EmulateMouseFromTouch}",
         });
         _steps.Add(new Step
         {
@@ -990,6 +991,33 @@ public partial class TouchDemo : Node, ISimEventListener
             Begin = () => GetTreeRoot().PropagateNotification((int)NotificationApplicationPaused),
             Check = () => _pause.Open && GetTree().Paused && _touch.Suspended ? null : $"pause menu up {_pause.Open}, the round stopped {GetTree().Paused}",
         });
+        // Paused, the round is a picture: on a phone it isn't drawn again while it stands (drawn runs count the frames).
+        int drawn = 0;
+        bool onScreen = DisplayServer.GetName() != "headless";
+        _steps.Add(new Step
+        {
+            Name = "a paused round isn't drawn again",
+            Seconds = 1.2f,
+            During = share =>
+            {
+                if (share < 0.15f)
+                {
+                    drawn = Engine.GetFramesDrawn(); // (counted from once the menu's up and has been drawn)
+                }
+            },
+            Check = () =>
+            {
+                int frames = Engine.GetFramesDrawn() - drawn;
+                if (onScreen)
+                {
+                    GD.Print($"TOUCH DEMO: the round stood paused for a second and was drawn {frames} times");
+                }
+
+                return !IdleDrawing.Idle ? "a paused round is still drawn every frame"
+                    : onScreen && !_pause.Frozen ? "the paused round isn't kept as a picture"
+                    : onScreen && frames > 6 ? $"drawn {frames} times in a second with nothing changing" : null;
+            },
+        });
         _steps.Add(new Step
         {
             Name = "back in it, tap Resume",
@@ -1001,7 +1029,8 @@ public partial class TouchDemo : Node, ISimEventListener
                     Tap(9, resume.GetGlobalRect().GetCenter());
                 }
             },
-            Check = () => !_pause.Open && !GetTree().Paused && _touch.InControl ? null : "still paused",
+            Check = () => IdleDrawing.Idle || _pause.Frozen ? "back in the round, and it isn't drawn every frame"
+                : !_pause.Open && !GetTree().Paused && _touch.InControl ? null : "still paused",
         });
         _steps.Add(new Step
         {
