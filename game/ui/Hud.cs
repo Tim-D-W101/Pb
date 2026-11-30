@@ -433,7 +433,7 @@ public partial class Hud : CanvasLayer, ISimEventListener
             _hint.Modulate = new Color(1f, 0.93f, 0.72f);
         }
 
-        Place(_hint, Control.LayoutPreset.CenterTop, new Vector2(0, Math.Max(_linesEnd, _topBar?.Bottom ?? 40f) + 30f), Vector2.Zero);
+        Place(_hint, Control.LayoutPreset.CenterTop, new Vector2(0, Math.Max(_linesEnd, _topBar?.Bottom ?? 40f) + 16f), Vector2.Zero);
         _hint.Text = message;
         _hint.Visible = true;
         _hintTimer = seconds;

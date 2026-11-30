@@ -73,11 +73,12 @@ phone's own shape, at the same moments of the same scripted round.
 
 ![Before, 2400 × 1080: the developer's read-out over pause and SCORES, the big paint and air panel, the stick's ring, six buttons](phase-7/a-before-2400-foot.jpg)
 
-After, as the round starts (every button solid for the first seconds):
+After, as the round starts. The two lines under the top bar are the hint, there for the first eight seconds of your
+first three rounds:
 
 ![After, 2400 × 1080: pause, three dots and a small paint and air strip in the corner, a thin top bar, FIRE, AIM and JUMP](phase-7/a-after-2400-foot.jpg)
 
-After, a few seconds on, with the buttons left alone:
+After, later in the round, with the buttons left alone for a few seconds (here beside a buggy, so GET IN is up too):
 
 ![After, 2400 × 1080, the buttons faded](phase-7/a-after-2400-faded.jpg)
 
@@ -85,7 +86,11 @@ After, a few seconds on, with the buttons left alone:
 
 ![Before, 1600 × 720](phase-7/a-before-1600-foot.jpg)
 
-![After, 1600 × 720, the buttons faded](phase-7/a-after-1600-foot.jpg)
+![After, 1600 × 720, as the round starts](phase-7/a-after-1600-foot.jpg)
+
+After, with a thumb down: the stick is drawn under it (pushed out past its ring here, sprinting) and nowhere else.
+
+![After, 1600 × 720: the stick under the left thumb, the buttons faded](phase-7/a-after-1600-stick.jpg)
 
 **In a buggy, 2400 × 1080.** Before: GAS, BRAKE, HANDBRAKE, FIRE and a line of text. After: the stick drives, FIRE and
 HANDBRAKE, the speed.
@@ -116,8 +121,8 @@ that ··· opens.
 | `--menu-touch-demo` | Passes at the three phone sizes, now also finding Layout, Tap to fire and Auto-fire among the touch settings. |
 | Drawn as a phone draws it | The pictures above: both layouts at 2400 × 1080, Minimal at 1600 × 720, every step of the demo. |
 | `dotnet test` | 571 sim tests (one new: settings saved before the layouts take Minimal, a chosen layout stays, tap to fire, auto-fire and the frame rate start off) and 73 network tests pass. |
-| Smoke runs | The whole of CI's suite passes here (the menu, the range, every area's walk-through and bot matches, the demos, the art match, the touch and menu-touch demos), with two new touch runs (the small phone, Classic). |
-| `tools/package/android-build.sh` | Builds and checks `Pb.apk`, signed with the same debug key, so it installs over the last. |
+| Smoke runs | The whole of CI's suite passes here, 49 runs (the menu, the range, every area's walk-through and bot matches, the demos, the art match, the touch and menu-touch demos), two of them new (the touch demo on the small phone, and in Classic). |
+| The APK | CI's Android build job builds, checks and uploads **Pb-android** for this pull request, signed with the same debug key and numbered higher, so it installs over the last. (It isn't built here: this container has no Android SDK.) |
 
 ### Known issues
 
