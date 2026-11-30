@@ -23,6 +23,7 @@ public class SettingsTests
         TouchLayouts = new[] { "minimal", "classic" },
         Vsync = true,
         FrameCap = 0,
+        AutoRenderScale = false,
         GraphicsPresets = new[] { "medium", "low", "high", "ultra" },
         RenderScales = new[] { 1f, 0.85f, 0.75f, 0.67f, 0.5f },
         Fov = 90f,
@@ -113,7 +114,8 @@ public class SettingsTests
             MouseSensitivity = Defaults.MouseSensitivity, InvertY = Defaults.InvertY, StickSpeed = Defaults.StickSpeed, StickCurve = Defaults.StickCurve,
             TouchLook = Defaults.TouchLook, TouchLookRange = Defaults.TouchLookRange, TouchButtonScale = Defaults.TouchButtonScale,
             TouchButtonScaleRange = Defaults.TouchButtonScaleRange, TouchOpacity = Defaults.TouchOpacity, TouchOpacityRange = Defaults.TouchOpacityRange,
-            TouchLayouts = Defaults.TouchLayouts, Vsync = Defaults.Vsync, FrameCap = 30, GraphicsPresets = new[] { "mobile", "medium", "low", "high", "ultra" },
+            TouchLayouts = Defaults.TouchLayouts, Vsync = Defaults.Vsync, FrameCap = 30, AutoRenderScale = true,
+            GraphicsPresets = new[] { "mobile", "medium", "low", "high", "ultra" },
             RenderScales = new[] { 1f, 0.85f, 0.75f, 0.67f, 0.5f }, Fov = Defaults.Fov, FovMin = Defaults.FovMin, FovMax = Defaults.FovMax,
             Master = Defaults.Master, Effects = Defaults.Effects, Voices = Defaults.Voices, Ambience = Defaults.Ambience, Menus = Defaults.Menus,
             Crosshair = Defaults.Crosshair, HeadBob = Defaults.HeadBob, TeamColorSets = Defaults.TeamColorSets, Actions = Defaults.Actions,
@@ -127,6 +129,14 @@ public class SettingsTests
         Assert.Equal("low", chosen.GraphicsPreset);
         Assert.Equal(0.85f, chosen.RenderScale);
         Assert.Equal(60, chosen.FrameCap);
+        // The automatic render scale (Phase 7) starts on, on a phone, and for settings saved there before it; off on a
+        // computer; and either way a choice is kept.
+        Assert.True(fresh.AutoRenderScale);
+        Assert.True(chosen.AutoRenderScale);
+        Assert.False(GameSettings.FromJson("""{ "autoRenderScale": false }""", phone, out _).AutoRenderScale);
+        Assert.False(GameSettings.FromJson(null, Defaults, out _).AutoRenderScale);
+        Assert.True(GameSettings.FromJson("""{ "autoRenderScale": true }""", Defaults, out _).AutoRenderScale);
+        Assert.Equal(fresh.ToJson(), GameSettings.FromJson(fresh.ToJson(), phone, out _).ToJson());
     }
 
     [Fact]

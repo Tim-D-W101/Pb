@@ -108,6 +108,13 @@ public sealed partial class GameSettings
     /// <summary>The most frames a second (0: no cap).</summary>
     public int FrameCap { get; set; }
 
+    /// <summary>
+    /// The 3D view drawn a little smaller while the frame rate can't be held, and bigger again when it can (Phase 7).
+    /// Null until it's chosen: then what a new player on this kind of device starts with (on, on a phone), so settings
+    /// saved before there was the choice get it too.
+    /// </summary>
+    public bool? AutoRenderScale { get; set; }
+
     /// <summary>Graphics preset name (see presentation.jsonc "graphics").</summary>
     public string GraphicsPreset { get; set; } = "";
 
@@ -261,6 +268,7 @@ public sealed partial class GameSettings
         TouchLayout = d.TouchLayouts[0],
         Vsync = d.Vsync,
         FrameCap = d.FrameCap,
+        AutoRenderScale = d.AutoRenderScale,
         GraphicsPreset = d.GraphicsPresets[0],
         RenderScale = d.RenderScales[0],
         FovDeg = d.Fov,
@@ -323,6 +331,7 @@ public sealed partial class GameSettings
 
         WindowMode = OneOf(WindowMode, WindowModes, WindowModes[0]);
         FrameCap = FrameCaps.Contains(FrameCap) ? FrameCap : FrameCaps.OrderBy(c => Math.Abs(c - FrameCap)).First();
+        AutoRenderScale ??= d.AutoRenderScale;
         GraphicsPreset = OneOf(GraphicsPreset, d.GraphicsPresets, d.GraphicsPresets[0]);
         Graphics ??= new GraphicsParts();
         Graphics.Clamp();
@@ -466,6 +475,9 @@ public sealed class SettingsDefaults
 
     /// <summary>The frame cap a new player starts with (0: none; a phone's is 30).</summary>
     public required int FrameCap { get; init; }
+
+    /// <summary>Whether the automatic render scale starts on (on a phone it does).</summary>
+    public required bool AutoRenderScale { get; init; }
 
     /// <summary>The graphics presets' names, the default first.</summary>
     public required IReadOnlyList<string> GraphicsPresets { get; init; }

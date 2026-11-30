@@ -163,6 +163,10 @@ public partial class SettingsMenu : VBoxContainer
         int scale = Math.Max(0, Array.FindIndex(scales, s => Math.Abs(s - _settings.RenderScale) < 0.001f));
         page.AddChild(UiKit.OptionRow("Render scale", scales.Select(s => s >= 0.999f ? "100% (sharpest)" : $"{s * 100:0}% (faster)").ToArray(), scale,
             i => Graphics(() => _settings.RenderScale = scales[i])));
+        // The automatic render scale (Phase 7): on at first on a phone.
+        page.AddChild(UiKit.CheckRow("  Lower it when frames drop", _settings.AutoRenderScale == true, on => Graphics(() => _settings.AutoRenderScale = on)));
+        page.AddChild(UiKit.Body($"Draws the 3D view a little smaller while the frame rate can't be held (down to {_view.Graphics.AutoScale.Least * 100:0}%), and at your render scale again when it can.",
+            16, UiKit.Dim, wrap: true));
         page.AddChild(UiKit.SliderRow("Field of view", _view.Camera.FovMin_deg, _view.Camera.FovMax_deg, _view.Camera.FovStep_deg, _settings.FovDeg,
             v => Set(() => _settings.FovDeg = (float)v), v => $"{v:0}°"));
         page.AddChild(UiKit.CheckRow("Show frame rate", _settings.ShowFps, on => Set(() => _settings.ShowFps = on)));
