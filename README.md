@@ -50,7 +50,8 @@ Android, is built ([plan](docs/phase-6.md), [report](docs/reports/phase-6.md)): 
 graphics preset for phones on Godot's Compatibility renderer (OpenGL ES 3), held to a phone's budget on Thornwick
 Woods.** **Phase 7 is under way ([plan](docs/phase-7.md), [report](docs/reports/phase-7.md)): first a phone screen that's
 mostly the game (FIRE, AIM and JUMP, with the rest coming up when it's wanted, and a HUD drawn small along the top; the old
-layout is still in Settings); then a third-person camera, and improvements to how it plays on a phone.** Phase 2 is built
+layout is still in Settings); then a third-person camera, behind you and over your shoulder (H on a computer, VIEW on a
+phone), with the ball still going where the crosshair is; and improvements to how it plays on a phone.** Phase 2 is built
 ([report](docs/reports/phase-2.md), [plan](docs/phase-2.md)). Phase 1 built the ballistics sandbox, a
 range with real paintball ballistics, break/bounce, splats, a marker with loader, pods and air, and a 1,000-ball stress mode
 ([report](docs/reports/phase-1.md)). Phase 2 built the first compound, **Oxbarrow Works**: a

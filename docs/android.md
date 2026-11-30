@@ -60,8 +60,8 @@ The rest comes up when it's wanted, and goes again:
 - **GET IN**, **OPEN**, **SHUT**, **CLIMB**: a button that appears when there's something to use and says what.
 - **RELOAD** appears when the loader is running low (the count turns amber). To refill before that, tap the paint and
   air readout in the top corner.
-- **···** opens a row with **SCORES** (the scoreboard, while you hold it), **CROUCH**, **RELOAD** and, playing with
-  others, **CHAT**. Tap ··· again to shut it; left alone it shuts itself.
+- **···** opens a row with **SCORES** (the scoreboard, while you hold it), **VIEW**, **SWAP**, **CROUCH**, **RELOAD**
+  and, playing with others, **CHAT**. Tap ··· again to shut it; left alone it shuts itself.
 - **In a buggy** the stick drives it: forward to go, sideways to steer, back to brake and then reverse. That leaves your
   right thumb to look round and **FIRE** from the wheel, with a small **HANDBRAKE** beside it; **GET OUT** appears once
   you've slowed down. In a passenger's seat you shoot as on foot.
@@ -69,11 +69,23 @@ The rest comes up when it's wanted, and goes again:
 Buttons you haven't touched for a few seconds fade, out of the game's way; touch one and it's back. Your first three
 rounds start with a line saying how to crouch and reload. The phone's back button pauses too.
 
+**Third person.** **VIEW** (behind ···) moves the camera out behind you and over your shoulder, so you see yourself
+with the marker in your hands; tap it again to go back into your own eyes. The game remembers which you left it in, and
+**Settings, Gameplay, View** sets it too. Everything else is as before: the same stick, the same buttons.
+
+- The ball goes where the crosshair is. Where cover is in the marker's way that the camera can see over or round (you're
+  crouched behind a wall, or just short of a corner), a small red ring shows where the ball will really break: move out
+  until it goes.
+- **AIM** brings the camera in close over the shoulder.
+- **SWAP** (behind ···) puts the marker, and the camera with it, on your other shoulder, for a corner on your left.
+- In a buggy the camera sits behind and above it.
+- **Settings, Gameplay, Character** picks who you are (the same choice as in Play with others).
+
 In **Settings, Controls** (at the top on a phone):
 
 - **Layout**: **Minimal**, as above, or **Classic**: every button always on the screen (FIRE, AIM, JUMP, CROUCH, RELOAD;
-  GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES and CHAT along the top), a ring where the stick waits, and the
-  big paint and air panel.
+  GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES, VIEW and CHAT along the top), a ring where the stick waits,
+  and the big paint and air panel.
 - how fast dragging turns you, how big the buttons are and how see-through, and **Left-handed**, which swaps the sides;
 - **Tap to fire**: a quick tap on the looking side fires a ball. **Auto-fire**: the game fires for you while your
   crosshair is on an opponent you can see within 30 m. Both are off until you turn them on.

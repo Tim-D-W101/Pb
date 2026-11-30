@@ -160,6 +160,9 @@ public class SettingsTests
         Assert.False(s.TouchTapFire);
         Assert.False(s.TouchAutoFire);
         Assert.False(s.ShowFps);
+        // And the view is first person until third's chosen (which is then kept).
+        Assert.False(s.ThirdPerson);
+        Assert.True(GameSettings.FromJson("""{ "thirdPerson": true }""", Defaults, out _).ThirdPerson);
         // What was saved is kept.
         Assert.Equal(40f, s.TouchLookDegPerCm);
         Assert.Equal(1.1f, s.TouchButtonScale);

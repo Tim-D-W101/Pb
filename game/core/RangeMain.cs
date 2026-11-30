@@ -93,7 +93,7 @@ public partial class RangeMain : Node3D, ISimEventListener
         ApplyGraphics(_view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics));
         GD.Print(RenderInfo.Line(GetViewport()) + $"; preset {_settings.GraphicsPreset}");
         _player.Initialize(_sim, state, _view, _settings, teamColor);
-        _player.BuildBody(_view.Characters, teamColor, look: 0);
+        _player.BuildBody(_view.Characters, teamColor, look: _settings.PlayerLook);
         _balls.Initialize(_sim.Ballistics, _view, state.Id, _player.VisualMuzzlePosition, RenderBounds());
         _splats.Initialize(_view, (i, _, _) => _world.TargetNode(i) is { } target ? new SplatAnchor(target) : null);
         GetNode<ImpactFx>("ImpactFx").Initialize(_view);
@@ -122,6 +122,9 @@ public partial class RangeMain : Node3D, ISimEventListener
             }
         }, chat: null);
         _touch.AmmoRect = () => _hud.AmmoRect;
+        _touch.View = ToggleView;
+        _hud.ShotMarkColor = Color.FromHtml(_view.ThirdPerson.BlockedColor);
+        _hud.ShotMark = () => _player.ShotMark is { } at && !_player.Camera.IsPositionBehind(at) ? _player.Camera.UnprojectPosition(at) : null;
         _pause.Touching = () => _touch.Active;
         _touch.Suspend = () => _pause.Open || _player.AutoPilot is not null;
         AddChild(_touch);
@@ -163,6 +166,13 @@ public partial class RangeMain : Node3D, ISimEventListener
         _ready = true;
     }
 
+    /// <summary>First person or third (Phase 7), as in a round.</summary>
+    private void ToggleView()
+    {
+        _settings.ThirdPerson = !_settings.ThirdPerson;
+        SaveAndToast(_settings.ThirdPerson ? "Third person" : "First person");
+    }
+
     /// <summary>A phone's back button: steps back in the pause menu (or closes it), else opens it.</summary>
     public override void _Notification(int what)
     {
@@ -189,6 +199,7 @@ public partial class RangeMain : Node3D, ISimEventListener
         }
 
         _hud.TouchLayout(_touch.Active ? _touch.HudSpot : null);
+        _player.ThirdPerson = _settings.ThirdPerson;
         // Targets move as a pure function of time; draw them at the interpolated render time.
         double renderTime = _sim.Time - _sim.Dt + Engine.GetPhysicsInterpolationFraction() * _sim.Dt;
         _world.UpdateTargets(renderTime);
@@ -254,6 +265,13 @@ public partial class RangeMain : Node3D, ISimEventListener
         {
             _settings.HeadBob = !_settings.HeadBob;
             SaveAndToast(_settings.HeadBob ? "Head-bob on" : "Head-bob off");
+        }
+        else if (e.IsActionPressed("camera_view"))
+        {
+            if (_player.AutoPilot is null)
+            {
+                ToggleView();
+            }
         }
         else if (e.IsActionPressed("debug_reset_gear"))
         {

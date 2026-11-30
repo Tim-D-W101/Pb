@@ -150,21 +150,8 @@ public partial class TouchDemo : Node, ISimEventListener
         }
     }
 
-    /// <summary>
-    /// <c>--touch-shots=DIR</c> (drawn runs): the screen as each step ends, with the fingers still down, saved as
-    /// <c>DIR/NN-step-name.png</c> at the window's own size (Movie Maker films at the project's 1600 × 900, not a phone's shape).
-    /// </summary>
-    private void Shot(string step)
-    {
-        if (Args.Value("--touch-shots") is not { Length: > 0 } dir || DisplayServer.GetName() == "headless")
-        {
-            return;
-        }
-
-        DirAccess.MakeDirRecursiveAbsolute(dir);
-        string slug = new(step.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
-        GetViewport().GetTexture().GetImage().SavePng($"{dir}/{_at:00}-{slug}.png");
-    }
+    /// <summary><c>--touch-shots=DIR</c> (drawn runs): the screen as each step ends, with the fingers still down (<see cref="StepShots"/>).</summary>
+    private void Shot(string step) => StepShots.Take(this, "--touch-shots", _at, step);
 
     private void Finish()
     {
@@ -250,6 +237,7 @@ public partial class TouchDemo : Node, ISimEventListener
                 Check = () => _scoreboard() ? null : "no scoreboard",
             });
             _steps.Add(new Step { Name = "scores go", Seconds = 0.3f, Check = () => !_scoreboard() ? null : "the scoreboard stayed up" });
+            ViewButton();
         }
 
         PauseAndBack();
@@ -769,7 +757,8 @@ public partial class TouchDemo : Node, ISimEventListener
             Name = "tap MORE",
             Seconds = 0.4f,
             Begin = () => TapButton("more"),
-            Check = () => !_touch.MoreOpen ? "MORE didn't open" : _touch.Button("scores") is null || _touch.Button("crouch") is null || _touch.Button("reload") is null ? "its buttons aren't all up"
+            Check = () => !_touch.MoreOpen ? "MORE didn't open"
+                : new[] { "scores", "view", "swap", "crouch", "reload" }.FirstOrDefault(id => _touch.Button(id) is null) is { } missing ? $"{missing} isn't up"
                 : _touch.Misplaced() is { Length: > 0 } wrong ? wrong : null,
         });
         _steps.Add(new Step
@@ -797,6 +786,21 @@ public partial class TouchDemo : Node, ISimEventListener
         });
         _steps.Add(new Step
         {
+            Name = "tap SWAP: the marker changes shoulders",
+            Seconds = 0.9f,
+            Begin = () => TapButton("swap"),
+            Check = () => _player.State.Shoulder < -0.5f ? null : $"the marker's still on the right ({_player.State.Shoulder:0.0})",
+        });
+        _steps.Add(new Step
+        {
+            Name = "tap SWAP again",
+            Seconds = 0.9f,
+            Begin = () => TapButton("swap"),
+            Check = () => _player.State.Shoulder > 0.5f ? null : $"the marker's still on the left ({_player.State.Shoulder:0.0})",
+        });
+        ViewButton();
+        _steps.Add(new Step
+        {
             Name = "tap MORE to shut it",
             Seconds = 0.3f,
             Begin = () => TapButton("more"),
@@ -808,6 +812,37 @@ public partial class TouchDemo : Node, ISimEventListener
             Seconds = Layout.MoreClose_s + 0.6f,
             Begin = () => TapButton("more"),
             Check = () => _touch.MoreOpen ? "MORE is still open" : null,
+        });
+    }
+
+    /// <summary>
+    /// VIEW (behind MORE in Minimal, in the top row in Classic): a tap takes the camera out behind you, over your shoulder,
+    /// with the first-person marker put away; another brings it back into your eyes.
+    /// </summary>
+    private void ViewButton()
+    {
+        bool before = false;
+        // The camera where the view says: out behind you in third person, in your eyes in first.
+        string? Camera() => Settings.ThirdPerson
+            ? (_player.ThirdShare < 0.99f || _player.CameraDistance < 0.5f ? $"third person, but the camera is {_player.CameraDistance:0.00} m from your eyes" : null)
+            : (_player.ThirdShare > 0f ? "first person, but the camera hasn't come back into your eyes" : null);
+        _steps.Add(new Step
+        {
+            Name = "tap VIEW: the other view",
+            Seconds = 0.9f,
+            Begin = () =>
+            {
+                before = Settings.ThirdPerson;
+                TapButton("view");
+            },
+            Check = () => Settings.ThirdPerson == before ? "the view didn't change" : Camera(),
+        });
+        _steps.Add(new Step
+        {
+            Name = "tap VIEW again: back as it was",
+            Seconds = 0.9f,
+            Begin = () => TapButton("view"),
+            Check = () => Settings.ThirdPerson != before ? "the view didn't change back" : Camera(),
         });
     }
 

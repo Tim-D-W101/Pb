@@ -46,6 +46,8 @@ public sealed class PresentationDef : IValidatable
 
     public TouchDef Touch { get; set; } = new();
 
+    public ThirdPersonDef ThirdPerson { get; set; } = new();
+
     public CrosshairDef Crosshair { get; set; } = new();
 
     public ArcPreviewDef ArcPreview { get; set; } = new();
@@ -186,6 +188,7 @@ public sealed class PresentationDef : IValidatable
         MarkerModel.Validate(v.Scope(nameof(MarkerModel)));
         Look.Validate(v.Scope(nameof(Look)));
         Touch.Validate(v.Scope(nameof(Touch)));
+        ThirdPerson.Validate(v.Scope(nameof(ThirdPerson)));
         Crosshair.Validate(v.Scope(nameof(Crosshair)));
         ArcPreview.Validate(v.Scope(nameof(ArcPreview)));
         Audio.Validate(v.Scope(nameof(Audio)));
@@ -497,6 +500,77 @@ public sealed class LookDef : IValidatable
 }
 
 /// <summary>
+/// The third-person view (Phase 7, <see cref="Pb.Game.Player.PlayerController"/>): where the camera sits from your eyes
+/// on foot, aiming and in a vehicle, how it's kept out of the level, and when the shot's own mark shows.
+/// </summary>
+public sealed class ThirdPersonDef : IValidatable
+{
+    public float Back_m { get; set; }
+
+    public float Side_m { get; set; }
+
+    public float Up_m { get; set; }
+
+    public float AimBack_m { get; set; }
+
+    public float AimSide_m { get; set; }
+
+    public float AimUp_m { get; set; }
+
+    public float VehicleBack_m { get; set; }
+
+    public float VehicleUp_m { get; set; }
+
+    public float VehicleAimBack_m { get; set; }
+
+    public float VehicleLook_deg { get; set; }
+
+    public float Blend_s { get; set; }
+
+    public float Radius_m { get; set; }
+
+    public float Release_mps { get; set; }
+
+    public float Follow_s { get; set; }
+
+    public float HideWithin_m { get; set; }
+
+    public float AimMost_deg { get; set; }
+
+    public float BlockedBeyond_m { get; set; }
+
+    public float BlockedWithin_m { get; set; }
+
+    public string BlockedColor { get; set; } = "";
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Back_m), Back_m, 0.5, 10);
+        v.InRange(nameof(Side_m), Side_m, 0, 2);
+        v.InRange(nameof(Up_m), Up_m, -0.5, 2);
+        v.InRange(nameof(AimBack_m), AimBack_m, 0.3, Back_m);
+        v.InRange(nameof(AimSide_m), AimSide_m, 0, 2);
+        v.InRange(nameof(AimUp_m), AimUp_m, -0.5, 2);
+        v.InRange(nameof(VehicleBack_m), VehicleBack_m, 1, 20);
+        v.InRange(nameof(VehicleUp_m), VehicleUp_m, 0, 6);
+        v.InRange(nameof(VehicleAimBack_m), VehicleAimBack_m, 1, VehicleBack_m);
+        v.InRange(nameof(VehicleLook_deg), VehicleLook_deg, -60, 30);
+        v.InRange(nameof(Blend_s), Blend_s, 0, 2);
+        v.InRange(nameof(Radius_m), Radius_m, 0.02, 0.6);
+        v.InRange(nameof(Release_mps), Release_mps, 0.2, 60);
+        v.InRange(nameof(Follow_s), Follow_s, 0, 0.5);
+        v.InRange(nameof(HideWithin_m), HideWithin_m, 0, 2);
+        v.InRange(nameof(AimMost_deg), AimMost_deg, 5, 89);
+        v.InRange(nameof(BlockedBeyond_m), BlockedBeyond_m, 0.05, 5);
+        v.InRange(nameof(BlockedWithin_m), BlockedWithin_m, 0.5, 150);
+        if (!Godot.Color.HtmlIsValid(BlockedColor))
+        {
+            v.Error(nameof(BlockedColor), $"'{BlockedColor}' is not a valid colour");
+        }
+    }
+}
+
+/// <summary>
 /// The touch screen's controls (Phase 6): sizes and places in millimetres on the screen, inside its safe area
 /// (<see cref="Pb.Game.Ui.TouchControls"/>), and how much bigger the interface is drawn on a phone. Since Phase 7 the
 /// buttons come in layouts (<see cref="TouchLayoutDef"/>): Minimal, a phone's first, and Classic, Phase 6's.
@@ -506,10 +580,10 @@ public sealed class TouchDef : IValidatable
     /// <summary>The ids a button can have, and what each does.</summary>
     public static readonly string[] ButtonIds = { "fire", "aim", "jump", "crouch", "reload", "use", "throttle", "brake", "handbrake" };
 
-    public static readonly string[] TopIds = { "pause", "scores", "chat", "more" };
+    public static readonly string[] TopIds = { "pause", "scores", "chat", "more", "view" };
 
     /// <summary>What the cluster MORE opens can hold.</summary>
-    public static readonly string[] MoreIds = { "scores", "chat", "crouch", "reload" };
+    public static readonly string[] MoreIds = { "scores", "chat", "crouch", "reload", "view", "swap" };
 
     public float UiUnit_mm { get; set; }
 
@@ -686,6 +760,12 @@ public sealed class TouchLayoutDef : IValidatable
         if (More.Length == 0 && Top.Any(b => b.Id == "more"))
         {
             v.Error(nameof(More), "MORE is in the top row, with nothing for it to open");
+        }
+
+        // The view's button (first or third person, Phase 7): somewhere, once.
+        if (Top.Count(b => b.Id == "view") + More.Count(b => b.Id == "view") != 1)
+        {
+            v.Error(nameof(Top), "needs one button 'view', here or behind MORE");
         }
     }
 

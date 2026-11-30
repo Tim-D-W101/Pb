@@ -23,8 +23,8 @@ public partial class Hud : CanvasLayer, ISimEventListener
 {
     private const string HelpText =
         "CONTROLS\n" +
-        "WASD move · Mouse look · LMB fire · Shift sprint · Ctrl/C crouch · Alt walk · Space jump\n" +
-        "Q/E lean · X or MMB swap shoulder · V slide (or crouch while sprinting)\n" +
+        "WASD move · Mouse look · LMB fire · RMB aim · Shift sprint · Ctrl/C crouch · Alt walk · Space jump\n" +
+        "Q/E lean · X or MMB swap shoulder · V slide (or crouch while sprinting) · H first or third person\n" +
         "R refill from pod · F open/shut a door (hold to ease it open) · B semi/ramping · Esc pause menu (settings, restart, quit)\n" +
         "Gamepad: sticks · RT fire · L3 sprint · B crouch · A jump · LB/RB lean · R3 swap · X refill (a door, facing one) · Y fire mode\n\n" +
         "DEBUG\n" +
@@ -95,6 +95,17 @@ public partial class Hud : CanvasLayer, ISimEventListener
 
     /// <summary>Where you're looking (the camera's yaw, which turns between ticks), for the incoming-fire arcs.</summary>
     public Func<float>? ViewYaw { get; set; }
+
+    /// <summary>
+    /// The third-person view (Phase 7): where on the screen the ball will break when that isn't under the crosshair
+    /// (cover in the marker's way), or null; and the mark's colour.
+    /// </summary>
+    public Func<Vector2?>? ShotMark { get; set; }
+
+    public Color ShotMarkColor { get; set; } = new(1f, 0.35f, 0.3f);
+
+    /// <summary>Whether the shot's mark is up now (for the third-person demo).</summary>
+    public bool ShotMarked { get; private set; }
 
     /// <summary>The hit markers shown so far, by kind (<see cref="HitMarkKind"/>).</summary>
     public int[] HitMarkersShown => _markers.Shown;
@@ -445,6 +456,31 @@ public partial class Hud : CanvasLayer, ISimEventListener
     /// <summary>Where the lines under the top bar end (px from the top): the hint goes under them.</summary>
     private float _linesEnd;
 
+    /// <summary>
+    /// Whether the view is from behind the vehicle you're in (third person). The vehicle is then drawn where the
+    /// prompt's line is, under the crosshair, so its speed goes up under the top bar's lines instead.
+    /// </summary>
+    public Func<bool>? ChaseView { get; set; }
+
+    private float _promptAt = 46f;
+    private bool _promptUp;
+
+    /// <summary>The prompt's line is up under the top bar (see <see cref="ChaseView"/>), for the demos.</summary>
+    public bool PromptUp => _promptUp && _prompt.Visible;
+
+    /// <summary>The prompt's line under the crosshair, or (<paramref name="up"/>) under the top bar's lines and any hint.</summary>
+    private void PlacePrompt(bool up)
+    {
+        float at = up ? Math.Max(_linesEnd, _topBar?.Bottom ?? 40f) + 16f + (_hint is { Visible: true } hint ? hint.Size.Y + 4f : 0f) : 46f;
+        if (up == _promptUp && Mathf.IsEqualApprox(at, _promptAt))
+        {
+            return;
+        }
+
+        (_promptUp, _promptAt) = (up, at);
+        Place(_prompt, up ? Control.LayoutPreset.CenterTop : Control.LayoutPreset.Center, new Vector2(0, at), Vector2.Zero);
+    }
+
     public void Toast(string message, double seconds = 2.0)
     {
         _toast.Text = message;
@@ -636,6 +672,10 @@ public partial class Hud : CanvasLayer, ISimEventListener
 
         _crosshair.Visible = _settings.Crosshair;
         ApplyScale();
+        // The shot's mark, from the screen's pixels into the crosshair's own (the HUD may be drawn at another scale).
+        Vector2? mark = _player.Alive ? ShotMark?.Invoke() : null;
+        ShotMarked = mark is not null;
+        _crosshair.MarkShot(mark is { } at ? _crosshair.GetGlobalTransformWithCanvas().AffineInverse() * at : null, ShotMarkColor);
         UpdatePrompt();
         if (_toastTimer > 0 && (_toastTimer -= delta) <= 0)
         {
@@ -738,6 +778,7 @@ public partial class Hud : CanvasLayer, ISimEventListener
         // prompt keeps to what no button says: how fast the buggy's going.
         bool touch = _touchPlace is not null;
         bool brief = Compact;
+        PlacePrompt(up: _player.Vehicle >= 0 && ChaseView?.Invoke() == true);
         if (_sim.Vehicles.Of(_player) is { } vehicle)
         {
             Pb.Sim.Vehicles.VehicleParams kind = vehicle.Params;

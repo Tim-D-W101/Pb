@@ -9,10 +9,18 @@ using Pb.Sim.Players;
 namespace Pb.Game.Player;
 
 /// <summary>
-/// First-person controller for the local player: a <see cref="PawnBody"/> driven by devices (or an
+/// The local player's controller: a <see cref="PawnBody"/> driven by devices (or an
 /// <see cref="ICommandSource"/>), with the camera and viewmodel. The camera turns at render rate for
 /// responsiveness, and its position and lean roll are interpolated between ticks, so 120 Hz physics
 /// looks smooth at 144 Hz.
+/// <para>
+/// Two views (Phase 7): first person, from your eyes with the marker in front of you, and <b>third person</b>
+/// (<see cref="ThirdPerson"/>), the camera behind your eyes and over the marker's shoulder with your own body drawn. In
+/// third person the look turns the camera; each tick the point under the crosshair is found along the camera's line, and
+/// the command's aim is the line from your eyes to it, so the sim (which fires from the marker toward what the eyes'
+/// line meets, and knows nothing of cameras) sends the ball where the crosshair is. Where cover stops it short, that's
+/// marked (<see cref="ShotMark"/>).
+/// </para>
 /// </summary>
 public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
 {
@@ -25,6 +33,8 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
     private Vector3 _currentEye;
     private float _previousRoll;
     private float _currentRoll;
+    private float _previousShoulder = 1f;
+    private float _currentShoulder = 1f;
 
     // The seat (M5.7): the head's sway against the pulls of driving (in the body's frame) and how fast it's going, the
     // seat's velocity at the last two ticks (its pulls), and the clock the shaking runs on.
@@ -40,9 +50,9 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
     public ViewModel ViewModel { get; private set; } = null!;
 
     /// <summary>
-    /// Your own body, drawn from your hitbox rig like anyone else's: only its shadow while you play, so you
-    /// see yourself on the ground; all of it once you're out, for the spectator camera. Null without a
-    /// character model (no art).
+    /// Your own body, drawn from your hitbox rig like anyone else's: in first person only its shadow, so you see
+    /// yourself on the ground; all of it in third person, and once you're out, for the spectator camera. Without a
+    /// character model (no art) it's the hitbox's boxes, and hidden in first person.
     /// </summary>
     public CharacterVisual? Body { get; private set; }
 
@@ -62,6 +72,76 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
 
     /// <summary>How far in AIM is (0 out … 1 in): the view narrows by touch's aim, easing in and out.</summary>
     private float _aim;
+
+    // ---- Third person (Phase 7)
+
+    /// <summary>
+    /// The third-person view is asked for (Settings, the view key, the touch button): the camera eases out behind you,
+    /// or back into your eyes.
+    /// </summary>
+    public bool ThirdPerson { get; set; }
+
+    /// <summary>How far out the view is: 0 in your eyes … 1 fully third person (eased as the view changes).</summary>
+    public float ThirdShare => Smooth(_third);
+
+    /// <summary>
+    /// The command's aim: your look in first person; in third, the line from your eyes to what's under the crosshair
+    /// (<see cref="CrosshairPoint"/>).
+    /// </summary>
+    public float AimYaw { get; private set; }
+
+    public float AimPitch { get; private set; }
+
+    /// <summary>Third person: the point under the crosshair, along the camera's line, as the last tick found it.</summary>
+    public Vector3 CrosshairPoint { get; private set; }
+
+    /// <summary>
+    /// Third person: where the ball will break when that isn't under the crosshair (cover in the muzzle's way that the
+    /// camera sees over or round, or the muzzle against a wall); null when it will go where the crosshair is.
+    /// </summary>
+    public Vector3? ShotMark { get; private set; }
+
+    /// <summary>How far the camera is from your eyes now (m; 0 in first person).</summary>
+    public float CameraDistance { get; private set; }
+
+    /// <summary>Third person: where the camera's line starts (your head; over a vehicle's middle, riding). Nothing of the level may lie between it and the camera.</summary>
+    public Vector3 ViewFrom { get; private set; }
+
+    /// <summary>
+    /// Aiming: AIM by touch, or the aim button held (the right mouse button, the pad's left trigger); not at a sprint. The
+    /// view narrows and the look slows; in third person the camera comes in over the shoulder. Nothing the sim decides.
+    /// </summary>
+    public bool Aiming => Script is { } script ? script().Aim
+        : Touch is { InControl: true } touch ? touch.Aiming
+        : AutoPilot is null && !Muted && !State.Sprinting && Input.IsActionPressed("aim") &&
+          (Input.MouseMode == Input.MouseModeEnum.Captured || Input.GetConnectedJoypads().Count > 0);
+
+    /// <summary>What a demo holds at the controls for a tick: the stick, the buttons, and the aim button.</summary>
+    public readonly record struct ScriptedInput(System.Numerics.Vector2 Move, InputButtons Buttons, bool Aim);
+
+    /// <summary>
+    /// A demo at the controls (the third-person demo): what it holds this tick, in place of the keys, the mouse, a pad and
+    /// the touch screen; it turns the look with <see cref="Look"/>. Unlike an <see cref="AutoPilot"/>, whose commands are
+    /// taken as they come, these are made the way yours are: in third person the aim goes through the crosshair.
+    /// </summary>
+    public Func<ScriptedInput>? Script { get; set; }
+
+    /// <summary>Points the look (the camera) along <paramref name="yaw"/> and <paramref name="pitch"/> (radians), as a demo does.</summary>
+    public void Look(float yaw, float pitch)
+    {
+        _yaw = yaw;
+        _pitch = Math.Clamp(pitch, -Move.MaxPitch, Move.MaxPitch);
+    }
+
+    private float _third;
+    private float _ride;
+    private bool _wasRiding;
+    private Vector3 _pivot;
+    private bool _pivotSet;
+    // How far out along its way the camera is let (shares of each stretch): to the shoulder's side, back from there, and
+    // along the straight line from the head. Each is pulled in at once and let back out at the data's speed.
+    private float _beside = 1f, _back = 1f, _direct = 1f;
+    private Vector3 _cameraAt;
 
     /// <summary>
     /// On a joining copy: turns the command sampled into the one the server will read (quantised and numbered), which
@@ -97,6 +177,9 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
 
         _currentEye = _previousEye = state.EyePosition.ToGodot();
         _currentRoll = _previousRoll = state.LeanRoll;
+        AimYaw = _yaw;
+        AimPitch = _pitch;
+        _cameraAt = _currentEye;
         ApplyCamera(0f, 1f);
     }
 
@@ -106,13 +189,10 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         var body = new CharacterVisual { Name = "Body" };
         AddChild(body);
         body.Build(Sim, State, jersey, characters, look, _view.MarkerModel);
-        if (!body.HasModel)
-        {
-            body.QueueFree();
-            return;
-        }
-
+        // Without a model (no art) the body is its hitbox boxes: kept for the third-person view, hidden otherwise (as
+        // before, when there was no body at all without the art).
         body.ShadowOnly = true;
+        body.Hidden = !body.HasModel;
         Body = body;
     }
 
@@ -122,6 +202,9 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         _yaw = yaw;
         _pitch = 0f;
         _currentEye = _previousEye = State.EyePosition.ToGodot();
+        AimYaw = _yaw;
+        AimPitch = _pitch;
+        _pivotSet = false; // the third-person camera goes with you, not gliding over
         // Both poses the body interpolates between, so it doesn't slide over from where you were.
         Body?.Capture();
         Body?.Capture();
@@ -133,7 +216,7 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
     public InputCommand Step(int tick, float dt)
     {
         InputCommand cmd = AutoPilot is not null ? AutoPilot.Next(tick, State)
-            : Muted ? new InputCommand { Tick = tick, Yaw = _yaw, Pitch = _pitch }
+            : Muted ? Still(tick)
             : SampleDevices(tick);
         if (AutoPilot is not null)
         {
@@ -141,6 +224,8 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
             _pitch = cmd.Pitch;
         }
 
+        AimYaw = cmd.Yaw;
+        AimPitch = cmd.Pitch;
         if (Predict is not null)
         {
             cmd = Predict(cmd);
@@ -153,11 +238,20 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         _currentEye = State.EyePosition.ToGodot();
         _previousRoll = _currentRoll;
         _currentRoll = State.LeanRoll;
+        _previousShoulder = _currentShoulder;
+        _currentShoulder = State.Shoulder;
         // In a vehicle, the pull on the seat this tick (its change of velocity), which the head sways against.
         Vector3 seatVelocity = State.Vehicle >= 0 ? State.Velocity.ToGodot() : Vector3.Zero;
         _seatPull = State.Vehicle >= 0 && _seatVelocity != Vector3.Zero ? (seatVelocity - _seatVelocity) / dt : Vector3.Zero;
         _seatVelocity = seatVelocity;
         return cmd;
+    }
+
+    /// <summary>Hands off the controls (typing in the chat): nothing held, the aim where the view has it.</summary>
+    private InputCommand Still(int tick)
+    {
+        (float yaw, float pitch) = Aim();
+        return new InputCommand { Tick = tick, Yaw = yaw, Pitch = pitch };
     }
 
     /// <summary>A correction: the body back where the server had it (the replay that follows moves it on).</summary>
@@ -182,7 +276,8 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
     {
         if (AutoPilot is null && e is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
-            float sensitivity = _settings.MouseSensitivityDegPerCount * Units.DegreesToRadians;
+            // Aiming (the aim button held), the look slows as it does by touch.
+            float sensitivity = _settings.MouseSensitivityDegPerCount * Units.DegreesToRadians * Mathf.Lerp(1f, _view.Touch.Aim.LookScale, _aim);
             _yaw -= motion.Relative.X * sensitivity;
             _pitch -= motion.Relative.Y * sensitivity * (_settings.InvertY ? -1f : 1f);
             _pitch = Math.Clamp(_pitch, -Move.MaxPitch, Move.MaxPitch);
@@ -203,7 +298,7 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
             if (magnitude > 0f)
             {
                 float curved = Mathf.Pow(Mathf.Min(magnitude, 1f), _settings.StickCurve);
-                Vector2 look = stick / magnitude * curved * _settings.StickSpeedDegps * Units.DegreesToRadians * (float)delta;
+                Vector2 look = stick / magnitude * curved * _settings.StickSpeedDegps * Units.DegreesToRadians * (float)delta * Mathf.Lerp(1f, _view.Touch.Aim.LookScale, _aim);
                 _yaw -= look.X;
                 _pitch -= look.Y * (_settings.InvertY ? -1f : 1f);
                 _pitch = Math.Clamp(_pitch, -Move.MaxPitch, Move.MaxPitch);
@@ -229,8 +324,11 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         ApplyCamera((float)Engine.GetPhysicsInterpolationFraction(), Mathf.Min(1f, speed / Mathf.Max(0.1f, Move.RunSpeed)));
     }
 
-    /// <summary>World position where the drawn barrel tip appears (for the ball's visual blend).</summary>
-    public Vector3 VisualMuzzlePosition() => ViewModel.ApparentMuzzle(Camera);
+    /// <summary>
+    /// World position where the drawn barrel tip appears (for the ball's visual blend): the first-person marker's, or in
+    /// third person your body's, which is where the sim has the muzzle.
+    /// </summary>
+    public Vector3 VisualMuzzlePosition() => _third > 0.5f ? Sim.SolveShot(State).Origin.ToGodot() : ViewModel.ApparentMuzzle(Camera);
 
     /// <summary>
     /// A ball hit you, pushing along <paramref name="push"/> at <paramref name="speed"/> (m/s): the view jolts,
@@ -267,15 +365,248 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         _head.Rotation = new Vector3(_pitch, _yaw, -roll);
         float wider = Seat(eye) is { } seat ? seat : 0f;
 
-        // AIM on a touch screen narrows the view a little (presentation only: the sim aims where you look either way).
+        // AIM (by touch, or the aim button) narrows the view a little (presentation only: the sim aims where you look
+        // either way).
         TouchAimDef aim = _view.Touch.Aim;
         float step = aim.Ease_s > 0f ? (float)GetProcessDeltaTime() / aim.Ease_s : 1f;
-        _aim = Mathf.MoveToward(_aim, Touch?.Aiming == true ? 1f : 0f, step);
+        _aim = Mathf.MoveToward(_aim, Aiming ? 1f : 0f, step);
         float narrow = Mathf.Lerp(1f, aim.FovScale, _aim);
+        PlaceCamera(alpha);
 
         // Settings store horizontal FOV at 16:9; Godot's camera FOV is vertical. Wider screens gain width (Hor+).
         float horizontal = Mathf.DegToRad((_settings.FovDeg + wider) * narrow);
         Camera.Fov = Mathf.RadToDeg(2f * Mathf.Atan(Mathf.Tan(horizontal * 0.5f) * 9f / 16f));
+    }
+
+    /// <summary>
+    /// The camera in the head (first person), or out behind it (third person, Phase 7). Third person: a pivot at your eyes
+    /// (in a vehicle, over its middle at its seats' eye height), followed on a short spring; from it the camera sits back,
+    /// to the marker's side and up, in the look's own frame (no roll, no seat sway), nearer while you aim. A ball of the
+    /// camera's size is swept from your head out to the side, then back to that place, against the level the paint
+    /// meets (walls, ground, props, trunks; doors and buggies too, on foot) and the camera stops where it stops: pulled
+    /// in at once, let back out at a set speed, so it's never through a wall. All but in your head, your body isn't drawn.
+    /// </summary>
+    private void PlaceCamera(float alpha)
+    {
+        ThirdPersonDef def = _view.ThirdPerson;
+        float dt = (float)GetProcessDeltaTime();
+        float blend = def.Blend_s > 0f ? dt / def.Blend_s : 1f;
+        _third = Mathf.MoveToward(_third, ThirdPerson ? 1f : 0f, blend);
+        ViewModel.ThirdPerson = _third > 0f;
+        if (_third <= 0f)
+        {
+            Camera.Transform = Transform3D.Identity;
+            _cameraAt = Camera.GlobalPosition;
+            CameraDistance = 0f;
+            _pivotSet = false;
+            _beside = _back = _direct = 1f;
+            ShotMark = null;
+            ShowBody(false);
+            return;
+        }
+
+        float third = Smooth(_third);
+        Vector3 eye = _previousEye.Lerp(_currentEye, alpha) + (CorrectionOffset?.Invoke().ToGodot() ?? Vector3.Zero);
+        Pb.Sim.Vehicles.VehicleState? ride = Sim.Vehicles.Of(State);
+        Vector3 over = eye;
+        if (ride is not null && World.VehicleViews.Current is { } views)
+        {
+            Transform3D drawn = views.Drawn(ride.Id, alpha);
+            float seat = State.Seat >= 0 && State.Seat < ride.Params.Seats.Count ? ride.Params.Seats[State.Seat].At.Y : 0f;
+            over = drawn.Origin + drawn.Basis.Orthonormalized().Y * (seat + ride.Params.SeatedEyeHeight);
+        }
+
+        if (ride is not null && !_wasRiding && AutoPilot is null)
+        {
+            // Getting in: the look comes down, so the buggy sits in the lower half of the view with the way ahead over it.
+            _pitch = Math.Min(_pitch, Mathf.DegToRad(def.VehicleLook_deg));
+        }
+
+        _wasRiding = ride is not null;
+        _ride = Mathf.MoveToward(_ride, ride is not null ? 1f : 0f, blend);
+        float riding = Smooth(_ride);
+        Vector3 want = eye.Lerp(over, riding);
+        if (!_pivotSet || want.DistanceTo(_pivot) > 3f || def.Follow_s <= 0f)
+        {
+            _pivot = want;
+            _pivotSet = true;
+        }
+        else
+        {
+            _pivot = _pivot.Lerp(want, 1f - Mathf.Exp(-dt / def.Follow_s));
+        }
+
+        // Its place from the pivot, in the look's frame: over the marker's shoulder on foot, behind the middle of a vehicle.
+        float side = Mathf.Clamp(Mathf.Lerp(_previousShoulder, _currentShoulder, alpha), -1f, 1f);
+        Vector3 foot = new Vector3(def.Side_m * side, def.Up_m, def.Back_m).Lerp(new Vector3(def.AimSide_m * side, def.AimUp_m, def.AimBack_m), _aim);
+        var seated = new Vector3(0f, def.VehicleUp_m, Mathf.Lerp(def.VehicleBack_m, def.VehicleAimBack_m, _aim));
+        Vector3 offset = foot.Lerp(seated, riding);
+        Basis look = Basis.FromEuler(new Vector3(_pitch, _yaw, 0f));
+        // The camera's way out, a ball of its size swept along it, in two stretches: from your head (over the vehicle's
+        // middle, riding), which is always in the clear, out to the side and up; then straight back from there. (The pivot
+        // trails your head, so round a corner it could be in the wall you passed: the way starts at the head itself.)
+        // Stopped on the way back (your back to a wall), the camera is beside your head with the view ahead clear. One
+        // straight line from the head to its place would bring it in behind your head, which would then fill the view.
+        Vector3 from = eye.Lerp(over, riding);
+        bool dynamic = ride is null;
+        Vector3 aside = _pivot + look * new Vector3(offset.X, offset.Y, 0f) - from;
+        Vector3 backward = look * new Vector3(0f, 0f, offset.Z);
+        _beside = LetOut(_beside, ClearShare(from, aside, def.Radius_m, dynamic), aside.Length(), def.Release_mps, dt);
+        Vector3 shoulder = from + aside * _beside;
+        _back = LetOut(_back, ClearShare(shoulder, backward, def.Radius_m, dynamic), backward.Length(), def.Release_mps, dt);
+        Vector3 place = shoulder + backward * _back;
+        // And nothing between your head and it: round the end of a thin wall the two stretches can reach where no line
+        // from your head does, the wall then between you and the camera. There it comes in along that line.
+        Vector3 line = place - from;
+        _direct = LetOut(_direct, ClearShare(from, line, def.Radius_m, dynamic), line.Length(), def.Release_mps, dt);
+        place = from + line * _direct;
+        ViewFrom = from;
+
+        // Between the views the camera rides out from the head (or back in) along that same clear line.
+        Transform3D head = _head.GlobalTransform;
+        var basis = new Basis(head.Basis.GetRotationQuaternion().Slerp(look.GetRotationQuaternion(), third));
+        Camera.GlobalTransform = new Transform3D(basis, head.Origin.Lerp(place, third));
+        _cameraAt = Camera.GlobalPosition;
+        CameraDistance = _cameraAt.DistanceTo(eye);
+        ShowBody(CameraDistance > def.HideWithin_m && third > 0.5f);
+        MarkShot(def);
+    }
+
+    /// <summary>
+    /// Your body drawn whole (third person) or only its shadow (first person, or the camera all but in it). Set only when
+    /// what the view wants changes, so a demo filming you from outside keeps you drawn; and not once you're out, when the
+    /// level draws you as the spectator's camera leaves your eyes.
+    /// </summary>
+    private void ShowBody(bool whole)
+    {
+        if (Body is null || !State.Alive)
+        {
+            _wholeAsked = null;
+            return;
+        }
+
+        if (_wholeAsked == whole)
+        {
+            return;
+        }
+
+        _wholeAsked = whole;
+        if (Body.HasModel)
+        {
+            Body.ShadowOnly = !whole;
+        }
+        else
+        {
+            Body.Hidden = !whole;
+        }
+    }
+
+    private bool? _wholeAsked;
+
+    /// <summary>
+    /// How much of the stretch from <paramref name="from"/> along <paramref name="way"/> a ball of
+    /// <paramref name="radius"/> gets before the level stops it (0 … 1), a finger's width short of the contact so the
+    /// next sweep doesn't start touching.
+    /// </summary>
+    private float ClearShare(Vector3 from, Vector3 way, float radius, bool dynamic)
+    {
+        float length = way.Length();
+        if (length < 1e-3f || !Sim.Collision.SweepSphere(from.ToSim(), (from + way).ToSim(), radius, out Pb.Sim.Collision.SweepHit hit, includeDynamic: dynamic))
+        {
+            return 1f;
+        }
+
+        return Mathf.Clamp((hit.T * length - 0.01f) / length, 0f, 1f);
+    }
+
+    /// <summary>A share of a stretch <paramref name="length"/> long: pulled in to <paramref name="clear"/> at once, let back out at <paramref name="speed"/> (m/s).</summary>
+    private static float LetOut(float now, float clear, float length, float speed, float dt) =>
+        clear <= now || length < 1e-3f ? clear : Mathf.Min(clear, now + speed * dt / length);
+
+    /// <summary>
+    /// Third person: where the ball will break, if that isn't the point under the crosshair. The sim's own answer for
+    /// your aim as it stands (the muzzle against a wall breaks there; else the first thing on the muzzle's line to the aim
+    /// point), marked when it's further than the data says from the crosshair's point.
+    /// </summary>
+    private void MarkShot(ThirdPersonDef def)
+    {
+        ShotMark = null;
+        if (_third < 1f || !State.Alive || AutoPilot is not null || State.OnLadder)
+        {
+            return;
+        }
+
+        ShotSolution shot = Sim.SolveShot(State);
+        System.Numerics.Vector3 breaks = shot.AimPoint;
+        if (shot.MuzzleBlocked)
+        {
+            breaks = shot.Origin;
+        }
+        else if (Sim.Collision.SweepSphere(shot.Origin, shot.AimPoint, 0.01f, out Pb.Sim.Collision.SweepHit cover) && cover.T < 0.995f)
+        {
+            breaks = cover.Point;
+        }
+
+        // Near cover only: further off it's the ball's own drop that decides, and a grazing line over far ground would
+        // put a mark on every long shot.
+        if (System.Numerics.Vector3.Distance(breaks, shot.Origin) <= def.BlockedWithin_m &&
+            System.Numerics.Vector3.Distance(breaks, CrosshairPoint.ToSim()) > def.BlockedBeyond_m)
+        {
+            ShotMark = breaks.ToGodot();
+        }
+    }
+
+    private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+    /// <summary>
+    /// Third person, each tick: the point under the crosshair along the camera's line (the level and the other players,
+    /// from level with your eyes on, so nothing between the camera and you counts), and the aim from your eyes to it,
+    /// held within the data's angle of the camera's own line. In first person (or with something else at the controls),
+    /// your look.
+    /// </summary>
+    private (float Yaw, float Pitch) Aim()
+    {
+        if (_third <= 0f)
+        {
+            return (_yaw, _pitch);
+        }
+
+        ShotParams shot = Sim.Config.Shot;
+        System.Numerics.Vector3 eye = State.EyePosition, camera = _cameraAt.ToSim();
+        System.Numerics.Vector3 forward = ViewAngles.Forward(_yaw, _pitch);
+        System.Numerics.Vector3 start = ThirdPersonAim.LineStart(camera, forward, eye);
+        System.Numerics.Vector3 far = start + forward * shot.MaxAimDistance;
+        float nearest = float.MaxValue;
+        if (Sim.Collision.SweepSphere(start, far, 0f, out Pb.Sim.Collision.SweepHit wall))
+        {
+            nearest = wall.T;
+        }
+
+        if (Sim.Receivers.SweepSphere(start, far, 0f, Sim.Tick, State.Id, out Pb.Sim.Collision.HitboxHit body) && body.T < nearest)
+        {
+            nearest = body.T;
+        }
+
+        System.Numerics.Vector3 point = nearest <= 1f ? start + (far - start) * nearest : start + forward * shot.ConvergenceDistance;
+        CrosshairPoint = point.ToGodot();
+        (float yaw, float pitch) = ThirdPersonAim.Toward(eye, point, forward, _yaw, _pitch, Mathf.DegToRad(_view.ThirdPerson.AimMost_deg), Move.MaxPitch);
+        // Between the views the aim goes over with the camera.
+        float third = Smooth(_third);
+        return (Mathf.LerpAngle(_yaw, yaw, third), Mathf.Lerp(_pitch, pitch, third));
+    }
+
+    /// <summary>
+    /// Third person on foot: the stick's push is by the camera's heading, where the command's is by the aim's (a point
+    /// close by turns the aim off the camera's line): turned by the difference, so forward stays away from the camera.
+    /// </summary>
+    private System.Numerics.Vector2 MoveByCamera(System.Numerics.Vector2 move, float aimYaw)
+    {
+        if (_third <= 0f || State.Vehicle >= 0 || State.OnLadder)
+        {
+            return move;
+        }
+
+        return ThirdPersonAim.MoveByCamera(move, _yaw, aimYaw);
     }
 
     /// <summary>
@@ -369,15 +700,22 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         }
 
         // Playing by touch: the stick, the buttons (and the look, as the fingers move) are the touch controls'.
+        (float aimYaw, float aimPitch) = Aim();
+        if (Script is { } script)
+        {
+            ScriptedInput held = script();
+            return new InputCommand { Tick = tick, Move = MoveByCamera(held.Move, aimYaw), Yaw = aimYaw, Pitch = aimPitch, Buttons = held.Buttons };
+        }
+
         if (Touch is { InControl: true } touch)
         {
             Vector2 stick = touch.Move;
             return new InputCommand
             {
                 Tick = tick,
-                Move = new System.Numerics.Vector2(stick.X, stick.Y),
-                Yaw = _yaw,
-                Pitch = _pitch,
+                Move = MoveByCamera(new System.Numerics.Vector2(stick.X, stick.Y), aimYaw),
+                Yaw = aimYaw,
+                Pitch = aimPitch,
                 Buttons = touch.TakeButtons(),
             };
         }
@@ -407,8 +745,8 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
             const InputButtons Both = InputButtons.Interact | InputButtons.Refill;
             if ((buttons & Both) == Both)
             {
-                bool interact = State.OnLadder || Sim.Doors.FindTarget(State.EyePosition, Pb.Sim.Core.ViewAngles.Forward(_yaw, _pitch)) >= 0 ||
-                                Sim.Ladders.FindGrab(State.Position, _yaw, Move.Climbing, out _) >= 0 ||
+                bool interact = State.OnLadder || Sim.Doors.FindTarget(State.EyePosition, Pb.Sim.Core.ViewAngles.Forward(aimYaw, aimPitch)) >= 0 ||
+                                Sim.Ladders.FindGrab(State.Position, aimYaw, Move.Climbing, out _) >= 0 ||
                                 State.Vehicle >= 0 || Sim.Vehicles.FreeSeatNear(State.Position).Vehicle >= 0;
                 buttons &= interact ? ~InputButtons.Refill : ~InputButtons.Interact;
             }
@@ -417,9 +755,9 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         return new InputCommand
         {
             Tick = tick,
-            Move = new System.Numerics.Vector2(move.X, move.Y),
-            Yaw = _yaw,
-            Pitch = _pitch,
+            Move = MoveByCamera(new System.Numerics.Vector2(move.X, move.Y), aimYaw),
+            Yaw = aimYaw,
+            Pitch = aimPitch,
             Buttons = buttons,
         };
     }

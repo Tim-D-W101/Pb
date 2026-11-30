@@ -187,6 +187,9 @@ public partial class ViewModel : Node3D
     /// <summary>Not drawn at all (you're out and the camera has left your eyes).</summary>
     public bool Hidden { get; set; }
 
+    /// <summary>Not drawn: the view is third person (Phase 7), where your body holds the marker.</summary>
+    public bool ThirdPerson { get; set; }
+
     private float _low;
 
     public override void _Process(double delta)
@@ -212,7 +215,7 @@ public partial class ViewModel : Node3D
         float cant = Smooth(0f, 0.12f, f) * (1f - Smooth(0.86f, 1f, f));
         _low = Mathf.MoveToward(_low, Lowered ? 1f : 0f, (float)delta / 0.3f);
         float low = Smooth(0f, 1f, _low);
-        Visible = !Hidden && low < 0.98f;
+        Visible = !Hidden && !ThirdPerson && low < 0.98f;
         Position = Rest + new Vector3(0, 0, _kickBack * _kick * _kick) + new Vector3(0f, -0.02f, 0.015f) * cant + new Vector3(0.04f, -0.34f, 0.1f) * low;
         // On the left shoulder the hands swap: the whole model is mirrored, while it passes under your chin.
         // Refilling, it rolls the loader towards you and tips its nose up a little; going onto a ladder, its nose drops away.

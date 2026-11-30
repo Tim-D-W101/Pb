@@ -143,6 +143,159 @@ that ··· opens.
 
 M7.2: the third-person camera.
 
+## M7.2 (B) — The third-person camera
+
+**Branch:** `claude/eager-cannon-c05kkv-third-person` (on M7.3's, `claude/eager-cannon-c05kkv-briefings`)
+
+### What was built
+
+- **A second view: behind you and over your shoulder.** You see yourself, holding the marker, a little left of the
+  middle of the screen, with the crosshair in the clear beside you. First person is still what the game starts in.
+- **Changing view:**
+  - on a computer, **H** (V was already the slide; it can be rebound in Settings, Controls);
+  - on a phone, **VIEW**, behind **···** in the Minimal layout and in the top row in Classic;
+  - **Settings, Gameplay, View** (first person or third). The key and the button change that setting, so the game
+    comes back in the view you left it in.
+- **The ball goes where the crosshair is.** Each tick the game finds what's under the crosshair along the camera's
+  line and aims you at it, so the marker points there and the ball goes there (less its drop, as ever). You still move
+  by the camera: forward is away from it.
+- **Cover in the marker's way is shown.** The camera is above and beside you, so it sees over the crate you're
+  crouched behind and round the corner your marker hasn't cleared. The ball still breaks on what's in its way, as in
+  paintball. When that's so, a small red crossed ring is drawn where the ball will really break; step out until it goes.
+- **The camera never goes through the level.** It's a small ball, swept from your head out to the side and then back;
+  it stops short of walls, floors, ground, props, trunks, doors and buggies at once, and eases back out when there's
+  room. With your back to a wall it ends up beside your head, looking past it. All but inside you, your body isn't drawn.
+- **It follows smoothly.** It turns with your look at once (no lag in aiming) and follows your position on a short
+  spring, so steps, the crouch and stairs don't jolt it.
+- **AIM pulls it in** close over the shoulder, narrows the view and slows the look. AIM was touch's alone; a computer
+  has it now too, held: the **right mouse button**, or a pad's left trigger.
+- **Shoulder swap.** The camera is on the marker's side and crosses with it (X, the middle mouse button, a pad's right
+  stick, as before). By touch it's new: **SWAP**, behind ···.
+- **Your body is the game's own.** It's the character everyone else would see, in your side's colours, with the
+  marker, loader and bottle in its hands, animated as the others are: walking, running, sprinting, crouching, leaning,
+  sliding, refilling from a pod, climbing, sitting at a buggy's wheel. First person drew only its shadow.
+- **Which character you are** is **Settings, Gameplay, Character** (the same choice Play with others has); alone, it
+  was always the first.
+- **A character that went black indoors is fixed.** Seeing your own body all the time showed up a fault in one of the
+  three character models (the first, which is also a third of the bots): its file gives no "metallic" value, which the
+  format reads as fully metal, so it had no colour of its own, only reflections. Under the sky that passed for cloth;
+  inside a building it was drawn pure black. The game now treats a character's surface as cloth unless its file says
+  otherwise, on a computer and a phone alike.
+- **In a buggy** the camera sits behind and above it, further back, turning with it and still free to look round. You're
+  drawn at the wheel, the marker coming up off its sling when you fire. The speed and gear, which were drawn under the
+  crosshair (now over the buggy), go up under the top bar.
+- **On a phone** it's the same touch controls as part A, with VIEW and SWAP added behind ···.
+- **With others nothing changes for them.** It's your camera and your choice of aim point. The game sends the same
+  commands as before and the host decides hits as before; no file of the sim or the netcode is touched.
+
+### How to run it
+
+```bash
+godot --path game res://scenes/Level.tscn -- --third-person                       # a round, starting in third person (H changes it)
+godot --path game res://scenes/Level.tscn -- --third-person --touch --dpi=200     # the same by touch (VIEW is behind the three dots)
+godot --headless --path game res://scenes/Level.tscn -- --third-person-demo --level=thornwick_woods --no-art
+# The demo drawn as a phone draws it, a picture of each step:
+xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --resolution 2400x1080 --fixed-fps 10 res://scenes/Level.tscn -- --third-person-demo --level=thornwick_woods \
+  --preset=mobile --touch --dpi=400 --demo-shots=/tmp/shots
+```
+
+On a phone: install the APK from this pull request's CI run (**Pb-android**) over the last one; in a round, ··· and
+then VIEW.
+
+### Pictures
+
+All drawn on software drivers, at the moments the demo checks. The first two sets are as a phone draws them (the
+Compatibility renderer on Mesa's OpenGL ES, the mobile preset, 2400 × 1080, with part A's touch controls up); the last
+is as a computer does (Forward+, 1600 × 900).
+
+**Thornwick Woods, as a phone draws it.** On foot:
+
+![Third person on Thornwick Woods: you, left of the middle, the marker up, the crosshair clear beside you](phase-7/b-thornwick-phone-foot.jpg)
+
+Aiming: the camera in over the shoulder, the view narrower.
+
+![Aiming: the camera close over the right shoulder](phase-7/b-thornwick-phone-aim.jpg)
+
+In a buggy: the camera behind and above it, the speed up under the clock. Then firing from the wheel, the marker up
+off its sling.
+
+![The chase camera behind a buggy, driving](phase-7/b-thornwick-phone-buggy.jpg)
+
+![Firing from the wheel](phase-7/b-thornwick-phone-buggy-fire.jpg)
+
+Crouched behind a crate. The camera sees over it and the marker doesn't: the red ring on the crate is where the ball
+would break.
+
+![Behind a crate: a red ring on it shows where the ball will break](phase-7/b-thornwick-phone-cover.jpg)
+
+Your back to a wall. The camera can't be behind you, so it's beside your head, the marker at the edge of the view.
+
+![Back to a wall: the camera beside your head](phase-7/b-thornwick-phone-wall.jpg)
+
+Refilling: the pod tipped in beside the loader.
+
+![Refilling from a pod, seen from behind](phase-7/b-thornwick-phone-reload.jpg)
+
+**The Cold Store, as a phone draws it.** In the yard; inside, on foot; and inside, aiming over a stack of pallets (the
+ring again: the pallets are in the marker's way).
+
+![The Cold Store's yard, on foot](phase-7/b-cold-phone-yard.jpg)
+
+![Inside the cold store, on foot](phase-7/b-cold-phone-foot.jpg)
+
+![Inside the cold store, aiming over pallets](phase-7/b-cold-phone-aim.jpg)
+
+**As a computer draws it.** Inside the Cold Store, on foot and aiming; Thornwick Woods, on foot and in a buggy.
+
+![Inside the cold store on a computer, on foot](phase-7/b-cold-desktop-foot.jpg)
+
+![Inside the cold store on a computer, aiming](phase-7/b-cold-desktop-aim.jpg)
+
+![Thornwick Woods on a computer, on foot](phase-7/b-thornwick-desktop-foot.jpg)
+
+![Thornwick Woods on a computer, in a buggy](phase-7/b-thornwick-desktop-buggy.jpg)
+
+The Cold Store has no buggies (only Thornwick Woods does), so the buggy's pictures are all from there.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `--third-person-demo`, a scripted hand at the controls | Passes on all five areas, and inside the Cold Store: 25 steps on Thornwick Woods (the buggy's are there), 19 elsewhere. On Thornwick Woods: the camera 2.40 m behind your eyes, 0.75 m to the right and 0.35 m above; walking forward goes away from the camera; crouching brings it down; AIM brings it to 1.30 m and narrows the view from 58.7° to 44.5°; a ball from each shoulder broke 0.06 m from where a ball aimed at the crosshair's point lands, 10 m off (0.23 m, the marker's spread, allowed); the shoulder swap crossed the camera; a refill ran with your body drawn; with your back to a wall the camera was 0.58 m behind and 0.75 m to the side, your head 48° off the middle of the view; behind low cover the mark was up and the ball broke 0.01 m from it, 36.6 m short of the crosshair's point; in the buggy the camera was 5.3 m behind its middle and 2.6 m above its floor, the speed's line up under the top bar; driven to 25 km/h, a ball fired from the wheel, out again; back to first person. In 2,954 frames in third person the level was never between your head and the camera. |
+| The same, drawn | Passes drawn too, on both renderers (the pictures above): Thornwick Woods and the Cold Store as a phone draws them and as a computer does. |
+| `--touch-demo` | Both layouts tap SWAP (the marker changes shoulder and back) and VIEW (the camera goes out and comes back), from either view: Minimal's 51 steps at three phone shapes and started in third person, Classic's 37. |
+| `--menu-touch-demo` | Passes at the phone sizes with the new rows in Settings, Gameplay. |
+| Other runs in third person | The duel demo (an elimination each way), the vehicle demo's drive, the range's smoke test and a 4 v 4 round with the art played by a bot all pass with `--third-person`; in the round no character's head or hands jumped more than 2.4 cm in a frame. |
+| The character that went black | With the fix taken out, the third-person demo with the art fails ("your body's char1 is drawn as bare metal, which goes black indoors"); with it, it passes, and the pictures above show the same character lit inside the Cold Store. |
+| `dotnet test` | 579 sim tests (8 new: the aim's geometry, from either shoulder; the view's setting) and 73 network tests pass. |
+| Smoke runs | The whole of CI's suite passes here, 53 runs. Four are new: the third-person demo on Thornwick Woods without the art and in the Cold Store with it, the touch demo started in third person, and a 4 v 4 round with the art played by a bot in third person. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**), signed with the same debug key. |
+
+### Known issues
+
+- **Not tried by a thumb or on a phone's GPU.** As in part A, the touches are simulated and the screen is drawn on a
+  software driver. Whether the camera's distance and the look's speed feel right on a phone, and what drawing your own
+  body costs a mid-range phone's frame rate (it was only a shadow before; one more character of the dozen or so in a
+  round), need Tim's phone. The distances are data (`presentation.jsonc` → `thirdPerson`).
+- **Against other people it's an advantage.** A third-person view sees over and round cover that a first-person view
+  can't. The mark stops you shooting through your own cover, but not seeing past it. The brief asks for the view as it
+  is; a host's switch to forbid it can follow if it's wanted.
+- **No gear locker yet, so no clothes to choose.** The brief says the gear locker's clothes should show. The locker is
+  in the spec but no phase has built it: what there is to choose is the character (three of them), which now shows,
+  with the marker, loader and bottle the game has.
+- **VIEW is two taps away in Minimal** (··· and then VIEW), not always on the screen: you change view rarely, the game
+  remembers it, and part A was about fewer buttons. Moving it into the top row is one line of the layout's data.
+- **A pad has no button for the view** (they're all taken): Settings, Gameplay, View sets it.
+- **The camera doesn't keep clear of other players** (only of the level), so a teammate pressed up behind you can be
+  in its way. Leaves and hedges' tops don't stop it either, as they don't stop paint.
+- **Aiming at something very close** (under two metres) turns you toward it rather than straight down the camera's
+  line, by up to 40°: that's what makes the ball go where the crosshair is from a camera over your shoulder.
+
+### What's next
+
+Part C: improvements picked for their effect on a phone, each its own small pull request.
+
 ## M7.3 (C) — Capture the flag and VIP escort start again
 
 **Branch:** `claude/eager-cannon-c05kkv-briefings` (on M7.1)

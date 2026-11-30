@@ -90,6 +90,16 @@ picture comes from this (`xvfb-run -a -s "-screen 0 2400x1080x24" godot --path g
 --level=thornwick_woods --preset=mobile --dpi=400 --touch-shots=/tmp/shots`). On a phone the developer's read-out (F4) starts
 off; Settings, Video has the frame rate alone.
 
+Third person (Phase 7; `game/player/PlayerController.cs` `PlaceCamera` and `Aim`, the distances in presentation.jsonc
+`thirdPerson`): the camera behind you and over the marker's shoulder, your own body drawn; H, touch's VIEW, or Settings,
+Gameplay, View (`--third-person` / `--first-person` for one run, `--look=N` for the character you are). It's presentation
+and a choice of aim: each tick the point under the crosshair is found along the camera's line and the command's yaw and
+pitch are the line from your eyes to it, so the sim (nothing under `src/` knows of cameras) sends the ball there; cover in
+the marker's way gets a mark where the ball will break. `-- --third-person-demo` (on any level; `--level=thornwick_woods`
+adds the buggy) walks, aims, fires from each shoulder, refills, backs up to a wall, fires from behind cover and drives,
+printing SMOKE PASS or FAIL, and fails if the level is ever between your head and the camera; `--demo-shots=DIR` saves the
+screen at each step, as `--touch-shots` does.
+
 A phone draws with Godot's Compatibility renderer (OpenGL ES 3: project.godot's `.mobile` overrides, which also turn MSAA
 and occlusion culling off there; the desktop stays on Forward+) and starts on the `mobile` graphics preset (presentation.jsonc
 `graphics`: one shadow split, the woods' ranges cut by `viewScale`, `lodThreshold_px`, no menu backdrop), at full resolution

@@ -73,6 +73,11 @@ namespace Pb.Game.Core;
 ///   --fast                no cap on sim ticks a frame, so a low --fixed-fps runs the round (or --vehicle-demo) in few frames (to film a
 ///                         whole bot match with --write-movie: --fixed-fps 1 is a second of the round a frame)
 ///   --show-summary        the bot match ends on its summary, up for three seconds (for a screenshot)
+///   --third-person        the round starts in the third-person view (--first-person: in the first), whatever's saved
+///   --third-person-demo   the third-person view through its own controls: walking, crouching, aiming, a shot from each
+///                         shoulder landing under the crosshair, the camera stopping short of a wall, cover in the marker's
+///                         way marked, and (with a buggy on the level) a drive under the chase camera; drawn,
+///                         --demo-shots=DIR saves the screen at each of its steps
 ///   --touch-demo          a round played by simulated fingers through the touch controls (--level=thornwick_woods), in the
 ///                         touch layout in use; --touch-layout=ID plays another (minimal, classic); drawn, --touch-shots=DIR
 ///                         saves the screen at each of its steps, at the window's own size
@@ -338,6 +343,12 @@ public partial class LevelMain : Node3D, ISimEventListener
             _settings.TouchLayout = layout;
         }
 
+        // --third-person / --first-person: that view for this run, whatever's saved.
+        if (Args.Has("--third-person") || Args.Has("--first-person"))
+        {
+            _settings.ThirdPerson = Args.Has("--third-person");
+        }
+
         InputSetup.Apply(_settings.Bindings);
         TouchUi.ScaleInterface(GetTree().Root, _view.Touch);
         _view.UseTeamColors(_settings.TeamColors);
@@ -353,11 +364,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         bool coverDemo = Args.Has("--cover-demo");
         bool ladderDemo = Args.Has("--ladder-demo");
         bool touchDemo = Args.Has("--touch-demo");
+        bool thirdDemo = Args.Has("--third-person-demo");
         _botMatch = Args.Has("--bot-match");
         // Headless bot matches with the art on measure the characters' pops (CharacterPoser), printed with the result.
         Pb.Game.Player.CharacterPoser.TrackPops = _botMatch;
         _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
-                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo;
+                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
         bool roundTour = Args.Has("--round-tour");
         // Rounds played with others don't go in your records: they stay your bests alone.
         _counts = !_scripted && !roundTour && _net is null;
@@ -570,7 +582,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         ApplyGraphics(preset);
 
         _player.Initialize(_sim, state, _view, _settings, teamColor);
-        _player.BuildBody(_view.Characters, teamColor, look: _netSetup?.Roster.FirstOrDefault(e => e.PlayerId == state.Id)?.Look ?? 0);
+        _player.BuildBody(_view.Characters, teamColor, look: _netSetup?.Roster.FirstOrDefault(e => e.PlayerId == state.Id)?.Look ?? OwnLook());
         if (_netSetup is not null)
         {
             SpawnOthers();
@@ -642,6 +654,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         _touch = new TouchControls { Name = "Touch" };
         _touch.Build(_view.Touch, _settings, _player, _sim, _view.Hud.LowPaint, pause: OpenPause, chat: _chat is null ? null : () => OpenChat(teamOnly: false));
         _touch.AmmoRect = () => _hud.AmmoRect;
+        _touch.View = ToggleView;
         _pause.Touching = () => _touch.Active;
         _touch.Suspend = () => _pause.Open || _overlay is not null || _chat?.Typing == true || _player.AutoPilot is not null || _summaryShown;
         _touch.Out = () => _spectator is not null;
@@ -657,6 +670,10 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(_hitMoment);
         _hitMoment.Initialize(_view.Feedback.HitMoment);
         _hud.ViewYaw = () => _player.Yaw;
+        // Third person (Phase 7): where the ball will break when it isn't under the crosshair, on the screen.
+        _hud.ShotMarkColor = Color.FromHtml(_view.ThirdPerson.BlockedColor);
+        _hud.ShotMark = () => _spectator is null && _player.ShotMark is { } at && !_player.Camera.IsPositionBehind(at) ? _player.Camera.UnprojectPosition(at) : null;
+        _hud.ChaseView = () => _player.ThirdShare > 0.5f;
         _flybys = new FlybyWatch { Name = "Flybys" };
         AddChild(_flybys);
         _flybys.Initialize(_sim, state, _view.Feedback, _driver);
@@ -853,6 +870,15 @@ public partial class LevelMain : Node3D, ISimEventListener
             var demo = new RoleDemo { Name = "RoleDemo" };
             AddChild(demo);
             demo.Start(roleDemo, _sim, _squad, _player, _pawns, _botDebug, _hud, _view.Camera.FarClip_m);
+        }
+        else if (thirdDemo)
+        {
+            var demo = new ThirdPersonDemo { Name = "ThirdPersonDemo" };
+            AddChild(demo);
+            demo.Start(_sim, _player, _hud, _settings, _view.ThirdPerson, _squad.Cover.Points);
+            _driver.AddListener(demo);
+            _hud.ShowHelp = false;
+            _hud.ShowPerf = false;
         }
         else if (touchDemo)
         {
@@ -1975,6 +2001,24 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
     }
 
+    /// <summary>
+    /// The character you chose (Settings, Gameplay, or Play with others; <c>--look=N</c> for one run), for your own body
+    /// in a round by yourself: your shadow, and all of you in third person. With others it's the roster's.
+    /// </summary>
+    private int OwnLook() => int.TryParse(Args.Value("--look"), out int look) && look >= 0 ? look : _settings.PlayerLook;
+
+    /// <summary>First person or third (Phase 7): the view key or the touch button; kept, so the game comes back as you left it.</summary>
+    private void ToggleView()
+    {
+        _settings.ThirdPerson = !_settings.ThirdPerson;
+        _hud.Toast(_settings.ThirdPerson ? "Third person" : "First person");
+        // Kept for next time; not from a scripted run (a demo's taps aren't your choice).
+        if (!_scripted)
+        {
+            _settings.Save();
+        }
+    }
+
     /// <summary>The pause menu, from the touch controls' button (also once you're out, to leave the round).</summary>
     private void OpenPause()
     {
@@ -2396,6 +2440,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         ConnectionWarning(delta);
         Snap();
         _hud.TouchLayout(_touch.Active ? _touch.HudSpot : null);
+        // The view (Settings, the view key, the touch button): the camera eases out behind you, or back in.
+        _player.ThirdPerson = _settings.ThirdPerson;
         _scoreboard.Visible = (Input.IsActionPressed("scoreboard") || _touch.ScoresHeld || Args.Has("--show-scoreboard")) && _overlay is null && _chat?.Typing != true &&
                               !_pause.Open;
         if (_net is not null && _chat is not null)
@@ -2581,6 +2627,13 @@ public partial class LevelMain : Node3D, ISimEventListener
         else if (e.IsActionPressed("debug_perf"))
         {
             _hud.ShowPerf = !_hud.ShowPerf;
+        }
+        else if (e.IsActionPressed("camera_view"))
+        {
+            if (playing)
+            {
+                ToggleView();
+            }
         }
         else if (e.IsActionPressed("toggle_crosshair"))
         {

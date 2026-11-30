@@ -151,6 +151,12 @@ public sealed partial class GameSettings
 
     public bool HeadBob { get; set; }
 
+    /// <summary>
+    /// The view you play in (Phase 7): third person (the camera behind you and over your shoulder) or, as a new player
+    /// starts, first. The view key and the touch button change it, so the game comes back as you left it.
+    /// </summary>
+    public bool ThirdPerson { get; set; }
+
     /// <summary>How hard a ball hitting you jolts the view, as a share of presentation.jsonc's (0: not at all).</summary>
     public float CameraJolt { get; set; } = 1f;
 
