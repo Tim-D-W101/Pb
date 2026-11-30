@@ -22,6 +22,9 @@ public partial class MenuBackdrop : Node3D
     private BackdropShotDef _shot = null!;
     private Action[] _steps = Array.Empty<Action>();
     private int _step = -2;
+
+    /// <summary>What's made before the pieces that add it to the scene (the level's builder, the sky, the sun).</summary>
+    private Node[] _made = Array.Empty<Node>();
     private double _time;
 
     /// <summary>Called once the whole level is built and the camera is on it.</summary>
@@ -47,6 +50,7 @@ public partial class MenuBackdrop : Node3D
         var collision = new CollisionWorld();
         var watch = new System.Diagnostics.Stopwatch();
         var world = new LevelBuilder { Name = "World" };
+        _made = new Node[] { world, environment, sun };
         _steps = new Action[]
         {
             () =>
@@ -134,6 +138,23 @@ public partial class MenuBackdrop : Node3D
                 Shown?.Invoke();
             },
         };
+    }
+
+    /// <summary>
+    /// The menu left before the backdrop was whole (a round started in its first frames): what was made and never added
+    /// to the scene goes with it, where it used to be left behind.
+    /// </summary>
+    public override void _ExitTree()
+    {
+        foreach (Node node in _made)
+        {
+            if (IsInstanceValid(node) && node.GetParent() is null)
+            {
+                node.Free();
+            }
+        }
+
+        _made = Array.Empty<Node>();
     }
 
     public override void _Process(double delta)

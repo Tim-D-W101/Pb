@@ -54,6 +54,13 @@ dressing, the rest), to tell a slow load apart. Dressing a graphics preset doesn
 the mobile preset and Low) isn't built until a preset that shows it is picked; `--preset-then=NAME` picks one two seconds
 into a run, to check that.
 
+A level is built a part at a time (Phase 7; `LevelMain.Setup`, `NextPart`), a frame drawn between the parts so the
+loading card's bar moves (`game/ui/LoadingCard.cs`); the tree is paused and the 3D pass off until the last part, which
+runs in one frame as the whole used to. So every run of a level, headless too, starts with ten frames of the card
+(the `Load:` line says what they took), and a film of one starts with them. `--load-shots=DIR` saves the screen as each
+part begins (drawn runs), and `-- --menu-play` on the main scene starts the level list's round by its Start button, as a
+click would, with the level's own options (`--bot-match`, say): the way a person gets into a round, which CI runs.
+
 The menu's picture of each place (`game/ui/places/LEVEL_PLACE.jpg`) is taken in the game, from the viewpoint the level
 file's place names in `"still"`; retake a level's after changing it (under lavapipe, below), then import:
 `xvfb-run -a -s "-screen 0 1600x900x24" godot --path game --rendering-driver vulkan res://scenes/Level.tscn -- --level=ID

@@ -2183,3 +2183,47 @@ is ramping (`RAMP ››` while the marker is at its full rate). With M7.4's hel
 pulls come at 7 a second, over the 5 that ramping needs, so after `ramping.afterShots` of them the marker fires at its
 cap. The touch demo taps MODE, holds FIRE for 1.6 s and counts more balls than pulls (16 for 11), then taps it back.
 
+### 20.11 The loading bar: a place built a part at a time (as built, M7.11)
+
+A place was built in one go inside `LevelMain._Ready`: seven to ten seconds on a computer, more on a phone, with the
+screen standing still on whatever was drawn last (the menu's card saying what was loading, or the round just ended).
+Now `LevelMain.Setup` is an `async` method that builds it in ten parts (`LoadPart`: the data, the bots' grid, the
+world in three (`LevelBuilder.BuildInParts`, an iterator over what `Build` does), the dressing in four, and everyone
+and everything else), and before each part awaits the tree's next frame (`NextPart`), so a frame is drawn with the
+loading card's bar moved on and the part's name under it. The bar shows what's done: each part has a rough share of the
+whole (`LoadParts`, measured on every place), and the card goes when the last part is built, without a frame at 100 %.
+
+What keeps a round the same as when it was built in one go:
+
+- **The tree is paused and the 3D pass is off** (`Viewport.Disable3D`) from the first line of `Setup` to the start of
+  the last part. Nothing in the level processes, takes input or steps physics part-built (pausing leaves every body in
+  the physics space, in the order it was added: a seeded round plays out tick for tick as before, which
+  `--seed` runs were compared for), and nothing of the place is drawn behind the card (drawing it there cost four times
+  the frames' time on software OpenGL). The HUD is hidden until it's set up.
+- **The last part runs in one frame** after `EndBuilding` has unpaused the tree, turned the 3D pass on and taken the
+  card down: the light, the characters, the HUD, the sounds, the driver's wiring, the network's, whatever plays the
+  round (you, a bot, a demo), `_ready` and the round's start to the lobby, in the order they always had, before
+  anything is drawn or ticked. The characters belong to it: made a frame sooner, while the tree was paused, each was
+  posed once before its hands knew where the marker was. Nobody saw that frame, but the hands then jumped 30 cm to
+  the marker as far as the pose checks could tell (`--max-pop`, the gait check), which failed on it.
+- **The network isn't polled meanwhile:** `NetSession.InRound` is set as `Setup` starts (it was set when the round was
+  wired, which the blocked frame reached before the session's next `_Process`).
+- **Leaving part-built** (the window shut, an error): `Fail` and `_ExitTree` call `EndBuilding`, so the tree isn't
+  left paused nor the next scene undrawn; a part's `await` that comes back to a freed level stops there.
+
+`LoadingCard` (a `CanvasLayer` over everything, `Always` processed) is the card: the place's picture (the menu's
+`PlaceStills`), its name, the round in a line, the bar and the part's name. The menu's `Load` puts one up and leaves
+what it says in `LoadingCard.Next`; the level takes that for its own card's first frame, so the one is taken for the
+other, and once it has read the round says it itself (`--menu-play` fails a run where the two differ). A round started
+again (`Restart`: the pause menu, the summary's retry, F5) passes its own on. Started from the command line or with
+others the card has no words until the data is read.
+
+`LoadClock` leaves the frames out of each part's time (`Wait`, `Resume`) and counts them: the `Load:` line ends
+"N ms in all and M ms for the 10 frames drawn between its parts". `--load-shots=DIR` saves the screen as each part
+begins. `--menu-play` on the main scene presses the level list's Start as a click would, so a scripted run (CI's
+`menu-play`, with `--bot-match`) goes the way a person does: the menu's choice, its card, the level's.
+
+The menu's 3D backdrop (`MenuBackdrop`) stops building when a round starts loading, and frees the sky, sun and
+builder it had made and not yet added: started within the backdrop's first frames, a round used to leave them behind
+(Godot reported them at exit).
+

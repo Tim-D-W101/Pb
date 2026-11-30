@@ -16,6 +16,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.8 (C) | What a graphics preset doesn't show isn't built | #30 |
 | M7.9 (C) | A phone buzzes when you're hit | #31 |
 | M7.10 (C) | The fire mode by touch | #32 |
+| M7.11 (C) | A loading bar: the place built a part at a time | #33 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
@@ -705,6 +706,74 @@ godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=tho
 - **Ramping empties the loader and the air half as fast again.** That's the marker's rule, the same on a computer.
 - Where Classic's small button sits (above USE) is a first guess, like the rest of that layout's places.
 
+## M7.11 (C) — A loading bar: the place built a part at a time
+
+**Branch:** `claude/eager-cannon-c05kkv-loading-bar` (on M7.10)
+
+### Why
+
+A place takes seven to ten seconds to build on a computer and more on a phone, and for all of it the screen stood
+still: on the menu's card saying what was loading, or, starting a round again, on the last frame of the round before.
+Nothing said the game hadn't stopped. M7.8 left it as "would need the loading taken apart into steps".
+
+### What was built
+
+- **The place is built in ten parts, with a frame drawn before each.** The loading card has a bar that fills as they're
+  done and a word on the one being built ("Mapping the ground for the bots", "Old paint and creepers", ...).
+- **The card shows the place:** the menu's picture of it, its name and the round in a line.
+- **The menu's card and the level's are the same card**, so one is taken for the other: the bar starts on the menu's
+  and moves on the level's. A round started again (the pause menu's Restart, the summary's Retry) and a round
+  with others get the card too, where they had a frozen frame.
+- **A round is otherwise built exactly as before.** While the parts are built the level is paused and nothing of it is
+  drawn; the last part (everyone in the round, the HUD, the sound, the round itself) runs in one frame, in its old
+  order. A round with a seed plays out tick for tick as it did.
+- **The menu's backdrop stops building once a round is loading**, and no longer leaves its sky and sun behind when a
+  round is started in its first frames (a small old leak this turned up).
+
+![The loading card on a phone-shaped screen: the place's picture, LOADING, Oxbarrow Works, the round in a line, a bar half filled and "Old paint and creepers" under it](phase-7/c6-loading.jpg)
+
+Half way through a load, started from the menu's Start (2400×1080, the phone's renderer on Mesa).
+
+### How to run it
+
+```bash
+godot --path game                                              # the menu: Play, Start
+godot --path game res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20     # the same by script, a bot playing
+# The card at each part, saved as a phone draws it:
+xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --resolution 2400x1080 res://scenes/Main.tscn -- --menu-play --touch --dpi=400 --preset=mobile --bot-match --time-limit=5 --load-shots=/tmp/load
+```
+
+Each load's `Load:` line now ends with what the frames between the parts took.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| The whole headless smoke suite (55 runs) | Passes. Every level run in it now builds its place in parts; the new `menu-play` run starts a round from the menu's Start button and fails if the menu's card and the level's name different rounds. Its first run failed six of them, usefully: with the characters made a frame before the level un-paused, the pose checks (`--max-pop`, the gait check) saw their hands jump 30 cm to the marker. They're now made in the last part's single frame, as before. |
+| A seeded round, before and after | `--bot-match --seed=7` on Thornwick Woods (capture the flag, 4 v 4): the bot's position every ten seconds, the flags and the result are the same to the last digit as on the branch below; only the frame count is ten higher. |
+| The networked rounds (`tools/ci/net-round.sh`) | Pass: a dedicated server and five players over UDP, four rounds on four areas, every copy ending each round with the server's result. And by hand, a game hosted by a player with one joined: two rounds, both copies agreeing; the second, in the same place, loaded in 2.2 s on each. |
+| Drawn as a phone draws it | 2400×1080 and 1600×720 on the Compatibility renderer (Mesa's OpenGL ES), started from the menu's Start: the card and its bar at each of the ten parts, the picture fitted to the shorter screen with a margin above and below. |
+| Drawn on the desktop's renderer | Forward+ on lavapipe, filmed from the menu's Start: the menu's card and the level's first frame are the same picture to the pixel; the bar moves through the parts; the next frame is the round, lit and whole. |
+| A round started again | The card is up from the first frame, saying the same round, and the place loads in 2.1 s (8.1 s the first time). |
+| A level that can't start | `--place=nope` and `--touch-layout=nope`: the card comes down and the reason is on the screen as before; headless, the run fails with it. |
+| What the frames cost | Headless, 33 ms a load (ten frames) on loads of 8.2 s on average. Drawn on software OpenGL at 2400×1080, 0.6 s; with the place drawn behind the card it was 2.3 s, which is why it isn't. |
+| The mobile benchmark | Passes as before (the drive and the round, drawn and timed): the load isn't part of what it measures. |
+| `dotnet test` | 588 sim tests and 73 network tests pass. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **The bar moves in ten steps, not smoothly,** and not evenly: a part is a share of the wait measured on this
+  computer (the biggest a fifth). A phone's shares will differ.
+- **It stops at four fifths.** The last part, bringing everyone on, is built in the same frame the round starts in, so
+  the bar never shows it done: the card gives way to the round.
+- **The frames cost a little:** ten frames more per load. On software OpenGL here that's 0.2 to 0.6 s of 7 to 10 s; a
+  phone's GPU draws the card in a few milliseconds a frame.
+- **After the first round the wait is short** (about 2 s here, against 8): the painted textures and the characters'
+  animation sets are kept between rounds. The first round's wait is still the long one; see What's next.
+- Started from the command line without the menu, the card has no name or picture until the data is read.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -716,6 +785,8 @@ In short, in the order it would be noticed:
 - how third person feels: the camera's distance, the look's speed, VIEW being behind ··· (M7.2);
 - whether holding FIRE at seven a second, and the look slowing on an opponent, feel right (M7.4, M7.5);
 - that the phone buzzes when you're hit, and how hard (M7.9);
+- how long a place takes to load on it, and whether the bar's steps come evenly (M7.11). The log's `Load:` line has
+  each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer
   picture looks (M7.6). The log's `RENDER:` lines say what it did.
 
@@ -724,8 +795,9 @@ In short, in the order it would be noticed:
 Things this phase found and left, for Tim to pick from:
 
 - **The numbers above, once they've been felt on a phone.** Each is a line of data.
-- **A sign of progress while a place loads**, and the rest of the wait (M7.8 took a tenth off it). It means taking the
-  loading apart into steps.
+- **The first round's wait.** After the first round a place loads in a quarter of the time: its painted textures
+  (markings, creepers, damp, graffiti, old paint) and the characters' animation sets are made once and kept. They could
+  be made on other cores while you're still in the menu, which would take about a third off the first wait too.
 - **A host's say** over what a player may turn on in a game with others: third person, aim help, auto-fire.
 - **The gear locker** the spec has and no phase has built: the brief for third person expected its clothes to show.
 - **Publishing the test build only from one place.** Every pull request's CI run replaces the "latest test build"

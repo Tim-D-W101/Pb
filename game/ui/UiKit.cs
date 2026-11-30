@@ -85,6 +85,21 @@ public static class UiKit
         return panel;
     }
 
+    /// <summary>The plain backdrop behind the menus and the loading card: a warm-to-cold overcast wash with a darker floor.</summary>
+    public static TextureRect Backdrop()
+    {
+        var gradient = new Gradient();
+        gradient.SetColor(0, new Color(0.16f, 0.15f, 0.14f));
+        gradient.SetColor(1, new Color(0.05f, 0.055f, 0.06f));
+        var texture = new GradientTexture2D
+        {
+            Gradient = gradient, FillFrom = new Vector2(0.2f, 0f), FillTo = new Vector2(0.8f, 1f), Width = 256, Height = 256,
+        };
+        var rect = new TextureRect { Texture = texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale };
+        rect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        return rect;
+    }
+
     /// <summary>
     /// A full-screen layer that centres its child, over an optional dimmed backdrop. On a phone a card taller (or wider)
     /// than the screen scrolls by dragging, so nothing on it is out of reach.

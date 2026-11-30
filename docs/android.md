@@ -40,7 +40,8 @@ signed with another key, made on someone's own machine), uninstall Pb first. To 
 
 It starts on the main menu, in landscape, full screen, drawn big enough to tap. Tap your way through it; a page that's
 longer than the screen scrolls when you drag it, and a text box (your name, an address) brings up the keyboard. The
-phone's **back** button goes back a screen, and on the title screen leaves the game.
+phone's **back** button goes back a screen, and on the title screen leaves the game. When you start a round, a card
+with the place's picture shows a bar filling as the place is built; it takes a while.
 
 In a round the screen is mostly the game. What's always there (the **Minimal** layout, the one a phone starts on):
 

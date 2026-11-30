@@ -20,6 +20,8 @@ namespace Pb.Game.Ui;
 /// with <c>--write-movie</c>) and quits. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
 /// <c>--tier</c> and the level's other options) skips the menu once and goes straight to the level: exported builds
 /// can't be told which scene to run, so that's how a build starts a round, or a scripted run, from the command line.
+/// <c>-- --menu-play</c> (with the level's options, say <c>--bot-match</c>) starts the round the level list offers by
+/// its Start button, as a click would: the way a person gets into a round, for CI.
 /// </summary>
 public partial class MainMenu : Control
 {
@@ -59,7 +61,7 @@ public partial class MainMenu : Control
 
         SetAnchorsPreset(LayoutPreset.FullRect);
         Theme = UiKit.Theme;
-        _backdrop = Backdrop();
+        _backdrop = UiKit.Backdrop();
         AddChild(_backdrop);
 
         try
@@ -172,6 +174,26 @@ public partial class MainMenu : Control
             // The level reads --level, --mode, --size and --tier itself. Only once, so the menu works after the round.
             _skippedToLevel = true;
             Callable.From(() => GetTree().ChangeSceneToFile(GameSession.LevelScene)).CallDeferred();
+        }
+        else if (Args.Has("--menu-play") && !_skippedToLevel)
+        {
+            // --menu-play (CI, with the level's own options, say --bot-match): the round the level list offers, started
+            // by its Start button as a click would, so the way a person gets into a round is run from end to end (the
+            // menu's choice, its loading card, the level's taking over from it). Once.
+            _skippedToLevel = true;
+            ShowLevels();
+            Callable.From(() =>
+            {
+                if (_levels.FindChild($"Start_{ShownArea().Id}", recursive: true, owned: false) is Button start)
+                {
+                    start.EmitSignal(BaseButton.SignalName.Pressed);
+                }
+                else
+                {
+                    GD.PushError("--menu-play: the level list has no Start button");
+                    GetTree().QuitCleanly(1);
+                }
+            }).CallDeferred();
         }
     }
 
@@ -350,7 +372,7 @@ public partial class MainMenu : Control
         Button others = UiKit.Button("Play with others", () => Open(_others));
         others.Name = "PlayWithOthers";
         buttons.AddChild(others);
-        buttons.AddChild(UiKit.Button("Training ground", () => Load(GameSession.RangeScene, "Training ground", "Setting out the targets…")));
+        buttons.AddChild(UiKit.Button("Training ground", () => Load(GameSession.RangeScene, new LoadingCard.What("Training ground", "Setting out the targets…", null))));
         buttons.AddChild(UiKit.Button("Settings", () => Open(_settingsScreen)));
         buttons.AddChild(UiKit.Button("Quit", () => GetTree().QuitCleanly()));
         // A phone's screen is wide and short: the buttons go beside the title, all of them in sight.
@@ -645,27 +667,34 @@ public partial class MainMenu : Control
         _records.Remember(entry.Id, place.Id, mode.Id, size, tier.Id, objectiveId);
         Profile.Save(_records);
         string what = objective.Kind == ObjectiveKind.Eliminate || mode.Kind == MatchModeKind.FreeForAll ? "" : $" · {objective.DisplayName}";
-        string part = place.Whole ? "" : $"{place.DisplayName} · ";
-        Load(GameSession.LevelScene, entry.DisplayName, $"{part}{mode.DisplayName} · {ModeText.Size(mode, size)}{what} · {tier.DisplayName}");
+        Load(GameSession.LevelScene, LoadingCard.What.Of(entry, place, $"{mode.DisplayName} · {ModeText.Size(mode, size)}{what} · {tier.DisplayName}"));
     }
 
     /// <summary>
     /// A card saying what's loading over the menu, drawn for a frame or two before the scene changes, so
-    /// the screen isn't left frozen on the menu while the place builds.
+    /// the screen isn't left frozen on the menu while the scene is read. A level then puts its own up in this one's
+    /// place, the same but for its bar moving as the place is built (<see cref="LoadingCard"/>); the training ground is
+    /// built in one go behind this one.
     /// </summary>
-    private async void Load(string scene, string name, string line)
+    private async void Load(string scene, LoadingCard.What what)
     {
-        // The card stands alone over the backdrop, and nothing under it takes a second click.
+        // The card stands alone, and nothing under it takes a second click.
         foreach (Control s in new[] { _title, _levels, _settingsScreen })
         {
             s.Visible = false;
         }
 
-        VBoxContainer column = UiKit.Column(10);
-        column.AddChild(UiKit.Body("LOADING", 18, UiKit.Accent));
-        column.AddChild(UiKit.Title(name, 40));
-        column.AddChild(UiKit.Body(line, 20, UiKit.Dim));
-        AddChild(UiKit.Overlay(UiKit.Panel(column, 520f), dim: 0.6f));
+        // (If the level behind the menu is still being built, a piece a frame, it stops here: the card hides it.)
+        GetNodeOrNull<MenuBackdrop>("Backdrop3D")?.SetProcess(false);
+        bool level = scene == GameSession.LevelScene;
+        LoadingCard card = LoadingCard.Over(this, what, bar: level);
+        if (level)
+        {
+            // The level's own card says the same from its first frame, so the one is taken for the other.
+            card.Stage(0f, LevelMain.FirstLoadWords);
+            LoadingCard.Next = what;
+        }
+
         for (int i = 0; i < 2; i++)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -727,21 +756,6 @@ public partial class MainMenu : Control
         {
             Gradient = gradient, FillFrom = new Vector2(0.15f, 0f), FillTo = new Vector2(0.85f, 0f), Width = 256, Height = 16,
         };
-    }
-
-    private static TextureRect Backdrop()
-    {
-        // A warm-to-cold overcast wash with a darker floor, behind everything.
-        var gradient = new Gradient();
-        gradient.SetColor(0, new Color(0.16f, 0.15f, 0.14f));
-        gradient.SetColor(1, new Color(0.05f, 0.055f, 0.06f));
-        var texture = new GradientTexture2D
-        {
-            Gradient = gradient, FillFrom = new Vector2(0.2f, 0f), FillTo = new Vector2(0.8f, 1f), Width = 256, Height = 256,
-        };
-        var rect = new TextureRect { Texture = texture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale };
-        rect.SetAnchorsPreset(LayoutPreset.FullRect);
-        return rect;
     }
 
     private async void SmokeTest()

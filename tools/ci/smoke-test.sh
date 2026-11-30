@@ -54,6 +54,10 @@
 #          team round with the art played by a bot in third person (the camera and your own body through a whole round)
 #   preset (Phase 7, --preset-then): a round begun on the mobile preset, which leaves unbuilt the ground detail and old
 #          paint it doesn't show, with Medium picked two seconds in: fails unless they're built then
+#   menu-play (Phase 7, --menu-play): the round the menu's level list offers, started by its Start button and played by a
+#          bot: the way a person gets into a round, from the menu's choice and its loading card to the level's own card
+#          and the place built a part at a time behind it (every run of a level builds it so; this one comes at it
+#          through the menu). Fails if the menu's card and the level's say different rounds
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
 #          than the phone, its buttons can't be reached, or a tap or a drag (to scroll) doesn't do its job
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
@@ -133,6 +137,7 @@ run third-cold-store res://scenes/Level.tscn -- --third-person-demo --level=cold
 run touch-third res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=300 --screen=1600x720 --third-person
 run match-third res://scenes/Level.tscn -- --bot-match --time-limit=60 --mode=teams --size=4 --seed=5 --max-pop=15 --third-person
 run match-preset-change res://scenes/Level.tscn -- --bot-match --time-limit=20 --no-art --preset=mobile --preset-then=medium
+run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 --no-art
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
