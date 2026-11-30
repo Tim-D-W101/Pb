@@ -4,6 +4,21 @@ The plan is [phase-7.md](../phase-7.md); the design is
 [architecture.md §20](../architecture.md#20-phase-7-a-cleaner-phone-screen-a-third-person-camera-and-steady-improvements).
 Each part below is its own pull request, stacked on the one before; the first is on Phase 6's last (#22).
 
+| Part | What | Pull request |
+|---|---|---|
+| M7.1 (A) | The phone screen: far fewer controls in the way | #23 |
+| M7.3 (C) | Capture the flag and VIP escort start again | #24 |
+| M7.2 (B) | The third-person camera | #25 |
+| M7.4 (C) | A held FIRE keeps firing | #26 |
+| M7.5 (C) | Aim help by touch | #27 |
+| M7.6 (C) | The automatic render scale | #28 |
+| M7.7 | CI: one build at a time on the test-build release | #29 |
+| M7.8 (C) | What a graphics preset doesn't show isn't built | #30 |
+| M7.9 (C) | A phone buzzes when you're hit | #31 |
+
+They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
+is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of #31's CI run.
+
 ## M7.1 (A) — The phone screen: far fewer controls in the way
 
 **Branch:** `claude/eager-cannon-c05kkv-phone-screen` (on M6.4, `claude/eager-cannon-c05kkv-android-fix`)
@@ -648,3 +663,25 @@ godot --headless --path game res://scenes/Level.tscn -- --duel-demo --no-art    
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
 touches (the events a phone sends), the screen is drawn as a phone draws it on Mesa's software OpenGL ES, and the APK is
 built and checked, not run. What only Tim's phone can show for this phase is listed under each part's known issues.
+In short, in the order it would be noticed:
+
+- whether the smaller, fainter buttons are found by thumb, and the swipe down from JUMP (M7.1);
+- how third person feels: the camera's distance, the look's speed, VIEW being behind ··· (M7.2);
+- whether holding FIRE at seven a second, and the look slowing on an opponent, feel right (M7.4, M7.5);
+- that the phone buzzes when you're hit, and how hard (M7.9);
+- whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer
+  picture looks (M7.6). The log's `RENDER:` lines say what it did.
+
+## What's next
+
+Things this phase found and left, for Tim to pick from:
+
+- **The numbers above, once they've been felt on a phone.** Each is a line of data.
+- **A sign of progress while a place loads**, and the rest of the wait (M7.8 took a tenth off it). It means taking the
+  loading apart into steps.
+- **A button for the fire mode by touch** (semi or ramping); a computer has B.
+- **A host's say** over what a player may turn on in a game with others: third person, aim help, auto-fire.
+- **The gear locker** the spec has and no phase has built: the brief for third person expected its clothes to show.
+- **Publishing the test build only from one place.** Every pull request's CI run replaces the "latest test build"
+  that `Play.bat` updates from, so it's whichever draft finished last (M7.7 stopped two of them colliding; it didn't
+  change who publishes).
