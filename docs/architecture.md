@@ -2132,3 +2132,19 @@ and a pad's stick are untouched. The touch demo makes the same half-millimetre d
   (`graphics.autoScaleMobile` on a phone, off on a computer), so a phone that saved its settings before gets it. Scripted
   runs (the demos, CI, the pictures, the mobile bench) draw at the scale they're given unless `--auto-scale` asks.
 
+### 20.7 One build at a time on the test-build release (as built, M7.7)
+
+CI's Windows job ends by publishing its build as the rolling test-build release, replacing each file (GitHub does that
+by taking the old one down and adding the new). Two runs doing it at once fail each other: one's add meets the
+other's and is refused ("HTTP 422: Validation Failed"), which failed the Windows job of two pull requests opened a
+minute apart in this phase; and had neither been refused, the release could have ended with one build's files under
+the other's manifest, which `Play.bat` and the servers' updaters would then fetch and reject by their SHA-256s.
+`tools/ci/publish-test-build.sh` (the workflow's lines, moved into a script) takes a lock first: a file,
+`publishing.lock`, uploaded without replacing, which succeeds only if it isn't there. A run that finds it waits ten
+seconds and looks again; a lock a quarter of an hour old was left by a run that died and is taken down; after twenty
+minutes of looking the run fails rather than hang. The lock comes down as the script ends, however it ends.
+`tools/ci/publish-test-build-test.sh` runs the script against a stand-in for `gh` (a folder for the release, refusing
+an upload whose file is there): three builds at once, twenty times, all succeed and leave one build's files, whole;
+a dead run's lock is taken down; a lock held throughout fails the run and leaves the release alone. `--old` runs the
+lines as they were: two builds at once failed or left a mixed release twenty times in twenty. CI's first job runs it.
+
