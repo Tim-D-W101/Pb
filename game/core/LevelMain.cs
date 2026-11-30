@@ -73,6 +73,9 @@ namespace Pb.Game.Core;
 ///   --fast                no cap on sim ticks a frame, so a low --fixed-fps runs the round (or --vehicle-demo) in few frames (to film a
 ///                         whole bot match with --write-movie: --fixed-fps 1 is a second of the round a frame)
 ///   --show-summary        the bot match ends on its summary, up for three seconds (for a screenshot)
+///   --touch-demo          a round played by simulated fingers through the touch controls (--level=thornwick_woods), in the
+///                         touch layout in use; --touch-layout=ID plays another (minimal, classic); drawn, --touch-shots=DIR
+///                         saves the screen at each of its steps, at the window's own size
 /// Scripted runs skip the briefing and the summary, and keep the bots passive until a script wakes
 /// them. In solo, bots play their spawn's behaviour; in free-for-all and teams, one dealt from the
 /// mode's chances. All play at the tier's difficulty; F3 shows what they're thinking.
@@ -323,6 +326,18 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         _settings = GameSettings.Load(_view);
+        // --touch-layout=ID: that touch layout for this run (CI's touch demo plays each), whatever's saved.
+        if (Args.Value("--touch-layout") is { } layout)
+        {
+            if (_view.Touch.Layouts.All(l => l.Id != layout))
+            {
+                Fail("Could not start: data problem", $"No touch layout '{layout}' (known: {string.Join(", ", _view.Touch.Layouts.Select(l => l.Id))})");
+                return;
+            }
+
+            _settings.TouchLayout = layout;
+        }
+
         InputSetup.Apply(_settings.Bindings);
         TouchUi.ScaleInterface(GetTree().Root, _view.Touch);
         _view.UseTeamColors(_settings.TeamColors);
@@ -625,7 +640,8 @@ public partial class LevelMain : Node3D, ISimEventListener
             restart: _net is null ? () => GetTree().ReloadCurrentScene() : null, hudChanged: _ => _hud.ApplySettings(),
             quit: _net is null ? null : LeaveGame);
         _touch = new TouchControls { Name = "Touch" };
-        _touch.Build(_view.Touch, _settings, _player, _sim, pause: OpenPause, chat: _chat is null ? null : () => OpenChat(teamOnly: false));
+        _touch.Build(_view.Touch, _settings, _player, _sim, _view.Hud.LowPaint, pause: OpenPause, chat: _chat is null ? null : () => OpenChat(teamOnly: false));
+        _touch.AmmoRect = () => _hud.AmmoRect;
         _pause.Touching = () => _touch.Active;
         _touch.Suspend = () => _pause.Open || _overlay is not null || _chat?.Typing == true || _player.AutoPilot is not null || _summaryShown;
         _touch.Out = () => _spectator is not null;
@@ -840,10 +856,9 @@ public partial class LevelMain : Node3D, ISimEventListener
             ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective));
             var demo = new TouchDemo { Name = "TouchDemo" };
             AddChild(demo);
-            demo.Start(_sim, _player, _touch, _pause, _overlays, () => _scoreboard.Visible);
+            demo.Start(_sim, _player, _touch, _pause, _overlays, () => _scoreboard.Visible, () => _hud.AmmoRect);
             _driver.AddListener(demo);
             _hud.ShowHelp = false;
-            _hud.ShowPerf = false;
         }
         else if (roundTour)
         {
@@ -1921,6 +1936,28 @@ public partial class LevelMain : Node3D, ISimEventListener
         GetTree().Paused = false;
         _sim.GoLive();
         CaptureMouse();
+        TouchHint();
+    }
+
+    /// <summary>
+    /// Playing by touch, your first few rounds start with the layout's hint up: the gestures no button spells out
+    /// (Minimal's swipe down from JUMP, the tap on the ammo, the three dots). Not on scripted runs.
+    /// </summary>
+    private void TouchHint()
+    {
+        // The touch demo plays as a new player would see it, without counting as one of their rounds.
+        bool demo = Args.Has("--touch-demo");
+        if (!_touch.Active || (_scripted && !demo) || _touch.LayoutInUse.Hint.Length == 0 || _settings.TouchHintsSeen >= _view.Touch.HintRounds)
+        {
+            return;
+        }
+
+        _hud.Hint(_touch.LayoutInUse.Hint, _view.Touch.Hint_s);
+        if (!demo)
+        {
+            _settings.TouchHintsSeen++;
+            _settings.Save();
+        }
     }
 
     /// <summary>The mouse is the game's (held to the window), unless you play by touch: there's no pointer to hold then.</summary>
@@ -2352,7 +2389,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         NetSummary(delta);
         ConnectionWarning(delta);
         Snap();
-        _hud.TouchLayout(_touch.Active ? _touch.HudCorner : null);
+        _hud.TouchLayout(_touch.Active ? _touch.HudSpot : null);
         _scoreboard.Visible = (Input.IsActionPressed("scoreboard") || _touch.ScoresHeld || Args.Has("--show-scoreboard")) && _overlay is null && _chat?.Typing != true &&
                               !_pause.Open;
         if (_net is not null && _chat is not null)

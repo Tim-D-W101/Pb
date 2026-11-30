@@ -1911,3 +1911,68 @@ Tim's first install (M6.3's APK) stayed grey after Start, the desktop's CONTROLS
 - **Checked without a phone** on Mesa's OpenGL ES 3.2 (llvmpipe) under xvfb, `--rendering-method gl_compatibility
   --rendering-driver opengl3_es`: the cold store, Thornwick Woods and Oxbarrow Works drawn with the mobile preset and the
   touch controls, the duel and splat demos, and the benchmark (§19.3).
+
+## 20. Phase 7: a cleaner phone screen, a third-person camera, and steady improvements
+
+> **Status: in progress (started 2026-11-30).** The plan is [phase-7.md](phase-7.md); each part is its own pull request,
+> stacked on Phase 6's, and gains its "as built" notes here as it lands. Nothing here changes who's out: the touch
+> layouts are another way of making the same commands, and the HUD is presentation.
+
+### 20.1 The phone screen (as built, M7.1)
+
+Tim's complaint from his phone: too many controls, and they take over the screen.
+
+- **Layouts** (`presentation.jsonc` → `touch.layouts`, `TouchLayoutDef`; `GameSettings.TouchLayout`, Settings,
+  Controls). `TouchControls` builds its buttons from the layout in use and rebuilds them when the setting changes (in the
+  pause menu, mid-round). A layout is its buttons on foot, at the wheel, along the top and behind MORE, and how they
+  behave:
+  - `stickRing`: whether a ring shows where the stick waits. Without it the stick is drawn only under a thumb.
+  - `stickDrives`: at the wheel `TouchControls.Move` is the stick as it is (x the wheel, y the pedal), where Classic
+    makes y from GAS less BRAKE. The command is the same `Move` the keys make, so the sim's driving is untouched.
+  - `opacityScale` and `fade`: every button's alpha is the settings' opacity × the layout's scale × `Fade(spot)`. Each
+    button remembers when it was last touched or came up (`Spot.Woke`, on the controls' own clock, which runs while the
+    tree is paused); past `after_s` it eases over `over_s` to `to`. Held, or on (AIM, STAND, an open MORE), it's solid.
+    Coming back from a menu or a card wakes them all.
+  - `reloadWhenLow`: RELOAD is up only while `Loader < hud.lowPaint × Capacity` with paint in a pod and no refill under
+    way. The HUD tells the controls where it draws the ammo readout (`TouchControls.AmmoRect` ← `Hud.AmmoRect`); a finger
+    landing there (a little beyond it: fingers are blunt) asks for a refill, whatever the count.
+  - `crouchSwipe_mm`: with a swipe, JUMP isn't held into the command. A finger on it drawn down that far sets the
+    crouch toggle; drawn up, or lifted without a swipe, it stands you if you're down and otherwise sends one tick of
+    `Jump`. The sim already makes a crouch pressed while sprinting a slide, and a slide ends crouched, so the toggle is
+    cleared only as a sprint *begins* (the stick crossing its ring), not all the while it's past it: a slide leaves you
+    down until you stand. (Phase 6 cleared it continuously, so CROUCH tapped at a sprint did nothing; Classic slides
+    now too, as the keys do.)
+  - `more`: the top row's MORE toggles a group placed like the top row; it shuts at a second tap or `moreClose_s` after
+    its last touch (not while one of its buttons is held: the scores).
+  - `compactHud`: below.
+- **Tap to fire and auto-fire** (`touch.tapFire`, `touch.autoFire`; `GameSettings.TouchTapFire`, `TouchAutoFire`, both
+  off). A looking finger lifted within `within_s`, having moved less than `slop_mm`, adds one tick of `Fire`.
+  Auto-fire asks, each tick, whether the view ray (the camera's yaw and pitch from the sim's eye) meets an opponent
+  still in before it meets the level, within `range_m` (`HitReceivers.SweepSphere` against `CollisionWorld.SweepSphere`,
+  the same two sweeps `SolveShot` aims by), and while it does, holds `Fire` for the first half of each `1 / pulls_hz`: pulls
+  with edges, as the marker's semi-automatic needs. Both only make commands, so the marker's rate cap, loader and air,
+  and a server's checks, stand as they are.
+- **The compact HUD** (`Hud.TouchLayout(TouchControls.HudPlace?)`). The controls say where the gear readout goes and
+  whether the HUD is compact; the HUD lays itself out again when that, or its own scale, changes.
+  - `GearPanel.Compact`: one strip (190 × 34 interface pixels): the loader's bowl and count (amber below the low mark,
+    red when empty, a thin bar under it while you refill), a tube for each pod, the air as a bar with its regulator and
+    low marks. Its middle is level with the top row's buttons, just right of the last of them.
+  - `TopBar.Compact`: the clock and the icons at 68 %, 4 px from the top edge (`TopBar.Bottom` says where it ends).
+  - The kill feed, the objective's line and the connection warning sit under that; the subtitles are 560 px wide and
+    lower, the toast and the warning lower still, all between the thumbs.
+  - Prompts: in the compact HUD the button that comes up says what it'll do, so the lines for a door, a ladder and a
+    buggy's door are left out, and in a buggy only the speed and gear are shown. "sprinting (can't fire)" is left out too.
+  - The developer's read-out (`Hud.ShowPerf`) starts off on a phone (`TouchUi.Phone`): a real round drew it over the
+    top corner there, with no F4 to put it away. `GameSettings.ShowFps` (Settings, Video) draws the frame rate alone,
+    small, in the top right corner.
+- **The hint.** `LevelMain.TouchHint`: as a real round goes live by touch, the layout's `hint` is shown under the top
+  bar for `touch.hint_s`, for the first `touch.hintRounds` rounds (`GameSettings.TouchHintsSeen`).
+- **Settings saved before the layouts** load with `TouchLayout` empty, which `Clamp` makes the first of
+  `SettingsDefaults.TouchLayouts` (the data's `touch.layout`): a phone that saved Phase 6's settings starts on Minimal.
+- **Checks.** `-- --touch-demo` plays the layout in use (`--touch-layout=ID` for another): for Minimal, that only FIRE,
+  AIM, JUMP, pause and MORE are up and no stick is drawn; JUMP's tap, swipe, STAND and the slide; the ammo readout's tap
+  and RELOAD coming up low, solid; driving on the stick while the other finger fires; the fade's amount and its waking;
+  MORE's buttons, its shutting by tap and by itself; tap to fire and auto-fire, each off until it's turned on. For
+  Classic, Phase 6's steps. `--touch-shots=DIR` saves the screen at each step, at the window's own size (Movie Maker
+  films at the project's 1600 × 900, whatever the window). CI runs Minimal at three phone shapes and Classic at one;
+  `SettingsTests` covers the new settings and a Phase 6 file.

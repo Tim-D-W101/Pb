@@ -20,6 +20,32 @@ public partial class GearPanel : Control
 {
     public static readonly Vector2 PanelSize = new(300f, 150f);
 
+    /// <summary>The panel drawn small (a phone's Minimal layout): one strip, the loader's count, the pods and the air's bar.</summary>
+    public static readonly Vector2 CompactSize = new(190f, 34f);
+
+    /// <summary>
+    /// Drawn small (Phase 7, a phone's Minimal layout): a strip beside the touch controls' top row with the loader and
+    /// its count, a pod for each pod and the air as a bar, where the whole panel has the fire mode, the figures and room.
+    /// </summary>
+    public bool Compact
+    {
+        get => _compact;
+        set
+        {
+            if (_compact != value)
+            {
+                _compact = value;
+                CustomMinimumSize = DrawnSize;
+                QueueRedraw();
+            }
+        }
+    }
+
+    /// <summary>The panel's size as it's drawn now.</summary>
+    public Vector2 DrawnSize => _compact ? CompactSize : PanelSize;
+
+    private bool _compact;
+
     private static readonly Color Back = new(0f, 0f, 0f, 0.38f);
     private static readonly Color Line = new(0.86f, 0.86f, 0.82f, 0.9f);
     private static readonly Color Dim = new(0.66f, 0.66f, 0.62f);
@@ -42,7 +68,7 @@ public partial class GearPanel : Control
         _lowPaint = lowPaint;
         _font = ThemeDB.FallbackFont;
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = PanelSize;
+        CustomMinimumSize = DrawnSize;
         QueueRedraw();
     }
 
@@ -60,6 +86,12 @@ public partial class GearPanel : Control
     {
         if (_marker is not { } m)
         {
+            return;
+        }
+
+        if (_compact)
+        {
+            DrawCompact(m);
             return;
         }
 
@@ -112,34 +144,74 @@ public partial class GearPanel : Control
         Text(new Vector2(222f, 140f), (air.Pressure / Units.BarToPascals).ToString("0") + " bar", 15, Colors.White);
     }
 
-    /// <summary>A loader's bowl (a circle on a short neck) with balls stacked in it up to <paramref name="full"/>.</summary>
-    private void Loader(Vector2 centre, float radius, float full)
+    /// <summary>
+    /// The strip: the loader's bowl and its count (amber when it's low, red when empty, a thin bar under it while you
+    /// refill), a pod for each pod, and the air as a bar marked at the regulator (green, amber at the low warning, red below
+    /// the regulator). No figures but the count: on a phone's screen they'd be too small to read at a glance.
+    /// </summary>
+    private void DrawCompact(Marker m)
     {
-        DrawRect(new Rect2(centre.X - 5f, centre.Y + radius - 2f, 10f, 9f), Line);
+        DrawStyleBox(new StyleBoxFlat
+        {
+            BgColor = new Color(0f, 0f, 0f, 0.26f),
+            CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+        }, new Rect2(Vector2.Zero, CompactSize));
+
+        PaintSupply paint = m.Paint;
+        float full = paint.Params.Capacity > 0 ? (float)paint.Loader / paint.Params.Capacity : 0f;
+        Loader(new Vector2(17f, 15f), 10f, full, 2.2f);
+        string count = paint.Loader.ToString();
+        Color counted = paint.Loader == 0 ? AirOut : full < _lowPaint ? AirLow : Colors.White;
+        Text(new Vector2(33f, 26f), count, 24, counted);
+        // Room for three digits whatever the count, so the pods and the air don't shift as you fire.
+        float x = 33f + Math.Max(_font.GetStringSize("000", HorizontalAlignment.Left, -1, 24).X, _font.GetStringSize(count, HorizontalAlignment.Left, -1, 24).X) + 7f;
+        if (m.Refill.Active)
+        {
+            Bar(new Rect2(33f, 29f, x - 40f, 3f), m.Refill.Progress(paint.Params), AirLow, Array.Empty<float>());
+        }
+
+        ReadOnlySpan<int> pods = paint.Pods;
+        for (int i = 0; i < pods.Length; i++)
+        {
+            float left = paint.Params.PodCapacity > 0 ? (float)pods[i] / paint.Params.PodCapacity : 0f;
+            Pod(new Rect2(x + i * 10f, 8f, 7f, 19f), left);
+        }
+
+        x += pods.Length * 10f + 6f;
+        AirTank air = m.Air;
+        float fill = air.Params.FillPressure;
+        Color state = air.BelowRegulator ? AirOut : air.Pressure < air.Params.LowWarningPressure ? AirLow : AirGood;
+        Bar(new Rect2(x, 14f, Math.Max(20f, CompactSize.X - 9f - x), 7f), air.FillFraction, state,
+            new[] { air.Params.RegulatorPressure / fill, air.Params.LowWarningPressure / fill });
+    }
+
+    /// <summary>A loader's bowl (a circle on a short neck) with balls stacked in it up to <paramref name="full"/>.</summary>
+    private void Loader(Vector2 centre, float radius, float full, float ball = 3.1f)
+    {
+        DrawRect(new Rect2(centre.X - radius * 0.25f, centre.Y + radius - 2f, radius * 0.5f, radius * 0.45f), Line);
         DrawCircle(centre, radius, Empty);
-        // Balls in rows from the bottom, packed in a hexagonal pattern, up to the fill level.
-        const float Ball = 3.1f;
+        // balls in rows from the bottom, packed in a hexagonal pattern, up to the fill level.
         float level = centre.Y + radius - full * radius * 2f;
         Color shade = _paint.Darkened(0.25f), shine = _paint.Lightened(0.45f);
         int row = 0;
-        for (float y = centre.Y + radius - Ball - 1f; y > centre.Y - radius; y -= Ball * 1.75f, row++)
+        for (float y = centre.Y + radius - ball - 1f; y > centre.Y - radius; y -= ball * 1.75f, row++)
         {
             if (y < level)
             {
                 break;
             }
 
-            for (float x = centre.X - radius + Ball + (row % 2 == 0 ? 0f : Ball); x < centre.X + radius; x += Ball * 2.05f)
+            for (float x = centre.X - radius + ball + (row % 2 == 0 ? 0f : ball); x < centre.X + radius; x += ball * 2.05f)
             {
                 var p = new Vector2(x, y);
-                if (p.DistanceTo(centre) > radius - Ball - 0.5f)
+                if (p.DistanceTo(centre) > radius - ball - 0.5f)
                 {
                     continue;
                 }
 
-                DrawCircle(p, Ball, shade);
-                DrawCircle(p - new Vector2(0.6f, 0.6f), Ball * 0.78f, _paint);
-                DrawCircle(p - new Vector2(1.2f, 1.2f), Ball * 0.3f, shine);
+                DrawCircle(p, ball, shade);
+                DrawCircle(p - new Vector2(0.6f, 0.6f), ball * 0.78f, _paint);
+                DrawCircle(p - new Vector2(1.2f, 1.2f), ball * 0.3f, shine);
             }
         }
 

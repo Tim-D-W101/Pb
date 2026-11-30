@@ -114,13 +114,14 @@ public partial class RangeMain : Node3D, ISimEventListener
         AddChild(_pause);
         _pause.Build(_settings, _view, s => ApplyGraphics(_view.Graphics.Effective(s.GraphicsPreset, s.Graphics)), restart: null, hudChanged: _ => _hud.ApplySettings());
         _touch = new TouchControls { Name = "Touch" };
-        _touch.Build(_view.Touch, _settings, _player, _sim, pause: () =>
+        _touch.Build(_view.Touch, _settings, _player, _sim, _view.Hud.LowPaint, pause: () =>
         {
             if (!_pause.Open)
             {
                 _pause.Toggle();
             }
         }, chat: null);
+        _touch.AmmoRect = () => _hud.AmmoRect;
         _pause.Touching = () => _touch.Active;
         _touch.Suspend = () => _pause.Open || _player.AutoPilot is not null;
         AddChild(_touch);
@@ -187,7 +188,7 @@ public partial class RangeMain : Node3D, ISimEventListener
             return;
         }
 
-        _hud.TouchLayout(_touch.Active ? _touch.HudCorner : null);
+        _hud.TouchLayout(_touch.Active ? _touch.HudSpot : null);
         // Targets move as a pure function of time; draw them at the interpolated render time.
         double renderTime = _sim.Time - _sim.Dt + Engine.GetPhysicsInterpolationFraction() * _sim.Dt;
         _world.UpdateTargets(renderTime);

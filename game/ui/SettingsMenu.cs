@@ -97,6 +97,12 @@ public partial class SettingsMenu : VBoxContainer
     {
         TouchDef touch = _view.Touch;
         page.AddChild(UiKit.Body("TOUCH SCREEN", 18, UiKit.Accent));
+        // The layout (Phase 7): Minimal keeps the round mostly the game; Classic has every button always up.
+        TouchLayoutDef[] layouts = touch.Layouts;
+        page.AddChild(UiKit.OptionRow("Layout", layouts.Select(l => l.Name).ToArray(), Math.Max(0, Array.FindIndex(layouts, l => l.Id == _settings.TouchLayout)),
+            i => Set(() => _settings.TouchLayout = layouts[i].Id)));
+        page.AddChild(UiKit.Body("Minimal: FIRE, AIM and JUMP, with the rest coming up when it's wanted (draw a finger down from JUMP to crouch, " +
+                                 "tap the ammo to reload, the three dots for more). Classic: every button always up.", 16, UiKit.Dim, wrap: true));
         page.AddChild(UiKit.SliderRow("Look speed", touch.LookSpeedRange_degPerCm[0], touch.LookSpeedRange_degPerCm[1], 1, _settings.TouchLookDegPerCm,
             v => Set(() => _settings.TouchLookDegPerCm = (float)v), v => $"{v:0}°/cm"));
         page.AddChild(UiKit.SliderRow("Button size", touch.ButtonScaleRange[0], touch.ButtonScaleRange[1], 0.05, _settings.TouchButtonScale,
@@ -104,6 +110,10 @@ public partial class SettingsMenu : VBoxContainer
         page.AddChild(UiKit.SliderRow("Button opacity", touch.OpacityRange[0], touch.OpacityRange[1], 0.05, _settings.TouchOpacity,
             v => Set(() => _settings.TouchOpacity = (float)v), v => $"{v * 100:0}%"));
         page.AddChild(UiKit.CheckRow("Left-handed", _settings.TouchLeftHanded, on => Set(() => _settings.TouchLeftHanded = on)));
+        page.AddChild(UiKit.CheckRow("Tap to fire", _settings.TouchTapFire, on => Set(() => _settings.TouchTapFire = on)));
+        page.AddChild(UiKit.CheckRow("Auto-fire", _settings.TouchAutoFire, on => Set(() => _settings.TouchAutoFire = on)));
+        page.AddChild(UiKit.Body($"Tap to fire: a quick tap on the looking side fires a ball. Auto-fire: fires for you while your crosshair is on an opponent within {touch.AutoFire.Range_m:0} m.",
+            16, UiKit.Dim, wrap: true));
     }
 
     private void Video(VBoxContainer page)
@@ -151,6 +161,7 @@ public partial class SettingsMenu : VBoxContainer
             i => Graphics(() => _settings.RenderScale = scales[i])));
         page.AddChild(UiKit.SliderRow("Field of view", _view.Camera.FovMin_deg, _view.Camera.FovMax_deg, _view.Camera.FovStep_deg, _settings.FovDeg,
             v => Set(() => _settings.FovDeg = (float)v), v => $"{v:0}°"));
+        page.AddChild(UiKit.CheckRow("Show frame rate", _settings.ShowFps, on => Set(() => _settings.ShowFps = on)));
     }
 
     private void Audio(VBoxContainer page)

@@ -20,6 +20,7 @@ public class SettingsTests
         TouchButtonScaleRange = new[] { 0.7f, 1.4f },
         TouchOpacity = 0.55f,
         TouchOpacityRange = new[] { 0.2f, 1f },
+        TouchLayouts = new[] { "minimal", "classic" },
         Vsync = true,
         FrameCap = 0,
         GraphicsPresets = new[] { "medium", "low", "high", "ultra" },
@@ -112,7 +113,7 @@ public class SettingsTests
             MouseSensitivity = Defaults.MouseSensitivity, InvertY = Defaults.InvertY, StickSpeed = Defaults.StickSpeed, StickCurve = Defaults.StickCurve,
             TouchLook = Defaults.TouchLook, TouchLookRange = Defaults.TouchLookRange, TouchButtonScale = Defaults.TouchButtonScale,
             TouchButtonScaleRange = Defaults.TouchButtonScaleRange, TouchOpacity = Defaults.TouchOpacity, TouchOpacityRange = Defaults.TouchOpacityRange,
-            Vsync = Defaults.Vsync, FrameCap = 30, GraphicsPresets = new[] { "mobile", "medium", "low", "high", "ultra" },
+            TouchLayouts = Defaults.TouchLayouts, Vsync = Defaults.Vsync, FrameCap = 30, GraphicsPresets = new[] { "mobile", "medium", "low", "high", "ultra" },
             RenderScales = new[] { 1f, 0.85f, 0.75f, 0.67f, 0.5f }, Fov = Defaults.Fov, FovMin = Defaults.FovMin, FovMax = Defaults.FovMax,
             Master = Defaults.Master, Effects = Defaults.Effects, Voices = Defaults.Voices, Ambience = Defaults.Ambience, Menus = Defaults.Menus,
             Crosshair = Defaults.Crosshair, HeadBob = Defaults.HeadBob, TeamColorSets = Defaults.TeamColorSets, Actions = Defaults.Actions,
@@ -143,6 +144,38 @@ public class SettingsTests
         GameSettings back = GameSettings.FromJson(s.ToJson(), Defaults, out problem);
         Assert.Null(problem);
         Assert.Equal(s.ToJson(), back.ToJson());
+    }
+
+    [Fact]
+    public void Settings_from_before_the_touch_layouts_take_the_minimal_one_and_a_chosen_one_is_kept()
+    {
+        // Phase 6's file had no layout: a phone that saved its settings then gets the layout a new player starts on.
+        const string phase6 = """
+            { "touchLookDegPerCm": 40, "touchButtonScale": 1.1, "touchOpacity": 0.6, "touchLeftHanded": true, "version": 2 }
+            """;
+        GameSettings s = GameSettings.FromJson(phase6, Defaults, out string? problem);
+        Assert.Null(problem);
+        Assert.Equal("minimal", s.TouchLayout);
+        // Tap to fire, auto-fire and the frame rate's read-out are off until they're asked for.
+        Assert.False(s.TouchTapFire);
+        Assert.False(s.TouchAutoFire);
+        Assert.False(s.ShowFps);
+        // What was saved is kept.
+        Assert.Equal(40f, s.TouchLookDegPerCm);
+        Assert.Equal(1.1f, s.TouchButtonScale);
+        Assert.True(s.TouchLeftHanded);
+
+        GameSettings fresh = GameSettings.FromJson(null, Defaults, out _);
+        Assert.Equal("minimal", fresh.TouchLayout);
+
+        // Classic, once chosen, stays; a layout that's gone goes back to the first.
+        GameSettings classic = GameSettings.FromJson("""{ "touchLayout": "classic", "touchTapFire": true, "touchAutoFire": true, "showFps": true }""", Defaults, out _);
+        Assert.Equal("classic", classic.TouchLayout);
+        Assert.True(classic.TouchTapFire);
+        Assert.True(classic.TouchAutoFire);
+        Assert.True(classic.ShowFps);
+        Assert.Equal(classic.ToJson(), GameSettings.FromJson(classic.ToJson(), Defaults, out _).ToJson());
+        Assert.Equal("minimal", GameSettings.FromJson("""{ "touchLayout": "sideways" }""", Defaults, out _).TouchLayout);
     }
 
     [Fact]

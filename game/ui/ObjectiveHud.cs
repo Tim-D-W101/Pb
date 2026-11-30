@@ -59,6 +59,16 @@ public partial class ObjectiveHud : Control
         AddChild(_status);
     }
 
+    /// <summary>The status line <paramref name="top"/> px down from the top: under the top bar, which is thinner on a phone (Phase 7).</summary>
+    public void Under(float top)
+    {
+        if (_status is not null)
+        {
+            _status.OffsetTop = top;
+            _status.OffsetBottom = top + 28f;
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (_objective is null)

@@ -72,6 +72,21 @@ public sealed partial class GameSettings
     /// <summary>The touch controls' sides swapped: the move stick on the right, the buttons and looking on the left.</summary>
     public bool TouchLeftHanded { get; set; }
 
+    /// <summary>
+    /// Which of presentation.jsonc's touch layouts (Phase 7): "minimal" keeps the round mostly the game, "classic" is
+    /// Phase 6's. Settings saved before there were layouts take the one a new player starts on.
+    /// </summary>
+    public string TouchLayout { get; set; } = "";
+
+    /// <summary>How many rounds have started with the touch layout's hint up (it's shown for the first few only).</summary>
+    public int TouchHintsSeen { get; set; }
+
+    /// <summary>A quick tap on the looking side fires a ball.</summary>
+    public bool TouchTapFire { get; set; }
+
+    /// <summary>The trigger's pulled for you while your crosshair's on an opponent in sight.</summary>
+    public bool TouchAutoFire { get; set; }
+
     // ---- Video
 
     public string WindowMode { get; set; } = "windowed";
@@ -91,6 +106,9 @@ public sealed partial class GameSettings
     public float RenderScale { get; set; }
 
     public float FovDeg { get; set; }
+
+    /// <summary>The frame rate, drawn small in the top corner (a phone has no F4 for the whole read-out).</summary>
+    public bool ShowFps { get; set; }
 
     // ---- Audio
 
@@ -222,6 +240,7 @@ public sealed partial class GameSettings
         TouchLookDegPerCm = d.TouchLook,
         TouchButtonScale = d.TouchButtonScale,
         TouchOpacity = d.TouchOpacity,
+        TouchLayout = d.TouchLayouts[0],
         Vsync = d.Vsync,
         FrameCap = d.FrameCap,
         GraphicsPreset = d.GraphicsPresets[0],
@@ -279,6 +298,8 @@ public sealed partial class GameSettings
         TouchLookDegPerCm = Range(TouchLookDegPerCm, d.TouchLookRange[0], d.TouchLookRange[1], d.TouchLook);
         TouchButtonScale = Range(TouchButtonScale, d.TouchButtonScaleRange[0], d.TouchButtonScaleRange[1], d.TouchButtonScale);
         TouchOpacity = Range(TouchOpacity, d.TouchOpacityRange[0], d.TouchOpacityRange[1], d.TouchOpacity);
+        TouchLayout = OneOf(TouchLayout, d.TouchLayouts, d.TouchLayouts[0]);
+        TouchHintsSeen = Math.Clamp(TouchHintsSeen, 0, 1000);
         Bindings = Bindings?.Where(b => d.Actions.Contains(b.Key) && b.Value is not null)
             .ToDictionary(b => b.Key, b => b.Value, StringComparer.Ordinal) ?? new Dictionary<string, BindingOverride>(StringComparer.Ordinal);
 
@@ -419,6 +440,9 @@ public sealed class SettingsDefaults
     public required float TouchOpacity { get; init; }
 
     public required IReadOnlyList<float> TouchOpacityRange { get; init; }
+
+    /// <summary>The touch layouts' ids, the one a new player starts on first.</summary>
+    public required IReadOnlyList<string> TouchLayouts { get; init; }
 
     public required bool Vsync { get; init; }
 
