@@ -93,7 +93,7 @@ Touch (Phase 6): on a phone the touch controls are up from the start (`game/ui/T
 presentation.jsonc `touch`) and the interface is drawn bigger by the screen's density (`TouchUi.ScaleInterface`).
 `-- --touch` makes a computer act as a phone (`--dpi=N` its density, `--safe-area=L,T,R,B` a notch in screen pixels; headless,
 `--screen=WxH`, 2400x1080 by default). `-- --touch-demo --level=thornwick_woods` plays a round by simulated fingers (the
-stick, looking, every button, a buggy driven and left, pause and the back button) and `-- --menu-touch-demo` (on the main
+stick, looking, every button, a buggy driven and left, pause, the back button and the app being left) and `-- --menu-touch-demo` (on the main
 scene) works the menus by taps and drags; both print SMOKE PASS or FAIL, and CI runs them at three phone shapes.
 The buttons come in layouts (Phase 7; `touch.layouts`, Settings, Controls): **minimal**, a phone's first (FIRE, AIM and JUMP
 always up, the rest when it's wanted or behind MORE, a swipe down from JUMP to crouch, the stick driving at the wheel,

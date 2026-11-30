@@ -18,6 +18,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.10 (C) | The fire mode by touch | #32 |
 | M7.11 (C) | A loading bar: the place built a part at a time | #33 |
 | M7.12 (C) | A shorter first load: the dressing's pictures painted on other cores | #34 |
+| M7.13 (C) | A phone's round pauses when the app is left | #35 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
@@ -852,6 +853,53 @@ Oxbarrow Works with its markings, creepers and old paint painted on other cores 
 - What still makes the first load long is on the main thread and tied to the engine: the world's meshes, the bots'
   map of the place, and fitting the characters' animations to their models (1.3 s, also kept after the first round).
 
+## M7.13 (C) — A phone's round pauses when the app is left
+
+**Branch:** `claude/eager-cannon-c05kkv-app-left` (on M7.12)
+
+### Why
+
+A phone's game is interrupted all the time: a call, the home button, the notifications pulled down for a look. Only the
+touch controls took notice (they let go of every finger). A round of your own carried on behind whatever had come up,
+so you came back out, or to a round that had moved on without you; sent to the background, it froze and picked up
+mid-fight the instant the game was back on the screen.
+
+### What was built
+
+- **On a phone, leaving the game pauses a round of your own**, and it waits at the pause menu: Resume when you're
+  ready. "Leaving" is the app sent to the background, or something coming up over it.
+- **A round with others isn't paused:** it can't wait for one player. It's as it was: your fingers are let go.
+- **A briefing or a summary is left as it is:** nothing's running to pause.
+- **A computer is unchanged:** switching to another window pauses nothing, as before.
+
+![The pause menu over a stopped round on a phone-shaped screen: Paused, with Resume, Settings, Restart and Quit to menu](phase-7/c8-app-left.jpg)
+
+A round of your own after the game was told the app had been left: stopped, the pause menu waiting (2400×1080, the
+phone's renderer on Mesa).
+
+### How to run it
+
+```bash
+godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400
+#   its steps "the app is left on the briefing", "the app is left: the round is paused" and "back in it, tap Resume"
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `--touch-demo`, both layouts and in third person | Told the app has been left during the briefing, nothing opens over it. Told so mid-round, the pause menu is up and the round stopped; a tap on Resume puts you back in control. Minimal passes its 63 steps, Classic its 49. |
+| Drawn, as a phone draws it | The same demo at 2400×1080 on the Compatibility renderer (Mesa's OpenGL ES), the mobile preset: all 63 steps pass; the picture above is its step "the app is left: the round is paused". |
+| The whole headless smoke suite | Passes (57 runs), and `dotnet test`. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Not tried on a phone.** The demo sends the game the notice a phone sends; that a real call or the home button
+  sends it, and that the menu is there on coming back, needs Tim's phone. On some phones the notification shade may
+  not count as leaving.
+- A round with others carries on while you're away, as before: you may come back out.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -863,6 +911,8 @@ In short, in the order it would be noticed:
 - how third person feels: the camera's distance, the look's speed, VIEW being behind ··· (M7.2);
 - whether holding FIRE at seven a second, and the look slowing on an opponent, feel right (M7.4, M7.5);
 - that the phone buzzes when you're hit, and how hard (M7.9);
+- that a call, the home button or the notifications pause your round, with the pause menu there when you're back
+  (M7.13);
 - how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
   cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer

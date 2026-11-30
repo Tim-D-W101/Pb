@@ -2276,3 +2276,16 @@ dressing waited for them, how many it painted itself and what it painted in plac
 load of a place is 1.5 to 3.0 s shorter (16 to 34 %), and the dressing never waited. With little left of the dressing
 but placing cards, the loading bar's four dressing parts became two.
 
+### 20.13 A phone's round paused when the app is left (as built, M7.13)
+
+A phone's game is interrupted all the time: a call, the home button, the notifications pulled down. Only the touch
+controls took notice (they let go of every finger). The round carried on unseen behind whatever had come up, or, sent
+to the background, froze and picked up mid-fight the moment the game was back on the screen. Now
+`LevelMain._Notification` opens the pause menu (`OpenPause`, which pauses the tree) when the app is left
+(`LeftTheApp`): on `NOTIFICATION_APPLICATION_PAUSED`, which only a phone or tablet sends, and, on one, on
+`NOTIFICATION_APPLICATION_FOCUS_OUT` (something over the game). Only a round of your own: one with others can't wait
+for one player, and is left as it was. A briefing, a summary and a scripted run are left alone (`OpenPause` does
+nothing over a card or an autopilot). A computer's window losing focus pauses nothing, as before. The touch demo sends
+the notification on the briefing (nothing opens) and mid-round (the menu is up and the tree paused; Resume puts you
+back in control).
+
