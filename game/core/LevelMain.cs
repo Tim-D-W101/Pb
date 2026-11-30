@@ -502,9 +502,17 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(cracks);
         cracks.Build(_level, _sim.Collision, _view.Weeds, _view.Cracks);
         Lap("cracks");
+        // What the graphics preset doesn't show isn't built: the things lying on the ground and on the floors indoors
+        // (with the puddles' ripples and the drips from the roofs) and the old paint, which a phone's preset and Low leave
+        // out. They were built all the same and then hidden, nearly a second of a phone's wait for a round. A preset that
+        // shows them, picked later, builds them then (ApplyGraphics).
         _groundDetail = new GroundDetail { Name = "GroundDetail" };
         AddChild(_groundDetail);
-        _groundDetail.Build(_level, _sim.Collision, _view.GroundDetail);
+        if (preset.GroundDetail)
+        {
+            _groundDetail.Build(_level, _sim.Collision, _view.GroundDetail);
+        }
+
         Lap("ground detail");
         var fittings = new YardFittings { Name = "YardFittings" };
         AddChild(fittings);
@@ -512,11 +520,21 @@ public partial class LevelMain : Node3D, ISimEventListener
         Lap("drains");
         _floorDebris = new FloorDebris { Name = "FloorDebris" };
         AddChild(_floorDebris);
-        _floorDebris.Build(_level, _sim.Collision, _view.FloorDebris);
+        if (preset.GroundDetail)
+        {
+            _floorDebris.Build(_level, _sim.Collision, _view.FloorDebris);
+        }
+
+        _groundDressed = preset.GroundDetail;
         Lap("floor debris");
         _oldPaint = new OldPaint { Name = "OldPaint" };
         AddChild(_oldPaint);
-        _oldPaint.Build(_level, _sim.Collision, _squad.Cover.Points, _view.OldPaint);
+        if (preset.OldPaint)
+        {
+            _oldPaint.Build(_level, _sim.Collision, _squad.Cover.Points, _view.OldPaint);
+        }
+
+        _oldPaintBuilt = preset.OldPaint;
         Lap("old paint");
         _creepers = new Creepers { Name = "Creepers" };
         AddChild(_creepers);
@@ -608,7 +626,10 @@ public partial class LevelMain : Node3D, ISimEventListener
         fx.Water = _ripples.InWater;
         _roofDrips = new RoofDrips { Name = "RoofDrips", Visible = _groundDetail.Visible };
         AddChild(_roofDrips);
-        _roofDrips.Build(_level, _sim.Collision, _ripples, _view.RoofDrips, _sim.Config.Projectile.Gravity);
+        if (_groundDressed)
+        {
+            _roofDrips.Build(_level, _sim.Collision, _ripples, _view.RoofDrips, _sim.Config.Projectile.Gravity);
+        }
         _drips = new PaintDrips { Name = "PaintDrips", Moving = id => _sim.Doors.LeafOfCollider(id) >= 0 };
         AddChild(_drips);
         _drips.Initialize(_view);
@@ -742,6 +763,21 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         clock.Lap("characters, bots and the rest");
         GD.Print(clock.Line);
+        // --preset-then=NAME: two seconds in, that graphics preset instead, as picking it in Settings would do (CI: what
+        // the first preset left unbuilt because it didn't show it must be built then).
+        if (Args.Value("--preset-then") is { } then)
+        {
+            GetTree().CreateTimer(2.0).Timeout += () =>
+            {
+                GraphicsPresetDef next = _view.Graphics.Effective(then, _settings.Graphics);
+                ApplyGraphics(next);
+                if ((next.GroundDetail && !_groundDressed) || (next.OldPaint && !_oldPaintBuilt))
+                {
+                    GD.PushError($"The {then} preset shows ground detail or old paint that was never built");
+                }
+            };
+        }
+
         if (Args.Ticks("--smoke-test", 1800) is { } ticks)
         {
             _smoke = new LevelSmokeTest(this, _sim, _driver, _player, _world, ticks, _pawns, _bots);
@@ -2719,6 +2755,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         _world.ViewScale(preset.ViewScale);
         _weeds.ApplyPreset(preset);
         GD.Print(RenderInfo.Line(GetViewport()) + $"; preset {preset.Name}");
+        DressWhatsShown(preset);
         _groundDetail.Visible = preset.GroundDetail;
         if (_ripples is not null)
         {
@@ -2735,6 +2772,49 @@ public partial class LevelMain : Node3D, ISimEventListener
         // Ambient occlusion does their job where the preset has it.
         _contact.Visible = !preset.Ssao;
         _shafts.ApplyPreset(preset);
+    }
+
+    private bool _groundDressed, _oldPaintBuilt;
+
+    /// <summary>
+    /// Builds what the place left unbuilt as it loaded because its preset didn't show it, now that this one does: the
+    /// things on the ground and the floors (their puddles joining the ripples', and the roofs' drips with them), and the
+    /// old paint. A pause of a moment, once, when the preset's changed mid-round; nothing at all when it shows no more
+    /// than before. Built as the place stood when it loaded, its doors left out, like the rest of its dressing.
+    /// </summary>
+    private void DressWhatsShown(GraphicsPresetDef preset)
+    {
+        // (As the place loads, the preset's own share is built in its turn, before there's a ripple to tell.)
+        if (_ripples is null || ((!preset.GroundDetail || _groundDressed) && (!preset.OldPaint || _oldPaintBuilt)))
+        {
+            return;
+        }
+
+        var watch = Stopwatch.StartNew();
+        bool doors = _sim.Collision.SkipDynamic;
+        _sim.Collision.SkipDynamic = true;
+        if (preset.GroundDetail && !_groundDressed)
+        {
+            _groundDressed = true;
+            _groundDetail.Build(_level, _sim.Collision, _view.GroundDetail);
+            _floorDebris.Build(_level, _sim.Collision, _view.FloorDebris);
+            foreach (GroundDetail.Puddle puddle in _groundDetail.Puddles)
+            {
+                _ripples.AddWater(puddle);
+            }
+
+            _roofDrips?.Build(_level, _sim.Collision, _ripples, _view.RoofDrips, _sim.Config.Projectile.Gravity);
+        }
+
+        if (preset.OldPaint && !_oldPaintBuilt)
+        {
+            _oldPaintBuilt = true;
+            _oldPaint.Build(_level, _sim.Collision, _squad.Cover.Points, _view.OldPaint);
+        }
+
+        _sim.Collision.SkipDynamic = doors;
+        GD.Print($"Level dressing the {preset.Name} preset shows, built now: {_groundDetail.CardCount} things on the ground, {_floorDebris.Count} on the floors indoors, " +
+                 $"{_oldPaint.SplatCount} old paint splats, in {watch.Elapsed.TotalMilliseconds:0} ms");
     }
 
     /// <summary>The share of the screen the 3D view's drawn at: --render-scale, else (the mobile bench) a phone's, else yours.</summary>

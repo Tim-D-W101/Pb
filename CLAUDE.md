@@ -50,7 +50,9 @@ blender -b --factory-startup -P tools/anim/build_clips.py -- game/art/models/cli
 ```
 
 Every level load prints a `Load:` line with each part's time (the data, the bots' grid, the world's meshes, the
-dressing, the rest), to tell a slow load apart.
+dressing, the rest), to tell a slow load apart. Dressing a graphics preset doesn't show (ground detail and old paint, on
+the mobile preset and Low) isn't built until a preset that shows it is picked; `--preset-then=NAME` picks one two seconds
+into a run, to check that.
 
 The menu's picture of each place (`game/ui/places/LEVEL_PLACE.jpg`) is taken in the game, from the viewpoint the level
 file's place names in `"still"`; retake a level's after changing it (under lavapipe, below), then import:

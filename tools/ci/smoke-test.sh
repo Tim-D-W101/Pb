@@ -51,6 +51,8 @@
 #          breaking where it says), and on Thornwick Woods a buggy under the chase camera; fails if the level is ever
 #          between your head and the camera. Then the touch demo started in third person (VIEW and SWAP from there), and a
 #          team round with the art played by a bot in third person (the camera and your own body through a whole round)
+#   preset (Phase 7, --preset-then): a round begun on the mobile preset, which leaves unbuilt the ground detail and old
+#          paint it doesn't show, with Medium picked two seconds in: fails unless they're built then
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
 #          than the phone, its buttons can't be reached, or a tap or a drag (to scroll) doesn't do its job
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
@@ -129,6 +131,7 @@ run third res://scenes/Level.tscn -- --third-person-demo --level=thornwick_woods
 run third-cold-store res://scenes/Level.tscn -- --third-person-demo --level=cold_store
 run touch-third res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=300 --screen=1600x720 --third-person
 run match-third res://scenes/Level.tscn -- --bot-match --time-limit=60 --mode=teams --size=4 --seed=5 --max-pop=15 --third-person
+run match-preset-change res://scenes/Level.tscn -- --bot-match --time-limit=20 --no-art --preset=mobile --preset-then=medium
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720

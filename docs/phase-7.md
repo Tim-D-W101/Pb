@@ -123,6 +123,11 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   mid-round. So the game now watches its own frame rate, and while it can't be held draws the 3D view a step smaller
   (down to 60 %), trying sharper again when it can. On at first on a phone; a setting.
 
+- **The wait for a round (M7.8, done in part).** A place takes 7 to 10 seconds to load on a computer, perhaps three
+  times that on a phone. Nearly a second of it built scenery the phone's preset never shows; that's no longer built.
+  The rest of the wait is the place itself (its meshes, the bots' map of it, the dressing that is shown), and a bar
+  that fills while it loads would need the loading taken apart into steps: not done here.
+
 ## What can't be tested here
 
 As in Phase 6: there's no phone, no Android emulator and no GPU. Touches are simulated (the same events a phone sends),
