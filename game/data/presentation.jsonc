@@ -198,6 +198,10 @@
     // radius_m of one, out to range_m, a drag turns you lookScale as fast, so a thumb can settle on a target and stay
     // with it. Nothing pulls the crosshair or the ball: the aiming is all yours, only slower to overshoot.
     "aimHelp": { "radius_m": 0.3, "range_m": 40, "lookScale": 0.5 },
+    // The phone's vibration (Settings, Controls; on at first): a buzz of length_ms at `strength` (0 … 1 of what the
+    // phone can do) when a ball puts you out, and a shorter, lighter one when yours puts someone else out. Nothing for
+    // each shot fired: seven a second would be a drone, and a drain. A length of 0 leaves one out.
+    "haptics": { "hit": { "length_ms": 160, "strength": 1.0 }, "landed": { "length_ms": 40, "strength": 0.5 } },
     // The layouts (Phase 7; Settings, Controls picks one, and a new player starts on "layout"). In each: places are
     // millimetres to a button's middle (the buttons and the wheel's from the bottom right, x left and y up; the top
     // row and what MORE opens from the top left, x right and y down), and sizes are across.

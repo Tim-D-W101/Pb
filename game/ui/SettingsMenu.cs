@@ -110,11 +110,13 @@ public partial class SettingsMenu : VBoxContainer
         page.AddChild(UiKit.SliderRow("Button opacity", touch.OpacityRange[0], touch.OpacityRange[1], 0.05, _settings.TouchOpacity,
             v => Set(() => _settings.TouchOpacity = (float)v), v => $"{v * 100:0}%"));
         page.AddChild(UiKit.CheckRow("Left-handed", _settings.TouchLeftHanded, on => Set(() => _settings.TouchLeftHanded = on)));
+        page.AddChild(UiKit.CheckRow("Vibration", _settings.Vibration, on => Set(() => _settings.Vibration = on)));
         page.AddChild(UiKit.CheckRow("Aim help", _settings.TouchAimHelp, on => Set(() => _settings.TouchAimHelp = on)));
         page.AddChild(UiKit.CheckRow("Hold FIRE to keep firing", _settings.TouchHoldFire, on => Set(() => _settings.TouchHoldFire = on)));
         page.AddChild(UiKit.CheckRow("Tap to fire", _settings.TouchTapFire, on => Set(() => _settings.TouchTapFire = on)));
         page.AddChild(UiKit.CheckRow("Auto-fire", _settings.TouchAutoFire, on => Set(() => _settings.TouchAutoFire = on)));
-        page.AddChild(UiKit.Body($"Aim help: dragging turns you slower while your crosshair is on or beside an opponent you can see, so it's easier to stay on them. " +
+        page.AddChild(UiKit.Body($"Vibration: a buzz when you're hit, and a short one when your ball puts someone out. " +
+                                 $"Aim help: dragging turns you slower while your crosshair is on or beside an opponent you can see, so it's easier to stay on them. " +
                                  $"Hold FIRE: keeps pulling the trigger while you hold it (off: one ball a touch). Tap to fire: a quick tap on the looking side fires a ball. " +
                                  $"Auto-fire: fires for you while your crosshair is on an opponent within {touch.AutoFire.Range_m:0} m.",
             16, UiKit.Dim, wrap: true));

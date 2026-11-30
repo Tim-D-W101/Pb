@@ -607,6 +607,8 @@ public sealed class TouchDef : IValidatable
 
     public TouchAimHelpDef AimHelp { get; set; } = new();
 
+    public TouchHapticsDef Haptics { get; set; } = new();
+
     /// <summary>A layout's hint (how its gestures work) is shown as a round starts, for this many of your first rounds, this long.</summary>
     public int HintRounds { get; set; }
 
@@ -657,6 +659,7 @@ public sealed class TouchDef : IValidatable
         AutoFire.Validate(v.Scope(nameof(AutoFire)));
         HoldFire.Validate(v.Scope(nameof(HoldFire)));
         AimHelp.Validate(v.Scope(nameof(AimHelp)));
+        Haptics.Validate(v.Scope(nameof(Haptics)));
         v.InRange(nameof(HintRounds), HintRounds, 0, 100);
         v.InRange(nameof(Hint_s), Hint_s, 1, 60);
         for (int i = 0; i < Layouts.Length; i++)
@@ -880,6 +883,37 @@ public sealed class TouchAimHelpDef : IValidatable
         v.InRange(nameof(Radius_m), Radius_m, 0, 2);
         v.InRange(nameof(Range_m), Range_m, 2, 150);
         v.InRange(nameof(LookScale), LookScale, 0.1, 1);
+    }
+}
+
+/// <summary>
+/// A phone's vibration (Phase 7; Settings, Controls, on at first): a buzz when a ball puts you out (<see cref="Hit"/>)
+/// and a shorter, lighter one when yours puts someone out (<see cref="Landed"/>). See <see cref="Haptics"/>.
+/// </summary>
+public sealed class TouchHapticsDef : IValidatable
+{
+    public TouchBuzzDef Hit { get; set; } = new();
+
+    public TouchBuzzDef Landed { get; set; } = new();
+
+    public void Validate(Validator v)
+    {
+        Hit.Validate(v.Scope(nameof(Hit)));
+        Landed.Validate(v.Scope(nameof(Landed)));
+    }
+}
+
+/// <summary>One buzz: how long (0: none) and how strong (0 … 1 of what the phone can do).</summary>
+public sealed class TouchBuzzDef : IValidatable
+{
+    public int Length_ms { get; set; }
+
+    public float Strength { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Length_ms), Length_ms, 0, 1000);
+        v.InRange(nameof(Strength), Strength, 0, 1);
     }
 }
 

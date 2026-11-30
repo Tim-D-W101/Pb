@@ -2162,3 +2162,14 @@ doesn't draw the puddles, they're no longer there for the ripples, the footprint
 is as it should be: before, an unseen puddle splashed. `--preset-then=NAME` picks a preset two seconds into a run and
 fails it if what that preset shows wasn't built; CI's smoke suite runs a round from mobile to Medium.
 
+### 20.9 A phone's buzz (as built, M7.9)
+
+`Haptics` (`game/core`): `Hit` as the hit's moment starts (`LevelMain.StartSpectating`: a ball has put you out) and
+`Landed` as the HUD records your ball putting an opponent out (`Hud.Landed`, raised with or without hit markers
+shown). Each is a length and a strength from `presentation.jsonc` → `touch.haptics`, passed to
+`Input.VibrateHandheld` on a phone or tablet (`OS.HasFeature("mobile")`) while `GameSettings.Vibration` is on (it is at
+first; Settings, Controls). Requests are counted whatever the device, and the duel demo, which puts an opponent out
+and is then put out itself, fails unless there was exactly one of each. Nothing buzzes for a shot fired: at seven a
+second it would be a drone. The Android export asks for the VIBRATE permission (`export_presets.cfg`; an ordinary
+permission, no prompt), and `tools/package/android-build.sh` fails the build if the APK lacks it.
+

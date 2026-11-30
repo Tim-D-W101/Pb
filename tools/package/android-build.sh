@@ -71,13 +71,15 @@ mv "$apk.aligned" "$apk"
 rm -f "$apk.idsig" # Godot's own signing left one; it's only for streaming an install over adb
 "$tools/apksigner" verify "$apk"
 
-# What it is: the package, the one ABI, the permission to play with others, the version.
+# What it is: the package, the one ABI, the permissions to play with others and to buzz, the version.
 badging="$("$tools/aapt2" dump badging "$apk")"
 grep -q "^package: name='org.pbgame.pb' versionCode='$code' versionName='$version'" <<< "$badging" \
   || { echo "::error::The APK's package or version isn't as asked:"; grep "^package:" <<< "$badging"; exit 1; }
 grep -qx "native-code: 'arm64-v8a'" <<< "$badging" || { echo "::error::The APK isn't for arm64-v8a alone"; exit 1; }
 grep -q "uses-permission: name='android.permission.INTERNET'" <<< "$badging" \
   || { echo "::error::The APK can't use the network"; exit 1; }
+grep -q "uses-permission: name='android.permission.VIBRATE'" <<< "$badging" \
+  || { echo "::error::The APK can't make the phone buzz (no VIBRATE permission)"; exit 1; }
 # What's in it: the engine, the .NET runtime and the game's assemblies, its data, and the art (in its phone formats).
 contents="$(unzip -l "$apk")"
 assemblies=assets/.godot/mono/publish/arm64

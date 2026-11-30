@@ -601,6 +601,48 @@ steps wander by half a second, so the whole load is given as it was seen.
 - Reading the game's data again for every round (0.9 s here) could be saved by keeping what the menu already read.
   Left alone for now: a round must not be able to change what the next one reads, and that needs checking first.
 
+## M7.9 (C) — A buzz when you're hit
+
+**Branch:** `claude/eager-cannon-c05kkv-haptics` (on M7.8)
+
+### Why
+
+The feel of hits is on the brief's list. On a computer a hit is a flash, a word and a sound in headphones. On a phone
+the screen is small, your thumbs are over part of it and the sound is often off. A phone can do one thing a computer
+can't: buzz in your hands.
+
+### What was built
+
+- **A buzz when a ball puts you out** (160 ms, as strong as the phone goes).
+- **A short, light one when your ball puts someone else out** (40 ms, half strength): the hit marker, felt.
+- **Nothing for each shot you fire.** Held, FIRE sends seven balls a second: that would be a drone, and a drain on
+  the battery.
+- **Settings, Controls, Vibration**, on at first (and for settings saved before it).
+- The Android build now asks for the permission to vibrate. It's an ordinary permission: Android doesn't prompt for
+  it, and the APK still installs over the last one.
+
+### How to run it
+
+```bash
+godot --headless --path game res://scenes/Level.tscn -- --duel-demo --no-art     # counts the buzzes it asks for
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `--duel-demo` | You put an opponent out, then you're put out: exactly one buzz asked for each ("buzzes asked: 1 for your hit, 1 for theirs"); the demo now fails otherwise. A computer is asked for none (it has nothing to shake) but counts them the same. |
+| `--menu-touch-demo` | Finds **Vibration** among the touch settings. |
+| `dotnet test` | The settings test holds the setting to on unless saved off. |
+| The APK | CI's Android job now fails if the APK lacks the VIBRATE permission; this pull request's run builds one with it. |
+
+### Known issues
+
+- **Not felt.** That the phone really buzzes, and whether 160 and 40 ms at those strengths feel right, need Tim's
+  phone. They're numbers in the data (`presentation.jsonc` → `touch.haptics`). Some phones ignore the strength and
+  buzz at one level.
+- A phone with its own vibration turned off, or in a power-saving mode, won't buzz.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
