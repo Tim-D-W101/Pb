@@ -34,6 +34,9 @@ public sealed class DuelDemo : ICommandSource
     private const int LookAfter = 16;
 
     private readonly Node _host;
+
+    /// <summary>The tree whose frames are being counted for HIT!s (null: not counting).</summary>
+    private SceneTree? _tree;
     private readonly SimWorld _sim;
     private readonly IReadOnlyList<OpponentPawn> _opponents;
     private readonly Hud _hud;
@@ -122,7 +125,8 @@ public sealed class DuelDemo : ICommandSource
             {
                 _incomingAt = t;
                 _counting = true;
-                _host.GetTree().ProcessFrame += CountHits;
+                _tree = _host.GetTree();
+                _tree.ProcessFrame += CountHits;
                 Incoming(me);
                 GD.Print($"DUEL incoming ball at tick {t}");
                 // You're out a moment later, and this stops being asked for your moves: the look at its arc is timed.
@@ -258,6 +262,19 @@ public sealed class DuelDemo : ICommandSource
     /// <summary>The HIT!s up as the frame before this one was drawn: yours, and the calls over anyone's head.</summary>
     private void CountHits()
     {
+        // (The round tour ends by itself, without this demo's report: once the level has gone, there's nothing to count.
+        // Counting on, each frame of the run's end logged an error at a freed label.)
+        if (!GodotObject.IsInstanceValid(_host) || !GodotObject.IsInstanceValid(_hitMoment))
+        {
+            if (_tree is not null)
+            {
+                _tree.ProcessFrame -= CountHits;
+                _tree = null;
+            }
+
+            return;
+        }
+
         int drawn = _hitMoment.Words ? 1 : 0;
         foreach (OpponentPawn o in _opponents)
         {
@@ -279,9 +296,10 @@ public sealed class DuelDemo : ICommandSource
         }
 
         _finished = true;
-        if (_counting)
+        if (_counting && _tree is not null)
         {
-            _host.GetTree().ProcessFrame -= CountHits;
+            _tree.ProcessFrame -= CountHits;
+            _tree = null;
         }
 
         int[] added = _hud.IncomingArcsAdded;
