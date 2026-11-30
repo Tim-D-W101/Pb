@@ -827,6 +827,9 @@ public partial class TouchControls : CanvasLayer
             case "swap":
                 _tapped |= InputButtons.SwapShoulder;
                 break;
+            case "mode":
+                _tapped |= InputButtons.ToggleFireMode;
+                break;
             case "jump" when SwipeToCrouch:
                 break; // as it's swiped or let go
             default:
@@ -1041,8 +1044,10 @@ public partial class TouchControls : CanvasLayer
             {
                 "chat" => _chat is not null,
                 "view" => View is not null && !OnlyTop,
+                "mode" => !OnlyTop,
                 _ => true,
             };
+            ModeLabel(spot, you);
             TopRowBottom = Math.Max(TopRowBottom, spot.Centre.Y + spot.Radius);
         }
 
@@ -1056,9 +1061,10 @@ public partial class TouchControls : CanvasLayer
                 "crouch" => !OnlyTop && ride is null,
                 "reload" => !OnlyTop,
                 "view" => View is not null && !OnlyTop,
-                "swap" => !OnlyTop,
+                "swap" or "mode" => !OnlyTop,
                 _ => true,
             };
+            ModeLabel(spot, you);
         }
 
         bool slow = ride is not null && MathF.Abs(ride.Speed) <= ride.Params.ExitBelow;
@@ -1082,6 +1088,8 @@ public partial class TouchControls : CanvasLayer
                 // With the swipe, a tap while you're down stands you up: the button says so.
                 spot.Label = SwipeToCrouch && _crouchOn ? "STAND" : spot.Def.Label;
             }
+
+            ModeLabel(spot, you);
         }
 
         foreach (Spot spot in _drive)
@@ -1094,6 +1102,15 @@ public partial class TouchControls : CanvasLayer
         NoteShown(_more, true);
         NoteShown(_foot, !OnlyTop && !_driving);
         NoteShown(_drive, !OnlyTop && _driving);
+    }
+
+    /// <summary>The fire mode's button says the mode the marker's in.</summary>
+    private static void ModeLabel(Spot spot, PlayerState you)
+    {
+        if (spot.Def.Id == "mode")
+        {
+            spot.Label = you.Marker.Fire.Mode == Pb.Sim.Gear.FireMode.Ramping ? "RAMP" : "SEMI";
+        }
     }
 
     /// <summary>Remembers which of a group's buttons are up (<paramref name="up"/>: the group itself is), waking the ones that have just come up.</summary>
@@ -1190,6 +1207,7 @@ public partial class TouchControls : CanvasLayer
         "jump" => SwipeToCrouch && _crouchOn,
         "more" => _moreOpen,
         "view" => _settings.ThirdPerson,
+        "mode" => _player.State.Marker.Fire.Mode == Pb.Sim.Gear.FireMode.Ramping,
         _ => false,
     };
 

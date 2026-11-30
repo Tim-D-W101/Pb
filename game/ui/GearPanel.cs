@@ -183,6 +183,11 @@ public partial class GearPanel : Control
         Color state = air.BelowRegulator ? AirOut : air.Pressure < air.Params.LowWarningPressure ? AirLow : AirGood;
         Bar(new Rect2(x, 14f, Math.Max(20f, CompactSize.X - 9f - x), 7f), air.FillFraction, state,
             new[] { air.Params.RegulatorPressure / fill, air.Params.LowWarningPressure / fill });
+        // The fire mode, when it isn't the one the marker starts in: small, under the air (brighter while it's ramping).
+        if (m.Fire.Mode == FireMode.Ramping)
+        {
+            Text(new Vector2(x, 31f), m.Fire.IsRamping ? "RAMP ››" : "RAMP", 10, m.Fire.IsRamping ? Colors.White : Dim);
+        }
     }
 
     /// <summary>A loader's bowl (a circle on a short neck) with balls stacked in it up to <paramref name="full"/>.</summary>

@@ -238,6 +238,7 @@ public partial class TouchDemo : Node, ISimEventListener
             });
             _steps.Add(new Step { Name = "scores go", Seconds = 0.3f, Check = () => !_scoreboard() ? null : "the scoreboard stayed up" });
             ViewButton();
+            ModeButton();
         }
 
         PauseAndBack();
@@ -798,7 +799,7 @@ public partial class TouchDemo : Node, ISimEventListener
             Seconds = 0.4f,
             Begin = () => TapButton("more"),
             Check = () => !_touch.MoreOpen ? "MORE didn't open"
-                : new[] { "scores", "view", "swap", "crouch", "reload" }.FirstOrDefault(id => _touch.Button(id) is null) is { } missing ? $"{missing} isn't up"
+                : new[] { "scores", "view", "swap", "mode", "crouch", "reload" }.FirstOrDefault(id => _touch.Button(id) is null) is { } missing ? $"{missing} isn't up"
                 : _touch.Misplaced() is { Length: > 0 } wrong ? wrong : null,
         });
         _steps.Add(new Step
@@ -839,6 +840,7 @@ public partial class TouchDemo : Node, ISimEventListener
             Check = () => _player.State.Shoulder > 0.5f ? null : $"the marker's still on the left ({_player.State.Shoulder:0.0})",
         });
         ViewButton();
+        ModeButton();
         _steps.Add(new Step
         {
             Name = "tap MORE to shut it",
@@ -852,6 +854,55 @@ public partial class TouchDemo : Node, ISimEventListener
             Seconds = Layout.MoreClose_s + 0.6f,
             Begin = () => TapButton("more"),
             Check = () => _touch.MoreOpen ? "MORE is still open" : null,
+        });
+    }
+
+    /// <summary>
+    /// MODE (behind MORE in Minimal, a small button in Classic): a tap puts the marker in ramping mode and the button says
+    /// so; a held FIRE's pulls are then fast enough for the marker to ramp, more balls than pulls; another tap is semi again.
+    /// </summary>
+    private void ModeButton()
+    {
+        Pb.Sim.Gear.Marker marker = _player.State.Marker;
+        bool ramped = false;
+        _steps.Add(new Step
+        {
+            Name = "tap MODE: ramping",
+            Seconds = 0.4f,
+            Begin = () =>
+            {
+                LoaderAt(0.9f);
+                TapButton("mode");
+            },
+            Check = () => marker.Fire.Mode != Pb.Sim.Gear.FireMode.Ramping ? "still in semi"
+                : _touch.Button("mode") is not { Label: "RAMP" } ? "the button doesn't say RAMP" : null,
+        });
+        _steps.Add(new Step
+        {
+            Name = "hold FIRE in ramping mode: more balls than pulls",
+            Seconds = 1.6f,
+            Begin = () =>
+            {
+                _shots = 0;
+                ramped = false;
+                PutOn(1, "fire");
+            },
+            During = _ => ramped |= marker.Fire.IsRamping,
+            End = () => Lift(1),
+            Check = () =>
+            {
+                float pulls = _touch.Def.HoldFire.Pulls_hz * 1.6f;
+                GD.Print($"TOUCH DEMO: in ramping mode a 1.6 s hold on FIRE sent {_shots} balls for about {pulls:0} pulls of the trigger");
+                return !ramped ? "the marker never ramped" : _shots <= pulls + 1f ? $"only {_shots} balls for {pulls:0} pulls" : null;
+            },
+        });
+        _steps.Add(new Step
+        {
+            Name = "tap MODE again: semi",
+            Seconds = 0.4f,
+            Begin = () => TapButton("mode"),
+            Check = () => marker.Fire.Mode != Pb.Sim.Gear.FireMode.Semi ? "still ramping"
+                : _touch.Button("mode") is not { Label: "SEMI" } ? "the button doesn't say SEMI" : null,
         });
     }
 

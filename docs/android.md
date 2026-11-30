@@ -61,11 +61,16 @@ The rest comes up when it's wanted, and goes again:
 - **GET IN**, **OPEN**, **SHUT**, **CLIMB**: a button that appears when there's something to use and says what.
 - **RELOAD** appears when the loader is running low (the count turns amber). To refill before that, tap the paint and
   air readout in the top corner.
-- **···** opens a row with **SCORES** (the scoreboard, while you hold it), **VIEW**, **SWAP**, **CROUCH**, **RELOAD**
-  and, playing with others, **CHAT**. Tap ··· again to shut it; left alone it shuts itself.
+- **···** opens a row with **SCORES** (the scoreboard, while you hold it), **VIEW**, **SWAP**, **SEMI** (the fire
+  mode), **CROUCH**, **RELOAD** and, playing with others, **CHAT**. Tap ··· again to shut it; left alone it shuts itself.
 - **In a buggy** the stick drives it: forward to go, sideways to steer, back to brake and then reverse. That leaves your
   right thumb to look round and **FIRE** from the wheel, with a small **HANDBRAKE** beside it; **GET OUT** appears once
   you've slowed down. In a passenger's seat you shoot as on foot.
+
+**The fire mode.** The marker starts in semi-automatic: one ball for each pull, seven a second while you hold FIRE.
+The button that says **SEMI** (behind ···) changes it to ramping and then says **RAMP**: after three quick pulls the
+marker fires at its full rate, ten and a half a second, for as long as the pulls keep coming, which holding FIRE sees to.
+It uses paint and air half as fast again. In ramping mode a small RAMP shows by the air.
 
 Buttons you haven't touched for a few seconds fade, out of the game's way; touch one and it's back. Your first three
 rounds start with a line saying how to crouch and reload. The phone's back button pauses too. The phone buzzes when a
@@ -85,9 +90,9 @@ with the marker in your hands; tap it again to go back into your own eyes. The g
 
 In **Settings, Controls** (at the top on a phone):
 
-- **Layout**: **Minimal**, as above, or **Classic**: every button always on the screen (FIRE, AIM, JUMP, CROUCH, RELOAD;
-  GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES, VIEW and CHAT along the top), a ring where the stick waits,
-  and the big paint and air panel.
+- **Layout**: **Minimal**, as above, or **Classic**: every button always on the screen (FIRE, AIM, JUMP, CROUCH, RELOAD
+  and the fire mode; GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES, VIEW and CHAT along the top), a ring
+  where the stick waits, and the big paint and air panel.
 - how fast dragging turns you, how big the buttons are and how see-through, and **Left-handed**, which swaps the sides;
 - **Vibration**, on at first: the buzz when you're hit and the short one when your ball puts someone out. (If the
   phone's own vibration is turned off, or it's in a power-saving mode, there's none either way.)

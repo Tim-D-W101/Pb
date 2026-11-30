@@ -215,6 +215,7 @@
     //                   the ammo readout refills any time
     //   compactHud      the HUD drawn small: the ammo and air a strip beside the top row's buttons, a thinner top
     //                   bar, shorter prompts (the button says the rest)
+    // A button "mode" changes the marker's fire mode, as B does on a computer, and says which it's in (SEMI or RAMP).
     //   crouchSwipe_mm  a finger put on JUMP and drawn down this far crouches you (or slides, sprinting); drawn up,
     //                   or tapped, it stands you again; standing, a tap jumps as the finger lifts. 0: no swipe, and
     //                   JUMP jumps at the touch
@@ -260,9 +261,10 @@
           { "id": "scores", "label": "SCORES", "at_mm": [6.5, 15.5], "size_mm": 9 },
           { "id": "view", "label": "VIEW", "at_mm": [16.5, 15.5], "size_mm": 9 },
           { "id": "swap", "label": "SWAP", "at_mm": [26.5, 15.5], "size_mm": 9 },
-          { "id": "crouch", "label": "CROUCH", "at_mm": [36.5, 15.5], "size_mm": 9 },
-          { "id": "reload", "label": "RELOAD", "at_mm": [46.5, 15.5], "size_mm": 9 },
-          { "id": "chat", "label": "CHAT", "at_mm": [56.5, 15.5], "size_mm": 9 }
+          { "id": "mode", "label": "SEMI", "at_mm": [36.5, 15.5], "size_mm": 9 },
+          { "id": "crouch", "label": "CROUCH", "at_mm": [46.5, 15.5], "size_mm": 9 },
+          { "id": "reload", "label": "RELOAD", "at_mm": [56.5, 15.5], "size_mm": 9 },
+          { "id": "chat", "label": "CHAT", "at_mm": [66.5, 15.5], "size_mm": 9 }
         ],
         "moreClose_s": 4
       },
@@ -285,7 +287,8 @@
           { "id": "jump", "label": "JUMP", "at_mm": [9, 35], "size_mm": 11 },
           { "id": "crouch", "label": "CROUCH", "at_mm": [9, 9], "size_mm": 10 },
           { "id": "reload", "label": "RELOAD", "at_mm": [27, 40], "size_mm": 10 },
-          { "id": "use", "label": "USE", "at_mm": [50, 34], "size_mm": 12 }
+          { "id": "use", "label": "USE", "at_mm": [50, 34], "size_mm": 12 },
+          { "id": "mode", "label": "SEMI", "at_mm": [39, 46], "size_mm": 9 }
         ],
         "driving": [
           { "id": "throttle", "label": "GAS", "at_mm": [22, 20], "size_mm": 16 },

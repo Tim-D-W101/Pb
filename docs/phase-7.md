@@ -112,7 +112,8 @@ Picked after A and B, each its own small pull request with a note of why. Found 
 - **Holding FIRE fires one ball (M7.4, done).** The marker starts in semi-automatic, one ball a pull, and on a touch
   screen a held button is one pull: to keep firing you must tap FIRE several times a second (a mouse button is easier
   to click fast than glass is to tap). Now a held FIRE pulls the trigger for you, seven times a second, unless you turn
-  that off in Settings. A phone still has no button for the fire mode.
+  that off in Settings. And since M7.10 a phone has a button for the fire mode: in ramping mode those pulls bring the
+  marker up to its full rate.
 
 - **A thumb overshoots (M7.5, done).** A drag that swings the view round fast enough to turn and run is too fast to
   hold a crosshair on someone 20 m off: a thumb is a blunter thing than a mouse. Every shooter played by touch slows
