@@ -782,6 +782,25 @@ public partial class LevelMain : Node3D, ISimEventListener
             return;
         }
 
+        // The last part begins at the start of a physics step, so that what follows it is what always followed _Ready:
+        // the sim's first ticks, then everything's first _Process, in the same frame. (Begun where the other parts are,
+        // as a frame's processing starts, the level had one _Process ahead of the sim's first tick, and every pose was a
+        // frame out against the sim from then on. Begun at a frame's end, the characters were posed once before their
+        // first _Process, in a frame of their own.) And at the second step from here, not the first: a level that was
+        // the first thing the game did got one tick fewer than a frame's worth before its first frame, the engine's
+        // clock still settling, and which ticks a frame shows was set by that for the rest of the round. Every pose
+        // check was tuned on rounds begun so (one of the gait check's sits on its limit), so rounds still begin so.
+        clock.Wait();
+        for (int step = 0; step < 2; step++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (!IsInstanceValid(this) || !IsInsideTree())
+            {
+                return;
+            }
+        }
+
+        clock.Resume();
         // The last part, in one frame: the card comes down and the level runs from here as it always has, with the
         // light, the characters, the HUD, the sounds, the round and whatever plays it (you, a bot, a demo) set up in
         // their old order before the next frame is drawn. (The characters are made here and not a frame sooner: one

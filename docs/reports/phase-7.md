@@ -750,7 +750,7 @@ Each load's `Load:` line now ends with what the frames between the parts took.
 
 | Check | Result |
 |---|---|
-| The whole headless smoke suite (55 runs) | Passes. Every level run in it now builds its place in parts; the new `menu-play` run starts a round from the menu's Start button and fails if the menu's card and the level's name different rounds. Its first run failed six of them, usefully: with the characters made a frame before the level un-paused, the pose checks (`--max-pop`, the gait check) saw their hands jump 30 cm to the marker. They're now made in the last part's single frame, as before. |
+| The whole headless smoke suite (55 runs) | Passes. Every level run in it now builds its place in parts; the new `menu-play` run starts a round from the menu's Start button and fails if the menu's card and the level's name different rounds. Its first run failed six of them, usefully: with the characters made a frame before the level un-paused, the pose checks (`--max-pop`, the gait check) saw their hands jump 30 cm to the marker. They're now made in the last part's single frame, as before. CI's run then failed one more, the gait check at 30 fps, by 0.02 cm: the round began one tick later in its frame than a round always had, and that check has no room (3.99 cm against a limit of 4.0). The last part now begins at a physics step, the second after the card's last frame, which puts a frame's ticks where they were: the check reads 3.9 here, and the same as before at 120 and 15 fps. |
 | A seeded round, before and after | `--bot-match --seed=7` on Thornwick Woods (capture the flag, 4 v 4): the bot's position every ten seconds, the flags and the result are the same to the last digit as on the branch below; only the frame count is ten higher. |
 | The networked rounds (`tools/ci/net-round.sh`) | Pass: a dedicated server and five players over UDP, four rounds on four areas, every copy ending each round with the server's result. And by hand, a game hosted by a player with one joined: two rounds, both copies agreeing; the second, in the same place, loaded in 2.2 s on each. |
 | Drawn as a phone draws it | 2400×1080 and 1600×720 on the Compatibility renderer (Mesa's OpenGL ES), started from the menu's Start: the card and its bar at each of the ten parts, the picture fitted to the shorter screen with a margin above and below. |
@@ -773,6 +773,9 @@ Each load's `Load:` line now ends with what the frames between the parts took.
 - **After the first round the wait is short** (about 2 s here, against 8): the painted textures and the characters'
   animation sets are kept between rounds. The first round's wait is still the long one; see What's next.
 - Started from the command line without the menu, the card has no name or picture until the data is read.
+- **The gait check at 30 fps has no margin** (3.9 to 4.0 cm against 4.0, depending on which ticks a frame shows): it's
+  the one that caught this part out, rightly, but a hair more and it would fail on nothing. Its limit is Phase 5's and
+  wasn't touched.
 
 ## What couldn't be tested without a real device
 

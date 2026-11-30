@@ -2206,6 +2206,17 @@ What keeps a round the same as when it was built in one go:
   anything is drawn or ticked. The characters belong to it: made a frame sooner, while the tree was paused, each was
   posed once before its hands knew where the marker was. Nobody saw that frame, but the hands then jumped 30 cm to
   the marker as far as the pose checks could tell (`--max-pop`, the gait check), which failed on it.
+- **And it begins at a physics step** (`SceneTree.physics_frame`), the second after the card's last frame, where the
+  other parts begin as a frame's processing starts (`process_frame`). What follows it is then what followed `_Ready`
+  when a level was the first thing the game did: the sim's first ticks, then everything's first `_Process`, in the same
+  frame. Begun as a frame's processing starts, the level had one `_Process` ahead of the sim's first tick, and every
+  pose was a frame out against the sim for the rest of the round; begun at a frame's end, the characters were posed
+  once in a frame of their own. The second step, because the engine's clock is still settling in a game's first
+  frames and gave such a level one tick fewer than a frame's worth before its first frame (three at 30 fps, seven at
+  15): that set which ticks each frame shows for the whole round, and the pose checks' limits were measured on rounds
+  begun so. One of them (the gait check at 30 fps, going into the crouched walk: 3.99 cm against 4.0) has no room for
+  another phase: CI failed on it by 0.02 cm with the round begun a tick later. Begun at the second step, a frame's
+  ticks fall as they did, at 120, 30 and 15 fps.
 - **The network isn't polled meanwhile:** `NetSession.InRound` is set as `Setup` starts (it was set when the round was
   wired, which the blocked frame reached before the session's next `_Process`).
 - **Leaving part-built** (the window shut, an error): `Fail` and `_ExitTree` call `EndBuilding`, so the tree isn't
