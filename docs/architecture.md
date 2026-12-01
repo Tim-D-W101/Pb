@@ -2317,3 +2317,37 @@ the menu, as before (the menu's own check fails a computer whose menus are idle)
 alone for 60 frames and, drawn, fails if more than 6 were drawn; the touch demo does the same for a second of a paused
 round and fails if the round isn't frozen. Headless, nothing is drawn at all, and they check the switches.
 
+### 20.15 Where a phone's draw calls go, and the buggies' share cut (as built, M7.15)
+
+The mobile bench's team round on Thornwick Woods (4 v 4, seed 7, the mobile preset on the Compatibility renderer) asked
+for 514 draw calls a frame at the median and 828 at the 95th percentile, against a budget of 850. Hiding one group of
+nodes at a time (`--bench-hide`) says where they go:
+
+| Hidden | Draw calls, median | 95th | So that group is about |
+|---|---|---|---|
+| nothing | 514 | 828 | |
+| the world (buildings, props, ground, woods, horizon) | 263 | 366 | 251 / 462 |
+| the buggies and their tracks | 409 | 694 | 105 / 134 |
+| doors, pickups, the objective | 485 | 772 | 29 / 56 |
+| the dressing (17 kinds) | 500 | 802 | 14 / 26 |
+| the woods alone | 489 | 806 | 25 / 22 (and 180,000 of the 476,000 triangles) |
+| the characters | 503 | 817 | 11 / 11 (and 62,000 triangles) |
+| the weeds | 509 | 824 | 5 / 4 |
+| the sun (so no shadow pass) | 391 | 697 | the shadow pass: 67 / 51 after the change below |
+
+The buggies stood out: five of them were a fifth of the frame. A buggy was a body (four materials), a steering wheel
+(two), four wheels (two each) and four dampers (two each), every one a `MeshInstance3D`: 22 draws, and nearly as many
+again in the shadow pass. `VehicleViews` now draws a buggy's four wheels as one `MultiMesh` and its four dampers as
+another, both children of the body with their instances placed in its frame each frame (a fixed box round the wheels'
+travel, so it isn't worked out again as they turn). The dampers and the steering wheel cast no shadow (thin, under the
+arches and inside the cage: theirs were never seen). And a tyre's two sprays (`GPUParticles3D`) aren't drawn once the
+tyre has thrown nothing up for as long as a puff lasts: a parked buggy's four were each a draw of nothing. A buggy is
+then 10 draws and 6 of shadow, where it was 22 and 22.
+
+The same round after: 458 draw calls at the median and 748 at the 95th percentile, the triangles unchanged (476,000
+and 633,000). Of what's left, the world is the bulk, a mesh for each material in each 24 m square
+(`LevelBuilder.ChunkSize`): hidden a part at a time, the props and building details built in code (`Props_*`) are
+98 / 184, the walls' and floors' meshes (`Mesh_*`) 53 / 110, and the ground, its surroundings and the horizon 61 / 115. One `MultiMesh` for every buggy's wheels was tried first and drew a little less (448 / 734), but it
+drew every wheel in the place whenever any was in view (12,000 more triangles) at one level of detail; a batch a
+buggy keeps each buggy culled and detailed by itself.
+

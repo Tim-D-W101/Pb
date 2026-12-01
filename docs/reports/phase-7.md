@@ -20,6 +20,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.12 (C) | A shorter first load: the dressing's pictures painted on other cores | #34 |
 | M7.13 (C) | A phone's round pauses when the app is left | #35 |
 | M7.14 (C) | A phone's still screens aren't drawn again | #36 |
+| M7.15 (C) | Fewer draw calls on a phone: the buggies | #37 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
@@ -965,6 +966,84 @@ xvfb-run -a -s "-screen 0 1600x720x24" godot --path game --rendering-method gl_c
 - A phone on a preset with the place behind the menus (not the one it starts on) draws its menus every frame: the
   camera there keeps moving.
 
+## M7.15 (C) — Fewer draw calls on a phone: the buggies
+
+**Branch:** `claude/eager-cannon-c05kkv-draw-calls` (on M7.14)
+
+### Why
+
+Frame rate and heat on a mid-range phone are the first thing on the brief's list for this part. What a phone's GPU is
+asked for can be counted here, though its frame rate can't: the phone's preset is held to 850 draw calls a frame on
+the busiest place (Phase 6), and a team round on Thornwick Woods asked for 828 at its worst twentieth. That's inside
+the budget with nothing to spare, so before anything is added it was worth knowing what the draw calls are spent on.
+
+### What was found
+
+The mobile bench's team round (4 v 4, seed 7), with one group of things hidden at a time:
+
+| Hidden | Draw calls, median | 95th percentile | That group's share |
+|---|---|---|---|
+| nothing | 514 | 828 | |
+| the world: buildings, props, ground, woods, horizon | 263 | 366 | 251 / 462 |
+| **the buggies and their tracks** | 409 | 694 | **105 / 134** |
+| doors, pickups, the objective | 485 | 772 | 29 / 56 |
+| the dressing (all 17 kinds) | 500 | 802 | 14 / 26 |
+| the woods alone | 489 | 806 | 25 / 22 |
+| the characters | 503 | 817 | 11 / 11 |
+| the weeds | 509 | 824 | 5 / 4 |
+
+Five buggies were a fifth of the frame: more than every character, weed, door and piece of dressing together. Each
+wheel and each damper was its own draw, twice over with its shadow: 44 draws a buggy.
+
+### What was built
+
+- **A buggy's four wheels are drawn at once, and its four dampers.** 16 draws a buggy where there were 44.
+- **The dampers and the steering wheel cast no shadow.** They're thin, up under the arches and inside the cage.
+- **A tyre's dust isn't drawn when there isn't any.** A parked buggy's four sprays were each a draw of nothing.
+- A buggy looks as it did.
+
+![A buggy at 31 km/h on the gravel track, seen from close behind: wheels, body and cage as before](phase-7/c10-buggy.jpg)
+
+### Measured
+
+The same round, drawn as a phone draws it (the Compatibility renderer on Mesa):
+
+| | Draw calls, median | 95th percentile | Most | Triangles, median |
+|---|---|---|---|---|
+| Before | 514 | 828 | 916 | 476,000 |
+| After | 458 | 748 | 832 | 476,000 |
+
+That's 56 fewer at the median and 80 at the 95th percentile (a tenth), with the budget's headroom gone from 22 to 102.
+
+### How to run it
+
+```bash
+tools/ci/mobile-bench.sh godot          # CI's four runs: the drive and the round, drawn and timed
+# The round with something hidden, to see what it costs (--bench-hide takes node names, * for any):
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --audio-driver Dummy --resolution 1280x720 --fixed-fps 5 res://scenes/Level.tscn -- --level=thornwick_woods --mobile-bench \
+  --bot-match --fast --time-limit=90 --mode=teams --size=4 --seed=7 --bench-hide=Vehicles,Tracks
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| The mobile bench, all four runs | Pass. Drawn: the round 458 draw calls at the median and 748 at the 95th percentile (514 and 828 before); the drive 479 and 715 (507 and 764). Timed headless: the game's own work 2.6 ms a frame in the round (2.9 before: fewer nodes to place) and 2.4 ms on the drive. |
+| A buggy, filmed before and after | The vehicle demo from close behind on the phone's renderer: parked and at low speed the two films are the same to the pixel; at speed they differ only where the tyres' dust is, which is different every run (two films of the same build differ as much). |
+| The whole headless smoke suite, `dotnet test` | Pass: 57 runs (the vehicle demo, the third-person and touch demos' drives and the rounds bots drive in among them); 588 sim tests and 73 network tests. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Draw calls aren't frame rate.** Fewer is less work for a phone's GPU driver and its CPU, but what it's worth in
+  frames a second or degrees needs a phone.
+- **The world is the other half** (251 of the 514, 462 at the 95th percentile): its buildings and props are a mesh for
+  each material in each 24 m square. Hidden a part at a time (after the change above: 458 / 748): the props and
+  building details built in code are 98 / 184, the walls' and floors' meshes 53 / 110, the ground with what's round
+  it and the horizon 61 / 115. Bigger squares would be fewer draws and more triangles off the screen's edge; which a
+  phone's GPU would rather have needs the phone, so that's left.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -979,6 +1058,7 @@ In short, in the order it would be noticed:
 - that a call, the home button or the notifications pause your round, with the pause menu there when you're back
   (M7.13);
 - how much cooler and longer-lived the phone is in the menus and paused (M7.14);
+- what a tenth fewer draw calls is worth in frames a second (M7.15);
 - how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
   cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer
