@@ -3,16 +3,18 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Pb.Game.Core;
+using static Pb.Game.Ui.ScreenFit;
 
 namespace Pb.Game.Ui;
 
 /// <summary>
 /// <c>-- --menu-touch-demo</c> on the main scene (Phase 6): works the menus by simulated taps and drags, as a phone sends
 /// them, at a phone's size (<c>--touch</c>'s scaling; headless, <c>--screen=WxH</c> and <c>--dpi</c>). It checks each
-/// screen fits across the screen, taps Play, picks a place, drags the page until Start comes into reach, goes back with
-/// the phone's back button, opens the settings and their Video tab (finding the touch screen's settings, and none of the
-/// desktop's), opens Play with others and taps the name box (which brings up a phone's keyboard), and ends on the
-/// title, where the back button leaves the game. SMOKE PASS or SMOKE FAIL with what went wrong.
+/// screen fits across the screen and names no key (<see cref="ScreenFit"/>), taps Play, picks a place, drags the page
+/// until Start comes into reach, goes back with the phone's back button, opens the settings and their Video tab (finding
+/// the touch screen's settings, and none of the desktop's), opens Play with others and taps the name box (which brings
+/// up a phone's keyboard), and ends on the title, where the back button leaves the game. SMOKE PASS or SMOKE FAIL with
+/// what went wrong.
 /// </summary>
 public partial class MenuTouchDemo : Node
 {
@@ -84,7 +86,7 @@ public partial class MenuTouchDemo : Node
 
     private void Script()
     {
-        Step("the title fits", () => { }, () => _title.Visible ? OffScreen(_title, strict: true) ?? TooWide(_title) : "no title screen");
+        Step("the title fits", () => { }, () => _title.Visible ? OffScreen(_title, strict: true) ?? TooWide(_title) ?? KeysNamed(_title) : "no title screen");
         // (Drawn, the title is then left alone for a moment: a still menu isn't drawn again on a phone.)
         int drawn = 0;
         Step("a still menu isn't drawn again", () => drawn = Engine.GetFramesDrawn(), () =>
@@ -97,13 +99,13 @@ public partial class MenuTouchDemo : Node
                 : still && frames > 6 ? $"drawn {frames} times in 60 frames with nothing changing" : null;
         }, frames: 60);
         Step("tap Play", () => TapButton(_title, "Play"), () => _levels.Visible ? null : "no level select");
-        Step("the level select fits across", () => { }, () => TooWide(_levels));
+        Step("the level select fits across", () => { }, () => TooWide(_levels) ?? KeysNamed(_levels));
         Step("tap a place", () => TapInView(Named(_levels, "Place_*_1")), () => Named(_levels, "Place_*_1") is Button { ButtonPressed: true } ? null : "the place isn't picked",
             frames: 6 * DragFrames + 20);
         Step("drag the page to Start", () => DragInto(Named(_levels, "Start_*")), () => Named(_levels, "Start_*") is { } start && OnScreen(start) ? null : "Start is out of reach",
             frames: 6 * DragFrames + 10);
         Step("back button to the title", Back, () => _title.Visible ? null : "not back on the title");
-        Step("tap Settings", () => TapButton(_title, "Settings"), () => _settings.Visible ? TooWide(_settings) : "no settings");
+        Step("tap Settings", () => TapButton(_title, "Settings"), () => _settings.Visible ? TooWide(_settings) ?? KeysNamed(_settings) : "no settings");
         Step("the touch screen's settings", () => { },
             () => !HasLabel(_settings, "TOUCH SCREEN") ? "no touch settings" : !HasLabel(_settings, "Layout") ? "no choice of layout"
                 : !HasLabel(_settings, "Vibration") ? "no vibration"
@@ -111,9 +113,10 @@ public partial class MenuTouchDemo : Node
                 : !HasLabel(_settings, "Hold FIRE to keep firing") ? "no hold FIRE to keep firing"
                 : !HasLabel(_settings, "Tap to fire") || !HasLabel(_settings, "Auto-fire") ? "no tap to fire or auto-fire"
                 : HasLabel(_settings, "Mouse sensitivity") ? "the mouse's settings are there" : null);
-        Step("tap the Video tab", () => TapTab(1), () => Tabs is { CurrentTab: 1 } ? HasLabel(_settings, "Window") ? "a window mode on a phone" : null : "still on the first tab");
+        Step("tap the Video tab", () => TapTab(1),
+            () => Tabs is { CurrentTab: 1 } ? HasLabel(_settings, "Window") ? "a window mode on a phone" : KeysNamed(_settings) : "still on the first tab");
         Step("tap Back", () => TapButton(_settings, "Back"), () => _title.Visible ? null : "not back on the title");
-        Step("tap Play with others", () => TapButton(_title, "Play with others"), () => _others.Visible ? TooWide(_others) : "no Play with others");
+        Step("tap Play with others", () => TapButton(_title, "Play with others"), () => _others.Visible ? TooWide(_others) ?? KeysNamed(_others) : "no Play with others");
         Step("tap your name", () => Tap(Named(_others, "Name")), () => Named(_others, "Name") is LineEdit { } name && name.HasFocus() ? null : "the name box didn't take the tap");
         Step("back button again", Back, () => _title.Visible ? null : "not back on the title");
     }
@@ -217,62 +220,4 @@ public partial class MenuTouchDemo : Node
 
     private static bool HasLabel(Control under, string text) =>
         under.FindChildren("*", nameof(Label), owned: false).OfType<Label>().Any(l => l.IsVisibleInTree() && l.Text.Trim() == text);
-
-    private static bool OnScreen(Control control)
-    {
-        Rect2 r = control.GetGlobalRect();
-        Vector2 screen = TouchUi.Screen;
-        return r.Position.X >= -1f && r.Position.Y >= -1f && r.End.X <= screen.X + 1f && r.End.Y <= screen.Y + 1f;
-    }
-
-    /// <summary>
-    /// The screen's buttons off the screen: those not in a page that scrolls to them, or (<paramref name="strict"/>) any.
-    /// </summary>
-    private static string? OffScreen(Control screen, bool strict = false)
-    {
-        string[] off = screen.FindChildren("*", nameof(Button), owned: false).OfType<Button>()
-            .Where(b => b.IsVisibleInTree() && !OnScreen(b) && (strict || !InScroll(b))).Select(b => b.Text).ToArray();
-        return off.Length > 0 ? $"off the screen: {string.Join(", ", off)}" : null;
-    }
-
-    private static bool InScroll(Control control) => ScrollOf(control) is not null;
-
-    private static ScrollContainer? ScrollOf(Control control)
-    {
-        for (Node? n = control.GetParent(); n is not null; n = n.GetParent())
-        {
-            if (n is ScrollContainer scroll)
-            {
-                return scroll;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>What's wider than the screen: a page wider than its scroller (it'd be cut off), or anything past the right edge.</summary>
-    private static string? TooWide(Control screen)
-    {
-        var wide = new List<string>();
-        foreach (ScrollContainer scroll in screen.FindChildren("*", nameof(ScrollContainer), owned: false).OfType<ScrollContainer>().Where(s => s.IsVisibleInTree()))
-        {
-            if (scroll.GetChildCount() > 0 && scroll.GetChild(0) is Control content && content.GetCombinedMinimumSize().X > scroll.Size.X + 1f &&
-                scroll.HorizontalScrollMode == ScrollContainer.ScrollMode.Disabled)
-            {
-                wide.Add($"{scroll.Name} needs {content.GetCombinedMinimumSize().X:0} px of {scroll.Size.X:0}");
-            }
-        }
-
-        // The pages scroll up and down only: anything past the right edge can't be reached.
-        float right = TouchUi.Screen.X + 1f;
-        foreach (Control c in screen.FindChildren("*", nameof(Control), owned: false).OfType<Control>().Where(c => c.IsVisibleInTree() && c is Button or LineEdit or Label))
-        {
-            if (c.GetGlobalRect().End.X > right)
-            {
-                wide.Add($"{(c is Button b ? b.Text : c.Name)} past the right edge ({c.GetGlobalRect().End.X:0} of {TouchUi.Screen.X:0})");
-            }
-        }
-
-        return wide.Count > 0 ? string.Join(", ", wide.Take(6)) : null;
-    }
 }

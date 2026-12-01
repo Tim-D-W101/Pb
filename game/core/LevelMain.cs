@@ -1174,7 +1174,7 @@ public partial class LevelMain : Node3D, ISimEventListener
                 demo.Setup(_player);
                 _player.AutoPilot = demo;
                 BeginRound();
-            }, () => _summaryShown, _pause, () => _spectator?.Following == true, ShowSummary);
+            }, () => _summaryShown, _pause, () => _spectator?.Following == true, ShowSummary, () => new Node?[] { _overlays, _pause, _spectator });
         }
         else if (_net is not null)
         {

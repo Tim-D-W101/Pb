@@ -39,6 +39,12 @@ public static class UiKit
         return label;
     }
 
+    /// <summary>
+    /// How wide <paramref name="text"/> comes out at <paramref name="size"/> in the kit's type (the interface's pixels):
+    /// for a layout that has to know before its labels are in the tree, where they can't say.
+    /// </summary>
+    public static float Width(string text, int size) => ThemeDB.FallbackFont.GetStringSize(text, HorizontalAlignment.Left, -1f, size).X;
+
     public static Button Button(string text, Action pressed, int minWidth = 280, bool enabled = true)
     {
         var button = new Button

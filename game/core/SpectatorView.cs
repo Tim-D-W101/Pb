@@ -13,7 +13,8 @@ namespace Pb.Game.Core;
 /// your eyes, hold there for the hit, then ease out to that place over a moment, and it follows you as you put your hand
 /// up and walk off, keeping whoever got you in view. After a few seconds the banner goes and <c>finished</c> runs. Then,
 /// while the round goes on without you (teams, free-for-all), <see cref="Follow"/> trails one of the players still in
-/// from behind: Next (Space or a click) moves to the next one, and Skip to summary (Enter) leaves.
+/// from behind: Next (Space or a click; a tap on a phone, whose buttons name no keys) moves to the next one, and Skip to
+/// summary (Enter) leaves.
 /// </summary>
 public partial class SpectatorView : Node3D
 {
@@ -148,8 +149,9 @@ public partial class SpectatorView : Node3D
         _watchLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
         _watchLabel.AddThemeConstantOverride("outline_size", 8);
         bar.AddChild(_watchLabel);
-        bar.AddChild(UiKit.Button("Next player (Space)", Next, 240));
-        bar.AddChild(UiKit.Button("Skip to summary (Enter)", () => _skip?.Invoke(), 280));
+        // A phone has no Space or Enter to name: the buttons are tapped (and a tap anywhere else is the next player too).
+        bar.AddChild(UiKit.Button(TouchUi.Phone ? "Next player" : "Next player (Space)", Next, TouchUi.Phone ? 200 : 240));
+        bar.AddChild(UiKit.Button(TouchUi.Phone ? "Skip to summary" : "Skip to summary (Enter)", () => _skip?.Invoke(), TouchUi.Phone ? 220 : 280));
         _layer.AddChild(bar);
         Next();
     }

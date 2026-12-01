@@ -2351,3 +2351,38 @@ and 633,000). Of what's left, the world is the bulk, a mesh for each material in
 drew every wheel in the place whenever any was in view (12,000 more triangles) at one level of detail; a batch a
 buggy keeps each buggy culled and detailed by itself.
 
+### 20.16 A round's own screens on a phone (as built, M7.16)
+
+A round's cards were laid out for a computer and reached a phone through `UiKit.Overlay`'s scroller (Phase 6: a card
+taller than the screen scrolls by dragging). The briefing had been seen to then (its Start and Back come first on a
+phone); nobody had looked at the others there. Taken as pictures at a phone's shapes (`--round-tour --touch
+--demo-shots=DIR`):
+
+- **The summary** (`RoundScreens.Summary`) is one column some 590 of the interface's pixels tall (660 with the
+  placing's row and a line of note); a phone's screen is 480 to 560 (`touch.minUiHeight` and up). Its last rows and its
+  buttons were below the screen's edge. On a phone whose screen is shorter than `SummaryNeeds` it's now laid out by
+  `SummaryBeside`: where and which round across the top, then the verdict (the headline, what happened, the note, the
+  buttons at the foot) beside the numbers, a rule between them. The widths are worked out before anything is in the
+  tree, from the words (`UiKit.Width` measures with the kit's font; a label outside the tree can't say how wide it
+  is): the numbers take what they need, up to what the screen leaves beside a verdict of `VerdictLeast`; the verdict
+  takes the rest, up to `VerdictMost`. Whatever couldn't shrink would push the card past the screen's edge, where
+  nothing scrolls to it, so everything on the verdict's side wraps (the headline too, and the buttons in a flow), and
+  a number longer than its share wraps as well. The card is then 330 to 410 tall. A computer keeps the one column, and
+  so does a tablet (its screen is taller than `SummaryNeeds`).
+- **Key names.** `SpectatorView`'s buttons said "Next player (Space)" and "Skip to summary (Enter)", and `ChatBox`'s
+  line "(Enter; Esc to leave it)". On a phone (`TouchUi.Phone`) they don't: a tap is a click there, its keyboard has
+  its own send key, and its back button leaves the line.
+
+`ScreenFit` says whether a screen fits (the checks the menus' touch demo had, moved out to be shared, and one more):
+`OffScreen` (a button off the screen, unless a page scrolls to it), `TooWide` (anything past the right edge) and
+`KeysNamed` (words on show that name a key: "(Space)", "(Q/E)", "press R"). `RoundTour` runs them over the round's
+cards, the pause menu and the spectator's bar as it leaves each screen, and on a phone looks for key names over the
+whole tree. It ends with SMOKE PASS or FAIL, and CI runs it headless at three phone shapes (`round-phone` in the smoke
+test). With the summary and the spectator's buttons put back as they were, it fails on both ("off the screen: Retry,
+Level select, Main menu"). `MenuTouchDemo` looks for key names in the menus as well; there were none.
+
+The tour is a duel on rails (`DuelDemo`), which wanted an opponent out in the open and ended the run where there was
+none: any round whose opponents all start indoors. It now takes one indoors when none is outside. And the ball that
+puts you out, which came from five metres off along the first clear line to your mask, comes from 2.5 m or 1.2 m
+where no line that long is clear. Where an opponent is in the open (CI's `duel` run, and every tour filmed so far)
+nothing changes.

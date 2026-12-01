@@ -79,6 +79,11 @@ notifications down, a round of your own stops and waits at the pause menu (a rou
 you). The phone buzzes when a
 ball puts you out, and gives a shorter, lighter buzz when yours puts someone else out.
 
+**When you're out**, the camera shows who got you. In a team round or a free-for-all it then follows someone still
+in from behind: **Next player** (or a tap anywhere else) moves to another, and **Skip to summary** stops watching. The
+summary has how the round went, your numbers beside it, and **Retry**, **Level select** and **Main menu**, all on the
+screen at once.
+
 **Third person.** **VIEW** (behind ···) moves the camera out behind you and over your shoulder, so you see yourself
 with the marker in your hands; tap it again to go back into your own eyes. The game remembers which you left it in, and
 **Settings, Gameplay, View** sets it too. Everything else is as before: the same stick, the same buttons.

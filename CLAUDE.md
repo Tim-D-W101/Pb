@@ -216,7 +216,10 @@ for close-ups of anything in the level. On `Level.tscn`, through the player's ow
 close by, mask spray, the hit moment and walking off; add `--duel-distance=2` for a close-up), `-- --splat-demo` shots at
 the nearest long enough wall at a glance (streaks) and square on (round splats); both print SMOKE PASS or FAIL (CI runs
 them headless) and, drawn, look on the screen for each incoming-fire arc and splat. A capture's sound (Movie Maker's
-`f.wav`) has the game's sounds in it. `-- --round-tour` a round's screens from briefing to summary, and `-- --bot-demo` bots
+`f.wav`) has the game's sounds in it. `-- --round-tour` a round's screens from briefing to summary (it checks each as it
+goes, `game/ui/ScreenFit.cs`: every button on the screen, nothing past the right edge and, with `--touch`, no words that
+name a key, printing SMOKE PASS or FAIL; `--demo-shots=DIR` saves each at the window's own size; CI runs it headless at
+three phone shapes, `--touch --screen=WxH --dpi=N`), and `-- --bot-demo` bots
 fighting you from cover with the F3 overlay, and `-- --gait-demo` one opponent standing, walking, running,
 sprinting, pulling up, strafing, backing off, walking crouched, turning on the spot both ways and looking round, seen from
 the side (the animation set; the planted steps with `characters.legs` = `"steps"`, the old movement clips with

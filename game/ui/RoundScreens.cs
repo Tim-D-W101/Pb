@@ -269,27 +269,25 @@ public static class RoundScreens
         };
     }
 
-    /// <summary>The summary: how the round went from your side, your numbers, and what next.</summary>
+    /// <summary>
+    /// What the summary takes of the screen's height in one column, with a margin (the interface's pixels): the placing's
+    /// row and a line of note in it, it's some 660 tall. A phone's screen is 480 to 560 of them, so there the numbers go
+    /// beside the verdict (<see cref="Summary"/>).
+    /// </summary>
+    private const float SummaryNeeds = 700f;
+
+    /// <summary>
+    /// The summary: how the round went from your side, your numbers, and what next. On a screen too short for it (a
+    /// phone's: the card ran off the bottom, and Retry, Level select and Main menu with it, to be scrolled to), the
+    /// numbers go beside the verdict instead of under it, so it's all on the screen at once.
+    /// </summary>
     /// <param name="actions">Playing with others: these buttons instead of Retry, Level select and Main menu.</param>
     /// <param name="note">Playing with others: a line under the numbers (what happens next).</param>
     public static Control Summary(RoundInfo round, MatchState match, PlayerStats you, SummaryFacts facts, Action retry, Action levelSelect,
         Action mainMenu, IReadOnlyList<(string Text, Action Act)>? actions = null, string? note = null)
     {
         (string title, Color colour, string line) = Verdict(round.Mode, facts.Outcome, facts);
-
-        VBoxContainer column = UiKit.Column(12);
-        column.AddChild(UiKit.Body($"{round.Where} · {round.Line}", 20, UiKit.Dim));
-        column.AddChild(UiKit.Title(title, 56, colour));
-        Label said = UiKit.Body(line, 20, UiKit.Text, wrap: true);
-        said.CustomMinimumSize = new Vector2(580, 0);
-        column.AddChild(said);
-
-        column.AddChild(new HSeparator());
-
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 40);
-        grid.AddThemeConstantOverride("v_separation", 8);
-        var rows = new List<(string, string)>();
+        var rows = new List<(string Name, string Value)>();
         if (round.Mode.Kind == MatchModeKind.FreeForAll && facts.Placing > 0)
         {
             rows.Add(("Placing", $"{ModeText.Ordinal(facts.Placing)} of {facts.Players}"));
@@ -306,6 +304,25 @@ public static class RoundScreens
         rows.Add(("Hits", you.Hits.ToString()));
         rows.Add(("Accuracy", you.Shots > 0 ? $"{you.Accuracy * 100:0}%" : "–"));
         rows.Add(("Pickups", you.Pickups.ToString()));
+        actions ??= new (string, Action)[] { ("Retry", retry), ("Level select", levelSelect), ("Main menu", mainMenu) };
+        string where = $"{round.Where} · {round.Line}";
+        if (TouchUi.Phone && TouchUi.Screen.Y < SummaryNeeds)
+        {
+            return SummaryBeside(where, title, colour, line, rows, actions, note);
+        }
+
+        VBoxContainer column = UiKit.Column(12);
+        column.AddChild(UiKit.Body(where, 20, UiKit.Dim));
+        column.AddChild(UiKit.Title(title, 56, colour));
+        Label said = UiKit.Body(line, 20, UiKit.Text, wrap: true);
+        said.CustomMinimumSize = new Vector2(580, 0);
+        column.AddChild(said);
+
+        column.AddChild(new HSeparator());
+
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 40);
+        grid.AddThemeConstantOverride("v_separation", 8);
         foreach ((string name, string value) in rows)
         {
             grid.AddChild(UiKit.Body(name, 22, UiKit.Dim));
@@ -324,7 +341,7 @@ public static class RoundScreens
         column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         HBoxContainer buttons = UiKit.Row(12);
         Button? first = null;
-        foreach ((string text, Action act) in actions ?? new (string, Action)[] { ("Retry", retry), ("Level select", levelSelect), ("Main menu", mainMenu) })
+        foreach ((string text, Action act) in actions)
         {
             Button b = UiKit.Button(text, act, 200);
             first ??= b;
@@ -336,6 +353,90 @@ public static class RoundScreens
         first?.CallDeferred(Control.MethodName.GrabFocus);
         return overlay;
     }
+
+    /// <summary>
+    /// The summary on a short, wide screen (a phone's): where and which round across the top, then the verdict on the
+    /// left with the buttons under it and the numbers on the right. The verdict's side takes what the numbers leave of
+    /// the screen's width, between <see cref="VerdictLeast"/> and <see cref="VerdictMost"/>: its words wrap, and its
+    /// buttons go on to a second line, where it's narrow. A number's words too long for what's left wrap as well (a way
+    /// out's name), so the card is never wider than the screen.
+    /// </summary>
+    private static Control SummaryBeside(string where, string title, Color colour, string line, List<(string Name, string Value)> rows,
+        IReadOnlyList<(string Text, Action Act)> actions, string? note)
+    {
+        const int size = 22;
+        // Across the card, inside its padding: the verdict, a rule with a gap either side, the names, a gap, the numbers.
+        float inside = TouchUi.Room(1040f, TouchUi.PanelPadding);
+        float names = rows.Max(r => UiKit.Width(r.Name, size));
+        float natural = rows.Max(r => UiKit.Width(r.Value, size));
+        float values = Math.Min(natural, Math.Max(NumberLeast, inside - VerdictLeast - BesideGap - names - NameGap));
+        float verdictWidth = Math.Clamp(inside - BesideGap - names - NameGap - values, VerdictLeast, VerdictMost);
+
+        VBoxContainer verdict = UiKit.Column(10);
+        verdict.CustomMinimumSize = new Vector2(verdictWidth, 0);
+        Label headline = UiKit.Title(title, 44, colour);
+        headline.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        verdict.AddChild(headline);
+        verdict.AddChild(UiKit.Body(line, 20, UiKit.Text, wrap: true));
+        if (note is not null)
+        {
+            Label status = UiKit.Body(note, 18, UiKit.Dim, wrap: true);
+            status.Name = "Status";
+            verdict.AddChild(status);
+        }
+
+        // The buttons at the card's foot, level with the last of the numbers.
+        verdict.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+        var buttons = new HFlowContainer();
+        buttons.AddThemeConstantOverride("h_separation", 12);
+        buttons.AddThemeConstantOverride("v_separation", 10);
+        Button? first = null;
+        foreach ((string text, Action act) in actions)
+        {
+            Button b = UiKit.Button(text, act, 150);
+            first ??= b;
+            buttons.AddChild(b);
+        }
+
+        verdict.AddChild(buttons);
+
+        var grid = new GridContainer { Columns = 2, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin };
+        grid.AddThemeConstantOverride("h_separation", (int)NameGap);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        foreach ((string name, string value) in rows)
+        {
+            // (A name stays level with the first line of a number that wraps.)
+            Label named = UiKit.Body(name, size, UiKit.Dim);
+            named.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
+            grid.AddChild(named);
+            Label number = UiKit.Body(value, size, wrap: natural > values);
+            if (natural > values)
+            {
+                number.CustomMinimumSize = new Vector2(values, 0);
+            }
+
+            grid.AddChild(number);
+        }
+
+        HBoxContainer beside = UiKit.Row((int)((BesideGap - 4f) * 0.5f));
+        beside.AddChild(verdict);
+        beside.AddChild(new VSeparator());
+        beside.AddChild(grid);
+
+        VBoxContainer column = UiKit.Column(8);
+        column.AddChild(UiKit.Body(where, 18, UiKit.Dim, wrap: true));
+        column.AddChild(beside);
+        Control overlay = UiKit.Overlay(UiKit.Panel(column));
+        first?.CallDeferred(Control.MethodName.GrabFocus);
+        return overlay;
+    }
+
+    /// <summary>
+    /// The summary on a phone, in the interface's pixels: the verdict's side at its narrowest and its widest, the gap
+    /// between it and the numbers (a rule in it), the gap between a number's name and the number, and the least a
+    /// number's words are given before they wrap.
+    /// </summary>
+    private const float VerdictLeast = 380f, VerdictMost = 520f, BesideGap = 36f, NameGap = 24f, NumberLeast = 120f;
 
     /// <summary>The summary's headline, its colour, and a line saying what happened.</summary>
     private static (string Title, Color Colour, string Line) Verdict(GameMode mode, RoundOutcome outcome, SummaryFacts f)

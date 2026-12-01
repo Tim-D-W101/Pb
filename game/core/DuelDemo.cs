@@ -61,19 +61,26 @@ public sealed class DuelDemo : ICommandSource
         _hitMoment = hitMoment;
     }
 
-    /// <summary>Puts <paramref name="player"/> six metres (or <c>--duel-distance</c>) in front of an opponent out in the open, facing them.</summary>
+    /// <summary>
+    /// Puts <paramref name="player"/> six metres (or <c>--duel-distance</c>) in front of an opponent, facing them: one out
+    /// in the open if there is one, else (Phase 7) one indoors. A round whose opponents all start inside (a VIP escort in
+    /// the hospital wing, a case to retrieve from the works) had no duel, which ended the round tour as it began.
+    /// </summary>
     public void Setup(PlayerController player)
     {
         float distance = float.TryParse(Args.Value("--duel-distance"), NumberStyles.Float, CultureInfo.InvariantCulture, out float d) ? d : 6f;
-        foreach (OpponentPawn o in _opponents)
+        foreach (bool anywhere in new[] { false, true })
         {
-            bool outdoors = _sim.Level?.AreaAt(o.State.Position) is not { Indoor: true };
-            bool opponent = o.State.Team != player.State.Team;
-            if (o.State.Alive && opponent && outdoors && ScenePositions.FindSpot(_sim, o.State, distance, out SVector3 spot))
+            foreach (OpponentPawn o in _opponents)
             {
-                _target = o.State;
-                player.Teleport(spot, ScenePositions.Facing(spot, o.State.Position));
-                return;
+                bool outdoors = _sim.Level?.AreaAt(o.State.Position) is not { Indoor: true };
+                bool opponent = o.State.Team != player.State.Team;
+                if (o.State.Alive && opponent && (outdoors || anywhere) && ScenePositions.FindSpot(_sim, o.State, distance, out SVector3 spot))
+                {
+                    _target = o.State;
+                    player.Teleport(spot, ScenePositions.Facing(spot, o.State.Position));
+                    return;
+                }
             }
         }
     }
@@ -156,15 +163,20 @@ public sealed class DuelDemo : ICommandSource
     /// <summary>A ball from the nearest other opponent, five metres out, straight at your mask.</summary>
     private void Incoming(PlayerState me)
     {
-        // From the first direction (ahead, then the sides, then behind) with a clear line to the face.
+        // From the first direction (ahead, then the sides, then behind) with a clear line to the face; and where there's
+        // none from five metres (indoors, with walls close by: a round whose opponents all start inside), from nearer.
         SVector3 mask = me.EyePosition + ViewAngles.Forward(me.Yaw, me.Pitch) * 0.06f;
         SVector3 from = mask;
-        foreach (float turn in new[] { 0.35f, -0.35f, 1.2f, -1.2f, 2.6f })
+        foreach (float reach in new[] { 5f, 2.5f, 1.2f })
         {
-            from = me.EyePosition + ViewAngles.FlatForward(me.Yaw + turn) * 5f + new SVector3(0f, 0.1f, 0f);
-            if (!_sim.Collision.SweepSphere(from, mask, 0.01f, out _))
+            foreach (float turn in new[] { 0.35f, -0.35f, 1.2f, -1.2f, 2.6f })
             {
-                break;
+                from = me.EyePosition + ViewAngles.FlatForward(me.Yaw + turn) * reach + new SVector3(0f, 0.1f, 0f);
+                if (!_sim.Collision.SweepSphere(from, mask, 0.01f, out _))
+                {
+                    Shoot(me, from, mask, 77);
+                    return;
+                }
             }
         }
 

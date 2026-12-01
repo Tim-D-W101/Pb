@@ -21,6 +21,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.13 (C) | A phone's round pauses when the app is left | #35 |
 | M7.14 (C) | A phone's still screens aren't drawn again | #36 |
 | M7.15 (C) | Fewer draw calls on a phone: the buggies | #37 |
+| M7.16 (C) | A round's own screens on a phone: the summary fits, no keys named | pushed; not opened yet |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
@@ -1044,6 +1045,85 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --rendering-method gl_c
   it and the horizon 61 / 115. Bigger squares would be fewer draws and more triangles off the screen's edge; which a
   phone's GPU would rather have needs the phone, so that's left.
 
+## M7.16 (C) — A round's own screens on a phone
+
+**Branch:** `claude/eager-cannon-c05kkv-round-cards` (on M7.15)
+
+### Why
+
+Phase 6 and Part A looked at the menus on a phone's screen, and at the round while you play it. Nobody had looked at
+the round's own cards there: the briefing, the pause menu and its settings, the buttons for watching the others once
+you're out, the summary. Taken as pictures at a phone's shapes, two of them were wrong:
+
+- **The summary ran off the bottom of the screen.** It's laid out for a computer, in one column some 590 of the
+  interface's pixels tall; a phone's screen is 480 to 560 of them. The numbers stopped part-way down and the buttons
+  (Retry, Level select, Main menu) were below the screen's edge, to be found by dragging the card up. After every round.
+- **Buttons named keys a phone hasn't got:** "Next player (Space)" and "Skip to summary (Enter)" while you watch the
+  others, and "(Enter; Esc to leave it)" on the line a chat message is typed in.
+
+### What was built
+
+- **The summary fits a phone's screen.** Where the screen is too short for one column, the numbers go beside the
+  verdict: where and which round across the top, the verdict on the left with the buttons under it, the numbers on the
+  right. The verdict's side takes what the numbers leave of the screen's width: its words wrap, and its buttons go on
+  to a second line, where that's narrow. A number too long for its share wraps too, so the card is never wider than
+  the screen. A computer's summary is as it was, and a tablet's (its screen is tall enough for the column).
+- **No keys named on a phone.** The buttons say "Next player" and "Skip to summary" (a tap anywhere else is the next
+  player too, as a click is on a computer), and the chat line says "To everyone" or "To your side".
+- **A check, so it stays so.** The round tour (`--round-tour`: a round's screens from briefing to summary) now checks
+  each screen as it leaves it, and ends with SMOKE PASS or FAIL: every button on the screen (the settings' may be in
+  the page that scrolls to them), nothing past the right edge, and on a phone no words on show that name a key. CI
+  runs it at three phone shapes. The menus' touch demo looks for key names in the menus too (it found none).
+- **The round tour works on rounds whose opponents all start indoors** (a VIP escort in the hospital wing, a case to
+  retrieve at the works). Its scripted duel wanted an opponent out in the open and, finding none, ended the run as it
+  began. It now takes one indoors where there's none outside, and the ball that puts you out comes from nearer where
+  walls are close.
+- **`--demo-shots=DIR` on the round tour** saves each of its screens at the window's own size (a film is always
+  1600 × 900, so a phone-shaped picture comes from this).
+
+![The round summary on a small phone's screen, before and after: before, a tall card cut off at the bottom with no buttons in sight; after, a wide card with the verdict and Retry, Level select and Main menu on the left and the numbers on the right](phase-7/c11-summary.jpg)
+
+The summary on a small phone's screen (1600 × 720 at 300 dpi, the phone's renderer on Mesa). Above, as it was: the card
+is taller than the screen, and Retry, Level select and Main menu are below its edge. Below, now.
+
+![Watching a teammate from behind after being put out, on a phone-shaped screen: "Watching Ferret", and two buttons, Next player and Skip to summary](phase-7/c11-watching.jpg)
+
+Watching the others once you're out: the buttons name no keys.
+
+### How to run it
+
+```bash
+# A round's screens checked at a phone's shape, headless (CI's three are in tools/ci/smoke-test.sh, "round-phone"):
+godot --headless --path game res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=300 --screen=1600x720 \
+  --mode=teams --size=4 --objective=flag --level=thornwick_woods
+# The same drawn as a phone draws it, each screen saved at the window's size:
+xvfb-run -a -s "-screen 0 1600x720x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --resolution 1600x720 --fixed-fps 30 res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --preset=mobile \
+  --mode=teams --size=4 --objective=flag --level=thornwick_woods --demo-shots=/tmp/cards
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| The round tour at a phone's shapes, headless | A team round for the flag on Thornwick Woods at 1600 × 720; a free-for-all and a retrieve at the works at 1920 × 1080 (16:9, the narrowest a phone's interface gets: 853 across); a VIP escort in the hospital wing at 2400 × 1080; a room to hold in the cold store; a solo round at the rail yard. Each passes, every screen. CI runs the first, the free-for-all and the escort. |
+| The same with the summary and the spectating buttons put back as they were | Fails, as it should: "summary: off the screen: Retry, Level select, Main menu" and "watching the others: names a key". |
+| Drawn, as a phone draws it | The tour at 1600 × 720, 2400 × 1080 and 1920 × 1080 on the Compatibility renderer (Mesa's OpenGL ES), the mobile preset, with a team round, a free-for-all (the placing's row) and an escort: passes, and the summary is all on the screen in each. The pictures above are from the first. |
+| The longest words | Put in by hand for one run: the longest headline, a sentence of three lines, a way out's name for a number, a line of note and the two buttons of a game with others. At the narrowest shape (853 × 480) the headline and the number wrap and the card is 458 of the 480 tall; at 1067 × 480 it's shorter. All of it on the screen in both. |
+| A computer's screens | The tour at 1600 × 900, drawn and headless: passes. The summary is the same card as in the build before: laid over each other, its pixels differ by at most 4 parts in 765 (the scene behind shows faintly through it, a moment apart). |
+| The whole headless smoke suite | Passes (60 runs: the three new ones, and the menus' touch demo now looking for key names), and `dotnet test` (588 and 73). |
+
+### Known issues
+
+- **Not tried on a phone.** The pictures are a phone's shapes and a phone's renderer, on a computer. Whether the summary
+  reads well at arm's length, and its buttons are comfortable (6 mm tall, as every menu button is), is for Tim's phone.
+- **The briefing is still longer than a phone's screen.** Its Start and Back come first (Phase 6) and the rest scrolls:
+  a paragraph on the place, five to seven lines of rules, and the plan.
+- **The summary of a game with others wasn't seen from a hosted game by touch.** Its note and its two buttons were put
+  into the card by hand for one run (the longest words, in the checks above); the card is built by the same code
+  either way.
+- A tablet keeps the computer's summary, in one column: its screen is tall enough for it.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -1059,6 +1139,7 @@ In short, in the order it would be noticed:
   (M7.13);
 - how much cooler and longer-lived the phone is in the menus and paused (M7.14);
 - what a tenth fewer draw calls is worth in frames a second (M7.15);
+- whether the summary, its numbers now beside the verdict, reads well at arm's length (M7.16);
 - how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
   cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer

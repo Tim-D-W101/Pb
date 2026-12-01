@@ -62,8 +62,14 @@
 #          and the place built a part at a time behind it (every run of a level builds it so; this one comes at it
 #          through the menu). Fails if the menu's card and the level's say different rounds
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
-#          than the phone, its buttons can't be reached, a tap or a drag (to scroll) doesn't do its job, or a phone's
-#          menus are set to be drawn every frame (the touch demo checks the same of a paused round)
+#          than the phone, its buttons can't be reached, a tap or a drag (to scroll) doesn't do its job, a menu names a
+#          key (a phone has none), or a phone's menus are set to be drawn every frame (the touch demo checks the same of
+#          a paused round)
+#   round-phone (Phase 7, --round-tour --touch): a round's own screens on a phone, from the briefing to the summary by
+#          way of the pause menu, its settings, being put out and watching the others: fails if a button is off the
+#          screen (the settings' may be in the page that scrolls to them), anything reaches past the right edge, or any
+#          words on show name a key. A team round for the flag on a small phone, a free-for-all on a 16:9 one (the
+#          narrowest a phone's interface gets) and a VIP escort indoors on a tall one
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail
@@ -147,5 +153,8 @@ run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
+run round-phone res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=300 --screen=1600x720 --mode=teams --size=4 --objective=flag --level=thornwick_woods
+run round-phone-16x9 res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=480 --screen=1920x1080 --mode=ffa --size=6
+run round-phone-escort res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=400 --mode=teams --size=4 --objective=escort --level=hospital_wing
 run art res://tools/ArtImport.tscn -- --selftest
 exit "$failed"

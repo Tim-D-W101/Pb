@@ -152,6 +152,11 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   found the five buggies were a fifth of them: every wheel and damper its own draw, twice with shadows. Drawn four at
   a time they're 80 fewer.
 
+- **A round's own screens on a phone (M7.16, done).** The menus had been looked at on a phone's screen, and the round
+  as you play it; the round's cards hadn't. The summary ran off the bottom, its buttons out of sight, and the buttons
+  for watching the others named keys. Now the summary puts its numbers beside the verdict and fits, nothing names a
+  key, and CI walks a round's screens at three phone shapes.
+
 - **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
   a buzz when you're put out, and a short light one when your ball puts someone else out.
