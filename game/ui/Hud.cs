@@ -273,7 +273,20 @@ public partial class Hud : CanvasLayer, ISimEventListener
         float under = compact && _topBar is not null ? _topBar.Bottom : 0f;
         if (_feed is not null)
         {
-            Place(_feed, Control.LayoutPreset.TopRight, compact ? new Vector2(-12f, under + 14f) : new Vector2(-24, 64), Vector2.Zero);
+            // Top right, growing left. On a phone the right-hand edge is the safe area's: a notch there used to cover
+            // the end of "Magpie ▸ You · mask · 18 m".
+            float fromRight = 24f;
+            float fromTop = 64f;
+            if (compact)
+            {
+                fromRight = 12f;
+                fromTop = under + 14f;
+                Rect2 safe = TouchUi.SafeArea(GetWindow());
+                fromRight = Math.Max(fromRight, TouchUi.Screen.X - safe.End.X + 8f);
+                fromTop = Math.Max(fromTop, safe.Position.Y + 4f);
+            }
+
+            Place(_feed, Control.LayoutPreset.TopRight, new Vector2(-fromRight, fromTop), Vector2.Zero);
         }
 
         if (_subtitles is not null)

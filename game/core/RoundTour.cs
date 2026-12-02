@@ -43,6 +43,8 @@ public partial class RoundTour : Node
     private bool _checkedSettings;
     private bool _checkedFollow;
     private bool _checkedScores;
+    private bool _checkedFeed;
+    private int _feedAt = -1;
     private bool _checkedSummary;
 
     /// <param name="begin">Presses Start on the briefing card (and sets up the duel).</param>
@@ -114,6 +116,23 @@ public partial class RoundTour : Node
                 StepShots.Take(this, "--card-shots", 4, "scores");
             }
 
+            // The elimination line comes up during the duel. A frame later it has its size, and its right end has to
+            // clear a notch. The objective's line, where the round has one, is checked with it.
+            if (!_checkedFeed)
+            {
+                if (_feedAt < 0 && GetTree().Root.FindChild("KillFeed", true, false) is VBoxContainer feed && feed.GetChildCount() > 0)
+                {
+                    _feedAt = _frame;
+                }
+
+                if (_feedAt >= 0 && _frame >= _feedAt + 2)
+                {
+                    _checkedFeed = true;
+                    NoteFeedFits();
+                    StepShots.Take(this, "--card-shots", 6, "feed");
+                }
+            }
+
             if (!_checkedFollow && _followAt >= 0 && _frame == _followAt + 5)
             {
                 _checkedFollow = true;
@@ -159,6 +178,11 @@ public partial class RoundTour : Node
         else if (!TouchUi.Phone && _summaryAt >= 0 && _frame == _summaryAt + 3)
         {
             StepShots.Take(this, "--card-shots", 3, "summary");
+        }
+
+        if (TouchUi.Phone && !_checkedFeed && ((_summaryAt >= 0 && _frame >= _summaryAt + SummaryFrames) || _frame >= GiveUpAt))
+        {
+            _problems.Add("the elimination line never came up");
         }
 
         if ((_summaryAt >= 0 && _frame >= _summaryAt + SummaryFrames) || _frame >= GiveUpAt)
@@ -322,6 +346,44 @@ public partial class RoundTour : Node
         }
 
         GD.Print($"ROUND CARDS scoreboard {min.X:0}×{min.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}; room {width:0}×{height:0}");
+    }
+
+    /// <summary>The elimination line, and the objective's line when there is one, sit inside the safe area.</summary>
+    private void NoteFeedFits()
+    {
+        if (GetTree().Root.FindChild("KillFeed", true, false) is not Control feed)
+        {
+            _problems.Add("no elimination line");
+            return;
+        }
+
+        Rect2 safe = TouchUi.SafeArea(GetWindow());
+        Rect2 at = feed.GetGlobalRect();
+        foreach (Node child in feed.GetChildren())
+        {
+            if (child is Control row && row.GetGlobalRect() is Rect2 rowAt && rowAt.Size.X > 1f)
+            {
+                at = at.Size.X < 1f ? rowAt : at.Merge(rowAt);
+            }
+        }
+
+        if (at.Size.X < 8f || at.Position.X < safe.Position.X - 1f || at.End.X > safe.End.X + 1f || at.Position.Y < safe.Position.Y - 1f)
+        {
+            _problems.Add($"elimination line at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0} outside the safe area");
+        }
+
+        string line = "";
+        if (GetTree().Root.FindChild("ObjectiveLine", true, false) is Control objective && objective.IsVisibleInTree())
+        {
+            Rect2 words = objective.GetGlobalRect();
+            line = $", objective line {words.Size.X:0} wide at {words.Position.X:0}–{words.End.X:0}";
+            if (words.Size.X > 8f && (words.Position.X < safe.Position.X - 1f || words.End.X > safe.End.X + 1f))
+            {
+                _problems.Add($"objective line at {words.Position.X:0}–{words.End.X:0} outside the safe area");
+            }
+        }
+
+        GD.Print($"ROUND CARDS elimination line {at.Size.X:0}×{at.Size.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}{line}; safe to {safe.End.X:0}");
     }
 
     /// <summary>The summary's card, centred, sits inside the safe area: nothing to scroll to, and not under a notch.</summary>
