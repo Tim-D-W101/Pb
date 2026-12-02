@@ -159,7 +159,8 @@ Picked after A and B, each its own small pull request with a note of why. Found 
 - **The round's cards on a phone (M7.16, done).** The summary was a desktop card, so on a phone its buttons sat below
   the fold, and the briefing ran under a notch. The summary now fits the screen (the numbers four across, the buttons
   in one row), the scoreboard and the settings card stay clear of a notch, and nothing you can see names a keyboard
-  key while you play by touch.
+  key while you play by touch. The elimination line and the objective's words end at the safe area too, so a notch
+  doesn't cover the last of them.
 
 ## What can't be tested here
 

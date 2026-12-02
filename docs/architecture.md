@@ -2377,3 +2377,10 @@ The round tour (`--round-tour --touch`) checks all of this at the three phone sh
 button or the chat's placeholder names a key. `--show-scoreboard` holds the board up for its check. The desktop's
 cards, scoreboard and settings rows are unchanged.
 
+The elimination line (`KillFeed`) was anchored 12 px from the screen's right edge, so a notch there covered the end of
+the line. On a phone it is inset to the safe area (`Hud.LayOutLines`). The objective's status line was 900 px wide and
+centred on the whole screen; on a phone its half-width is whatever is left between the centre and the nearer safe edge
+(`ObjectiveHud.Under`). A marker held to the edge of the view, and the words under it, stop at that same safe rectangle
+instead of 8 px from the glass. On the notch phone the elimination line's right end measured x 783, with the safe area
+ending at 791. A computer's line stays 24 px from the corner, and its markers stay 48 px in from the edge.
+

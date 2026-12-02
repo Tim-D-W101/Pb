@@ -1059,6 +1059,7 @@ The summary was drawn as the desktop's card. On a phone the interface is scaled 
 - **The briefing stays clear of the notch,** with Start and Back at the top. The rest scrolls by a drag; there is no scrollbar, which would sit in the notch.
 - **No key names while you play by touch.** The buttons once you're out say Next player and Skip to summary. The chat's line says "Say something", "To your side" or "To everyone".
 - **The scoreboard and Settings use the same centred width.** A long name on the board is cut rather than pushing the panel under the notch. A 5 v 5 on the short phone, the tallest board, is 1051 × 433 against a room of 1051 × 472. Settings' sliders were a fixed width that, with the card's padding, was wider than the notch phone; the slider now takes the room that's left. The pause card with Settings open is 713 × 426 there.
+- **The elimination line clears the notch.** It was 12 pixels from the screen's right edge, so on the notch phone its last words sat under the cutout. It now ends at the safe area (on that phone, at x 783 of a safe area that ends at 791). The objective's line, which was 900 wide and centred on the whole screen, is narrowed to the same centred room, and a marker held to the screen's edge stops at the safe area too.
 
 A computer's cards, scoreboard and sliders are unchanged.
 
@@ -1084,7 +1085,11 @@ Headless, and again drawn on the phone's renderer. The room is how wide and tall
 | 2400 × 1080, notch both sides (room 1049 × 471) | 660 × 311, with the flag | 1049 × 271 | 968 × 473 |
 | 1600 × 720, no notch (room 1051 × 472) | 660 × 311, a hold | 1051 × 433, a 5 v 5 | 968 × 425 |
 
-Each rectangle sat inside the safe area. The round tour fails if one doesn't, or if a label, a button or the chat's line names a key. The touch demo, at its three shapes, fails if the board you get by holding SCORES sits outside the screen.
+Each rectangle sat inside the safe area. The round tour fails if one doesn't, or if a label, a button or the chat's line names a key, or if the elimination line (or the objective's line) crosses the safe area. The touch demo, at its three shapes, fails if the board you get by holding SCORES sits outside the screen.
+
+The elimination line, measured on the three phones: 246 × 28 ending at x 783 (safe area ends at 791) on the notch phone; ending at 1111 of 1119 with the notches on both sides; ending at 1055 of 1067 on the short phone. The objective's line is narrowed only when the screen needs it: 713 wide, from 70 to 783, on the notch phone, and still the full 900 (136–1036, and 83–983) on the two wider ones.
+
+![An elimination on the notch phone, in a flag round: "You ▸ Badger · body · 6 m" in the top right, its end clear of the cutout, and "TAKE THEIR FLAG · YOURS IS HOME" centred under the clock, short of the notch on the right](phase-7/c11-feed-notch.jpg)
 
 ### How to see it
 
