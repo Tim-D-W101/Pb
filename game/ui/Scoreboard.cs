@@ -23,6 +23,8 @@ public partial class Scoreboard : PanelContainer
     private VBoxContainer _rows = null!;
     private Label _title = null!;
     private double _sinceRefresh = 1.0;
+    private bool _phone;
+    private float _inner;
 
     /// <param name="ping">A person's ping (ms), or null for a bot (or nobody known).</param>
     /// <param name="person">Whether a player is a person (else a bot).</param>
@@ -36,9 +38,23 @@ public partial class Scoreboard : PanelContainer
         _ping = ping;
         _person = person;
         MouseFilter = MouseFilterEnum.Ignore;
-        CustomMinimumSize = new Vector2(760, 0);
-        VBoxContainer column = UiKit.Column(8);
-        _title = UiKit.Title(title, 28);
+        // A phone centres this panel, so it has to clear a notch on both sides and still leave a 5 v 5 inside the
+        // screen. The desktop's 760 is a floor; the columns below are what actually set its width.
+        _phone = TouchUi.Phone;
+        _inner = _phone ? Math.Max(240f, TouchUi.CardWidth(10_000f) - TouchUi.PanelPadding) : 0f;
+        if (!_phone)
+        {
+            CustomMinimumSize = new Vector2(760, 0);
+        }
+
+        VBoxContainer column = UiKit.Column(_phone ? 4 : 8);
+        _title = UiKit.Title(title, _phone ? 22 : 28);
+        if (_phone)
+        {
+            _title.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _title.CustomMinimumSize = new Vector2(_inner, 0);
+        }
+
         column.AddChild(_title);
         _rows = UiKit.Column(4);
         column.AddChild(_rows);
@@ -80,7 +96,13 @@ public partial class Scoreboard : PanelContainer
             if (_mode != MatchModeKind.FreeForAll)
             {
                 string name = me is not null && side.Key == me.Team ? "Your side" : "Their side";
-                _rows.AddChild(UiKit.Body($"{name}  ·  {side.Count(p => p.Alive)} of {side.Count()} still in", 20, _teamColor(side.Key)));
+                Label sideName = UiKit.Body($"{name}  ·  {side.Count(p => p.Alive)} of {side.Count()} still in", _phone ? 16 : 20, _teamColor(side.Key), wrap: _phone);
+                if (_phone)
+                {
+                    sideName.CustomMinimumSize = new Vector2(_inner, 0);
+                }
+
+                _rows.AddChild(sideName);
             }
 
             foreach (PlayerState p in side.OrderByDescending(p => p.Eliminations).ThenByDescending(p => p.Hits).ThenBy(p => p.Id))
@@ -96,24 +118,38 @@ public partial class Scoreboard : PanelContainer
         }
     }
 
-    private static HBoxContainer Row(string name, string eliminations, string hits, string status, string ping, Color colour, bool header)
+    private HBoxContainer Row(string name, string eliminations, string hits, string status, string ping, Color colour, bool header)
     {
-        HBoxContainer row = UiKit.Row(12);
-        int size = header ? 16 : 20;
+        // Phone columns share the card's inner width (four gaps). A long name is cut rather than pushing the panel
+        // under a notch. The desktop's widths are the ones the 760-wide board was drawn with.
+        float gap = _phone ? 8f : 12f;
+        float elim = _phone ? 52f : 80f;
+        float hitsW = _phone ? 48f : 80f;
+        float statusW = _phone ? 52f : 90f;
+        float pingW = _phone ? 64f : 100f;
+        float nameW = _phone ? Math.Max(120f, _inner - 4f * gap - elim - hitsW - statusW - pingW) : 330f;
+        HBoxContainer row = UiKit.Row((int)gap);
+        int size = header ? (_phone ? 14 : 16) : (_phone ? 16 : 20);
         Color text = header ? UiKit.Dim : colour;
-        void Cell(string value, float width, HorizontalAlignment align)
+        void Cell(string value, float width, HorizontalAlignment align, bool trim)
         {
             Label label = UiKit.Body(value, size, text);
             label.CustomMinimumSize = new Vector2(width, 0);
             label.HorizontalAlignment = align;
+            if (trim)
+            {
+                label.ClipText = true;
+                label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            }
+
             row.AddChild(label);
         }
 
-        Cell(name, 330f, HorizontalAlignment.Left);
-        Cell(eliminations, 80f, HorizontalAlignment.Right);
-        Cell(hits, 80f, HorizontalAlignment.Right);
-        Cell(status, 90f, HorizontalAlignment.Right);
-        Cell(ping, 100f, HorizontalAlignment.Right);
+        Cell(name, nameW, HorizontalAlignment.Left, trim: _phone);
+        Cell(eliminations, elim, HorizontalAlignment.Right, trim: false);
+        Cell(hits, hitsW, HorizontalAlignment.Right, trim: false);
+        Cell(status, statusW, HorizontalAlignment.Right, trim: false);
+        Cell(ping, pingW, HorizontalAlignment.Right, trim: false);
         return row;
     }
 }

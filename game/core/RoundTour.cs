@@ -42,6 +42,7 @@ public partial class RoundTour : Node
     private bool _checkedBriefing;
     private bool _checkedSettings;
     private bool _checkedFollow;
+    private bool _checkedScores;
     private bool _checkedSummary;
 
     /// <param name="begin">Presses Start on the briefing card (and sets up the duel).</param>
@@ -101,6 +102,16 @@ public partial class RoundTour : Node
             {
                 _checkedSettings = true;
                 NoteKeys("settings");
+                NotePauseFits();
+            }
+
+            // The board is held up with --show-scoreboard. Checked just after the round goes live, before the duel has
+            // fired, so the picture is the board and not a hit banner over it. A 5 v 5 on the short phone is the tall one.
+            if (!_checkedScores && _frame == BriefingFrames + 8 && Args.Has("--show-scoreboard"))
+            {
+                _checkedScores = true;
+                NoteScoresFit();
+                StepShots.Take(this, "--card-shots", 4, "scores");
             }
 
             if (!_checkedFollow && _followAt >= 0 && _frame == _followAt + 5)
@@ -258,6 +269,59 @@ public partial class RoundTour : Node
         }
 
         GD.Print($"ROUND CARDS briefing {min.X:0}×{min.Y:0}, room across {width:0}");
+    }
+
+    /// <summary>The pause menu's card, with settings open, stays inside the safe area. It may be taller than the screen: that one scrolls.</summary>
+    private void NotePauseFits()
+    {
+        if (GetTree().Root.FindChild("PauseCard", true, false) is not Control card || !card.IsVisibleInTree())
+        {
+            _problems.Add("pause card wasn't on screen");
+            return;
+        }
+
+        float width = TouchUi.CardWidth(10_000f);
+        Vector2 min = card.GetCombinedMinimumSize();
+        if (min.X > width + 1f)
+        {
+            _problems.Add($"pause card needs {min.X:0} px across, and {width:0} clears the notch");
+        }
+
+        Rect2 safe = TouchUi.SafeArea(GetWindow());
+        Rect2 at = card.GetGlobalRect();
+        if (at.Size.X > 8f && (at.Position.X < safe.Position.X - 1f || at.End.X > safe.End.X + 1f))
+        {
+            _problems.Add($"pause card at {at.Position.X:0}–{at.End.X:0} outside the safe area");
+        }
+
+        GD.Print($"ROUND CARDS pause {min.X:0}×{min.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}; room across {width:0}");
+    }
+
+    /// <summary>The scoreboard, centred, sits inside the safe area, the same rule as the summary card.</summary>
+    private void NoteScoresFit()
+    {
+        if (GetTree().Root.FindChild("Scoreboard", true, false) is not Control board || !board.IsVisibleInTree())
+        {
+            _problems.Add("scoreboard wasn't on screen");
+            return;
+        }
+
+        float width = TouchUi.CardWidth(10_000f);
+        float height = TouchUi.CardHeight();
+        Vector2 min = board.GetCombinedMinimumSize();
+        if (min.X > width + 1f || min.Y > height + 1f)
+        {
+            _problems.Add($"scoreboard needs {min.X:0}×{min.Y:0}, the screen leaves {width:0}×{height:0}");
+        }
+
+        Rect2 safe = TouchUi.SafeArea(GetWindow());
+        Rect2 at = board.GetGlobalRect();
+        if (at.Size.X < 8f || at.Position.X < safe.Position.X - 1f || at.Position.Y < safe.Position.Y - 1f || at.End.X > safe.End.X + 1f || at.End.Y > safe.End.Y + 1f)
+        {
+            _problems.Add($"scoreboard at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0} outside the safe area");
+        }
+
+        GD.Print($"ROUND CARDS scoreboard {min.X:0}×{min.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}; room {width:0}×{height:0}");
     }
 
     /// <summary>The summary's card, centred, sits inside the safe area: nothing to scroll to, and not under a notch.</summary>

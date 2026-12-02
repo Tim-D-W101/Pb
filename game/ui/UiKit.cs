@@ -116,7 +116,13 @@ public static class UiKit
         centre.AddChild(child);
         if (TouchUi.Phone)
         {
-            var scroll = new ScrollContainer { Name = "Scroll" };
+            // The bars themselves sit on the screen's edge, under a notch, and a drag scrolls without them.
+            var scroll = new ScrollContainer
+            {
+                Name = "Scroll",
+                HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever,
+                VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever,
+            };
             scroll.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             centre.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             centre.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
@@ -136,16 +142,24 @@ public static class UiKit
     public static HBoxContainer SliderRow(string name, double min, double max, double step, double value, Action<double> changed,
         Func<double, string> format)
     {
-        HBoxContainer row = Row(16);
+        // A phone's row has to fit a card centred clear of a notch (the label, the slider and the value were 642 on
+        // their own, wider than that card). The slider takes whatever width is left.
+        bool phone = TouchUi.Phone;
+        HBoxContainer row = Row(phone ? 10 : 16);
         Label label = Body(name);
-        label.CustomMinimumSize = new Vector2(220, 0);
+        label.CustomMinimumSize = new Vector2(phone ? 150 : 220, 0);
         var slider = new HSlider
         {
             MinValue = min, MaxValue = max, Step = step, Value = value,
-            CustomMinimumSize = new Vector2(280, 32), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            CustomMinimumSize = new Vector2(phone ? 160 : 280, 32), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         };
-        Label shown = Body(format(value), 20, Dim);
-        shown.CustomMinimumSize = new Vector2(110, 0);
+        if (phone)
+        {
+            slider.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        }
+
+        Label shown = Body(format(value), phone ? 16 : 20, Dim);
+        shown.CustomMinimumSize = new Vector2(phone ? 88 : 110, 0);
         slider.ValueChanged += v =>
         {
             shown.Text = format(v);

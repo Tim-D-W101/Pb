@@ -75,6 +75,27 @@ public partial class TouchDemo : Node, ISimEventListener
 
     private Window GetTreeRoot() => ((SceneTree)Engine.GetMainLoop()).Root;
 
+    /// <summary>SCORES is up, and the board sits inside the safe area (it is centred, so a notch is given up on both sides).</summary>
+    private string? ScoresFit()
+    {
+        if (!_scoreboard() || GetTree().Root.FindChild("Scoreboard", true, false) is not Control board || !board.IsVisibleInTree())
+        {
+            return "no scoreboard";
+        }
+
+        Rect2 safe = TouchUi.SafeArea(GetTreeRoot());
+        Rect2 at = board.GetGlobalRect();
+        GD.Print($"TOUCH DEMO: scoreboard {at.Size.X:0}×{at.Size.Y:0} at {at.Position.X:0},{at.Position.Y:0}");
+        if (at.Size.X < 8f || at.Size.Y < 8f)
+        {
+            return "the scoreboard has no size";
+        }
+
+        return at.Position.X >= safe.Position.X - 1f && at.Position.Y >= safe.Position.Y - 1f && at.End.X <= safe.End.X + 1f && at.End.Y <= safe.End.Y + 1f
+            ? null
+            : $"the scoreboard sits outside the screen ({at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0})";
+    }
+
     public void OnSimEvent(in SimEvent e)
     {
         if (e.Type == SimEventType.ShotFired && e.PlayerId == _player.State.Id)
@@ -234,7 +255,7 @@ public partial class TouchDemo : Node, ISimEventListener
                 Seconds = 0.4f,
                 Begin = () => PutOn(1, "scores"),
                 End = () => Lift(1),
-                Check = () => _scoreboard() ? null : "no scoreboard",
+                Check = ScoresFit,
             });
             _steps.Add(new Step { Name = "scores go", Seconds = 0.3f, Check = () => !_scoreboard() ? null : "the scoreboard stayed up" });
             ViewButton();
@@ -816,7 +837,7 @@ public partial class TouchDemo : Node, ISimEventListener
             Seconds = 0.4f,
             Begin = () => PutOn(1, "scores"),
             End = () => Lift(1),
-            Check = () => _scoreboard() ? null : "no scoreboard",
+            Check = ScoresFit,
         });
         _steps.Add(new Step { Name = "scores go", Seconds = 0.3f, Check = () => !_scoreboard() ? null : "the scoreboard stayed up" });
         _steps.Add(new Step

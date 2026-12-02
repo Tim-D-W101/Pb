@@ -79,7 +79,9 @@ public partial class PauseMenu : CanvasLayer
         VBoxContainer holder = UiKit.Column(0);
         holder.AddChild(_main);
         holder.AddChild(_settings);
-        _root = UiKit.Overlay(UiKit.Panel(holder, 560f), dim: 0.5f);
+        PanelContainer card = UiKit.Panel(holder, TouchUi.Phone ? Math.Min(560f, TouchUi.CardWidth(560f)) : 560f);
+        card.Name = "PauseCard";
+        _root = UiKit.Overlay(card, dim: 0.5f);
         AddChild(_root);
         _root.Visible = false;
         ShowSettings(false);

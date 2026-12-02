@@ -66,7 +66,9 @@
 #          menus are set to be drawn every frame (the touch demo checks the same of a paused round)
 #   cards  (Phase 7, --round-tour --touch): the round's cards at the three phone shapes. The summary must fit a card
 #          centred clear of a notch, Start is on screen, and no keyboard key name shows on the briefing, the pause
-#          settings, the spectator bar, the summary or the chat's line
+#          settings, the spectator bar, the summary or the chat's line, and the pause menu's card (settings open) is no
+#          wider than that centred safe area. The scoreboard is held up (--show-scoreboard)
+#          and must sit in that same centred safe area; the short phone runs a 5 v 5, the tallest board
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail
@@ -150,8 +152,8 @@ run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
-run cards-notch res://scenes/Level.tscn -- --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art --mode=teams --size=2
-run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=teams --size=2 --objective=flag
-run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=2 --objective=hold
+run cards-notch res://scenes/Level.tscn -- --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art --mode=teams --size=2 --show-scoreboard
+run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=teams --size=2 --objective=flag --show-scoreboard
+run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard
 run art res://tools/ArtImport.tscn -- --selftest
 exit "$failed"

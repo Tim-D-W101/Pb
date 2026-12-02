@@ -48,7 +48,11 @@ public partial class SettingsMenu : VBoxContainer
         Tabs = new TabContainer
         {
             Name = "Tabs",
-            CustomMinimumSize = TouchUi.Phone ? new Vector2(TouchUi.Room(900f, TouchUi.PanelPadding), Math.Max(220f, TouchUi.Screen.Y - 210f)) : new Vector2(900, 560),
+            // Room() only knows the screen's edges. This panel is centred, so a notch on one side has to be given up on
+            // both or the tabs run under it (the pause menu's card grows to fit these tabs).
+            CustomMinimumSize = TouchUi.Phone
+                ? new Vector2(Math.Max(240f, TouchUi.CardWidth(900f + TouchUi.PanelPadding) - TouchUi.PanelPadding), Math.Max(220f, TouchUi.Screen.Y - 210f))
+                : new Vector2(900, 560),
         };
         AddChild(Tabs);
         Tabs.AddChild(Page("Controls", Controls));
