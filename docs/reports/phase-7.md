@@ -21,9 +21,10 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.13 (C) | A phone's round pauses when the app is left | #35 |
 | M7.14 (C) | A phone's still screens aren't drawn again | #36 |
 | M7.15 (C) | Fewer draw calls on a phone: the buggies | #37 |
+| M7.16 (C) | The round's cards on a phone | (this part) |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
-is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
+is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of M7.16's CI run.
 
 ## M7.1 (A) — The phone screen: far fewer controls in the way
 
@@ -1044,6 +1045,71 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --rendering-method gl_c
   it and the horizon 61 / 115. Bigger squares would be fewer draws and more triangles off the screen's edge; which a
   phone's GPU would rather have needs the phone, so that's left.
 
+## M7.16 (C) — The round's cards on a phone
+
+**Branch:** `cursor/phone-round-cards-a5cd` (on M7.15)
+
+### Why
+
+The summary was drawn as the desktop's card. On a phone the interface is scaled up until a button is big enough to tap, which leaves about 480 pixels of height, and that card is about 600 tall: Retry, Level select and Main menu sat below the fold. The briefing was centred on the whole screen, so a notch on one side put the card under it. And once you were out, the buttons still said Next player (Space) and Skip to summary (Enter); the chat line still named Enter and Esc. A phone has none of those keys.
+
+### What was built
+
+- **The summary fits.** The headline is smaller, the numbers sit four across (two pairs a row) and the three buttons share one row. On the notch phone the card is 660 × 286, inside a centred room of 713 × 472.
+- **The briefing stays clear of the notch,** with Start and Back at the top. The rest scrolls by a drag; there is no scrollbar, which would sit in the notch.
+- **No key names while you play by touch.** The buttons once you're out say Next player and Skip to summary. The chat's line says "Say something", "To your side" or "To everyone".
+- **The scoreboard and Settings use the same centred width.** A long name on the board is cut rather than pushing the panel under the notch. A 5 v 5 on the short phone, the tallest board, is 1051 × 433 against a room of 1051 × 472. Settings' sliders were a fixed width that, with the card's padding, was wider than the notch phone; the slider now takes the room that's left. The pause card with Settings open is 713 × 426 there.
+
+A computer's cards, scoreboard and sliders are unchanged.
+
+![The summary on a 1920 × 1080 phone with the notch on the right: the card, the numbers and Retry, Level select and Main menu all on screen](phase-7/c11-summary-notch.jpg)
+
+![The same card for a capture-the-flag round on a 2400 × 1080 phone: the flag's line joins the numbers, and the buttons still sit on the card](phase-7/c11-summary-flag.jpg)
+
+![Once you're out: Next player and Skip to summary, with no key names, and the scoreboard held up over the round](phase-7/c11-watching-notch.jpg)
+
+![The scoreboard at the start of a round, clear of the notch: both sides, and the paint and air strip still in the corner](phase-7/c11-scores-notch.jpg)
+
+![A 5 v 5 on a 1600 × 720 phone, the shortest of the three: all ten names on the one card](phase-7/c11-scores-5v5.jpg)
+
+![The briefing on the notch phone: Start and Back at the top, the card inset from the right-hand notch, the rest a drag away](phase-7/c11-briefing-notch.jpg)
+
+### Measured
+
+Headless, and again drawn on the phone's renderer. The room is how wide and tall a centred card may be and still clear the safe area.
+
+| Phone | Summary | Scoreboard | Settings card |
+|---|---|---|---|
+| 1920 × 1080, notch on the right (room 713 × 472) | 660 × 286 | 713 × 271, a 2 v 2 | 713 × 426 |
+| 2400 × 1080, notch both sides (room 1049 × 471) | 660 × 311, with the flag | 1049 × 271 | 968 × 473 |
+| 1600 × 720, no notch (room 1051 × 472) | 660 × 311, a hold | 1051 × 433, a 5 v 5 | 968 × 425 |
+
+Each rectangle sat inside the safe area. The round tour fails if one doesn't, or if a label, a button or the chat's line names a key. The touch demo, at its three shapes, fails if the board you get by holding SCORES sits outside the screen.
+
+### How to see it
+
+On a phone: play a team round, hold **SCORES**, open **Settings** from the pause menu, and when you're out use **Next player** and **Skip to summary**. The summary is the card at the end.
+
+The same pictures, from a computer:
+
+```bash
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path game --rendering-method gl_compatibility \
+  --rendering-driver opengl3_es --resolution 1920x1080 res://scenes/Level.tscn -- \
+  --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art \
+  --mode=teams --size=2 --show-scoreboard --card-shots=/tmp/cards
+```
+
+`--screen=2400x1080 --dpi=400 --safe-area=110,0,110,50 --objective=flag` and
+`--screen=1600x720 --dpi=300 --size=5 --objective=hold` are the other two. Headless, the same commands print
+`ROUND CARDS` with each card's size and `SMOKE PASS round cards`.
+
+### Open questions (for a real phone)
+
+- Whether the summary's buttons are comfortable under a thumb. They're 44 of the interface's pixels tall, about 7 mm on these three screens. They fit; they haven't been tapped on glass.
+- Whether the notch clearance is enough. On the 1920 × 1080 shape the card ends about 8 interface pixels inside the safe area. A real cutout may want the card further in.
+- The briefing still scrolls (it's 900-odd pixels of text and the map). Start is on screen. Whether the rest being a drag away is what's wanted, or the briefing should be cut to one screen.
+- A 5 v 5 scoreboard on the short phone fills almost all of it (433 of 472). Whether the type is easy to read over a bright scene, or you'd rather it larger and scrolling.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -1059,6 +1125,8 @@ In short, in the order it would be noticed:
   (M7.13);
 - how much cooler and longer-lived the phone is in the menus and paused (M7.14);
 - what a tenth fewer draw calls is worth in frames a second (M7.15);
+- whether the summary's buttons are comfortable under a thumb, the notch clearance is enough, and a full scoreboard
+  is readable (M7.16; the cards fit, on the three shapes, which is as far as a measurement here goes);
 - how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
   cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer

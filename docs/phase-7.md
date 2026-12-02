@@ -156,6 +156,11 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
   a buzz when you're put out, and a short light one when your ball puts someone else out.
 
+- **The round's cards on a phone (M7.16, done).** The summary was a desktop card, so on a phone its buttons sat below
+  the fold, and the briefing ran under a notch. The summary now fits the screen (the numbers four across, the buttons
+  in one row), the scoreboard and the settings card stay clear of a notch, and nothing you can see names a keyboard
+  key while you play by touch.
+
 ## What can't be tested here
 
 As in Phase 6: there's no phone, no Android emulator and no GPU. Touches are simulated (the same events a phone sends),

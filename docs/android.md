@@ -79,6 +79,12 @@ notifications down, a round of your own stops and waits at the pause menu (a rou
 you). The phone buzzes when a
 ball puts you out, and gives a shorter, lighter buzz when yours puts someone else out.
 
+When you're out and your side plays on, **Next player** and **Skip to summary** sit along the bottom. They don't name
+keys. At the end, the summary is a card that fits the screen: how it went, your numbers two pairs to a row, and
+**Retry**, **Level select** and **Main menu** along the bottom of the card. **SCORES** (hold it) and **Settings** from
+the pause menu are cards of the same kind, kept clear of a notch. The briefing still scrolls if it's taller than the
+screen; **Start** is at the top.
+
 **Third person.** **VIEW** (behind ···) moves the camera out behind you and over your shoulder, so you see yourself
 with the marker in your hands; tap it again to go back into your own eyes. The game remembers which you left it in, and
 **Settings, Gameplay, View** sets it too. Everything else is as before: the same stick, the same buttons.

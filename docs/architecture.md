@@ -2351,3 +2351,29 @@ and 633,000). Of what's left, the world is the bulk, a mesh for each material in
 drew every wheel in the place whenever any was in view (12,000 more triangles) at one level of detail; a batch a
 buggy keeps each buggy culled and detailed by itself.
 
+### 20.16 The round's cards on a phone (as built, M7.16)
+
+The summary was the desktop's card: a 56-point headline, two columns of numbers and three buttons, about 600 of the
+interface's pixels tall. A phone draws that interface so a button is big enough to tap, which leaves about 480 pixels
+of height, so Retry, Level select and Main menu sat below the fold. The briefing's card was centred on the whole
+screen, so on a phone with the notch on one side it ran under the notch on the other. And two places still named
+keyboard keys while you play by touch: the buttons once you're out (Next player (Space), Skip to summary (Enter)) and
+the chat line's placeholder.
+
+A card that is centred can only be as wide as the screen minus the deeper inset twice (`TouchUi.CardWidth`), and only
+as tall as the screen minus the deeper vertical inset twice (`CardHeight`). The summary uses that width and puts the
+numbers four across, two pairs a row, with the three buttons sharing the row; measured, it is 660 × 286 on the notch
+phone (room 713 × 472) and 660 × 311 with a flag or a hold, and its rectangle sits inside the safe area at all three
+shapes. The briefing keeps Start and Back at the top and scrolls the rest; its width is the same centred limit, and
+the check requires Start on screen. There is no scrollbar: a drag scrolls, and a bar would sit in the notch.
+
+The scoreboard and the pause menu's settings card are centred too, so they use the same width. The scoreboard's
+columns share it and a long name is cut; a 5 v 5 on the short phone (the tall one) measured 1051 × 433 against a room
+of 1051 × 472. Settings' sliders were a fixed 642 wide, which plus the card's padding was wider than the notch
+phone's room; on a phone the slider takes the width left in the card. The pause card with settings open measured
+713 × 426 on that phone, inside the safe area.
+
+The round tour (`--round-tour --touch`) checks all of this at the three phone shapes and fails if a visible label,
+button or the chat's placeholder names a key. `--show-scoreboard` holds the board up for its check. The desktop's
+cards, scoreboard and settings rows are unchanged.
+
