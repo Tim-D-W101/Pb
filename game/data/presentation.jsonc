@@ -1171,6 +1171,13 @@
     "armbandRadius_m": 0.068,
     "armbandWidth_m": 0.09,
     "armbandGap_m": 0.004,
+    // The generated neck is a thin pale strip between the mask and the collar. A dark gaiter covers it, measured
+    // round the neck the way the armbands are (this wide where the neck can't be measured), with this much room
+    // outside the mesh, and this long, sitting up the neck under the mask.
+    "gaiterRadius_m": 0.08,
+    "gaiterGap_m": 0.008,
+    "gaiterLength_m": 0.045,
+    "gaiterColor": "#241f1c",
     // A ball hitting a body, breaking or bouncing off, makes it flinch: the upper body turns away from
     // the hit by up to this much (a ball at 90 m/s; slower ones less), snapping there and easing back.
     "flinch_deg": 9,

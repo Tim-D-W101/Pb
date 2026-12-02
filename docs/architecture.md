@@ -2026,6 +2026,12 @@ aim: nothing under `src/` changes, an `InputCommand` is what it was, and the sim
   drawn (0, 0, 0). It had been so for every bot with that model since the art went in; your own body in third person
   made it plain. A surface with metal and no metallic map is given `Metallic = 0`, on the model's own material, which
   every copy of the model shares. The third-person demo, with the art on, fails if your body has such a surface.
+- **A gaiter on the neck** (`CharacterModel.AddGaiter`). The generated neck is a pale strip between the mask and the
+  collar, and it is widest just under the mask. The three models don't share a size (about 8 to 11 cm from the bone
+  at that height), and two of them don't skin that strip to the neck bone, so a ring fitted by bone weight sits inside
+  the wider necks. The gaiter is measured from the mesh around the top of the neck, centred on the bone, and drawn a
+  little outside it (`gaiterGap_m`; `gaiterRadius_m` where the mesh can't be measured). One mesh a character, and it
+  casts no shadow of its own. The third-person demo, with the art on, fails if your body has no gaiter.
 - **Where the shot goes** (`PlayerController.Aim`, each tick; the geometry is `ThirdPersonAim`, engine-free and tested).
   The sim fires from the muzzle toward what the *eyes'* line meets (`SolveShot`). So in third person:
   1. The **point under the crosshair** is found along the camera's line, from level with your eyes on

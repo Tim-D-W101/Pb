@@ -2084,6 +2084,15 @@ public sealed class CharactersDef : IValidatable
 
     public float ArmbandGap_m { get; set; }
 
+    /// <summary>A dark gaiter over the generated neck, which is a thin pale strip between the mask and the collar: its radius where the neck can't be measured, the room it leaves outside the mesh, its length, and its colour.</summary>
+    public float GaiterRadius_m { get; set; }
+
+    public float GaiterGap_m { get; set; }
+
+    public float GaiterLength_m { get; set; }
+
+    public string GaiterColor { get; set; } = "#241f1c";
+
     /// <summary>How far a ball hitting a body at full speed turns its upper body away (degrees; slower balls less).</summary>
     public float Flinch_deg { get; set; }
 
@@ -2204,6 +2213,13 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(ArmbandRadius_m), ArmbandRadius_m, 0.01, 0.3);
         v.InRange(nameof(ArmbandWidth_m), ArmbandWidth_m, 0.01, 0.5);
         v.InRange(nameof(ArmbandGap_m), ArmbandGap_m, 0, 0.05);
+        v.InRange(nameof(GaiterRadius_m), GaiterRadius_m, 0.03, 0.14);
+        v.InRange(nameof(GaiterGap_m), GaiterGap_m, 0, 0.03);
+        v.InRange(nameof(GaiterLength_m), GaiterLength_m, 0.02, 0.12);
+        if (!Godot.Color.HtmlIsValid(GaiterColor))
+        {
+            v.Error(nameof(GaiterColor), $"'{GaiterColor}' is not a valid colour");
+        }
         v.InRange(nameof(Flinch_deg), Flinch_deg, 0, 30);
         v.InRange(nameof(Breath_deg), Breath_deg, 0, 5);
         v.InRange(nameof(BreathRest_hz), BreathRest_hz, 0.05, 2);
