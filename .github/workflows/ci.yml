@@ -166,7 +166,24 @@ jobs:
       - name: Package the dedicated servers (Linux and Windows; the Linux one is started once to check it serves)
         run: tools/package/server-build.sh ~/.local/godot/godot builds/windows/Pb builds/server
       - name: Install Wine
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends wine64
+        # The runner image often holds apt's lock for its own upgrades, and apt then sits with no output until the
+        # job is killed. A package question would do the same. Wait the lock out, and never stop for a prompt.
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          # A held lock or a stalled mirror makes apt wait with no output. Bound each try, then try again.
+          opts=(-o Dpkg::Lock::Timeout=60 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=2)
+          for try in $(seq 1 12); do
+            if sudo apt-get "${opts[@]}" update -qq && sudo apt-get "${opts[@]}" install -y -qq \
+                -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" \
+                --no-install-recommends wine64; then
+              exit 0
+            fi
+            echo "apt is busy (try $try); waiting"
+            sleep 10
+          done
+          echo "apt never became free"
+          exit 1
       - name: The Windows build plays a round on the Linux server under Wine
         run: tools/ci/wine-join.sh builds/server/linux/Pb-server builds/windows/Pb
       - name: Offer it for download
