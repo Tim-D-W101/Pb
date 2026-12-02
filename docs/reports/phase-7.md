@@ -21,7 +21,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.13 (C) | A phone's round pauses when the app is left | #35 |
 | M7.14 (C) | A phone's still screens aren't drawn again | #36 |
 | M7.15 (C) | Fewer draw calls on a phone: the buggies | #37 |
-| M7.16 (C) | The round's cards on a phone | (this part) |
+| M7.16 (C) | The round's cards on a phone | #38 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of M7.16's CI run.
