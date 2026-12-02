@@ -141,4 +141,35 @@ public static class TouchUi
 
     /// <summary>The screen's size in the interface's pixels (the game's window, scaled).</summary>
     public static Vector2 Screen => Engine.GetMainLoop() is SceneTree tree ? tree.Root.GetVisibleRect().Size : new Vector2(1600f, 900f);
+
+    /// <summary>
+    /// How wide a card centred on the screen may be and still clear the safe area: a notch on one side is given up on
+    /// both, because the card sits in the middle. <paramref name="wanted"/> on a computer, or when it already fits.
+    /// </summary>
+    public static float CardWidth(float wanted)
+    {
+        if (!Phone || Engine.GetMainLoop() is not SceneTree tree)
+        {
+            return wanted;
+        }
+
+        Rect2 safe = SafeArea(tree.Root);
+        Vector2 screen = tree.Root.GetVisibleRect().Size;
+        float inset = Math.Max(safe.Position.X, screen.X - safe.End.X);
+        return Math.Max(280f, Math.Min(wanted, screen.X - 2f * inset - 16f));
+    }
+
+    /// <summary>How tall a card centred on the screen may be and still clear the safe area (a gesture bar, a camera hole).</summary>
+    public static float CardHeight()
+    {
+        if (!Phone || Engine.GetMainLoop() is not SceneTree tree)
+        {
+            return Screen.Y;
+        }
+
+        Rect2 safe = SafeArea(tree.Root);
+        Vector2 screen = tree.Root.GetVisibleRect().Size;
+        float inset = Math.Max(safe.Position.Y, screen.Y - safe.End.Y);
+        return Math.Max(200f, screen.Y - 2f * inset - 8f);
+    }
 }

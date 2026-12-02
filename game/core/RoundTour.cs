@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using Pb.Game.Ui;
 
@@ -19,7 +20,15 @@ public partial class RoundTour : Node
     private const int ResumeAt = SettingsAt + 22;
     private const int SummaryFrames = 75;
     private const int FollowFrames = 75;
-    private const int GiveUpAt = 1200;
+
+    /// <summary>
+    /// Frames before giving up on the summary. The duel and the spectator view run on the sim's clock, so at 120 fps
+    /// (CI) they take more frames than a film at 30: a slow first hit still has to reach the summary.
+    /// </summary>
+    private const int GiveUpAt = 3600;
+
+    /// <summary>Fragments of a keyboard prompt. A phone has none of these keys; a label that shows one is wrong.</summary>
+    private static readonly string[] KeyBits = { "(Space)", "(Enter", "(Esc", "(Tab)", "Q/E", "WASD", "MMB", "LMB", "RMB", "press R", "press F", "F6 to", "F9" };
 
     private Action _begin = null!;
     private Func<bool> _summaryShowing = null!;
@@ -29,6 +38,11 @@ public partial class RoundTour : Node
     private int _frame;
     private int _summaryAt = -1;
     private int _followAt = -1;
+    private readonly List<string> _problems = new();
+    private bool _checkedBriefing;
+    private bool _checkedSettings;
+    private bool _checkedFollow;
+    private bool _checkedSummary;
 
     /// <param name="begin">Presses Start on the briefing card (and sets up the duel).</param>
     /// <param name="summaryShowing">Whether the summary screen is up.</param>
@@ -73,6 +87,34 @@ public partial class RoundTour : Node
                 break;
         }
 
+        if (TouchUi.Phone)
+        {
+            if (!_checkedBriefing && _frame == 30)
+            {
+                _checkedBriefing = true;
+                NoteKeys("briefing");
+                NoteBriefingFits();
+                StepShots.Take(this, "--card-shots", 1, "briefing");
+            }
+
+            if (!_checkedSettings && _frame == SettingsAt + 4)
+            {
+                _checkedSettings = true;
+                NoteKeys("settings");
+            }
+
+            if (!_checkedFollow && _followAt >= 0 && _frame == _followAt + 5)
+            {
+                _checkedFollow = true;
+                NoteKeys("watching");
+                StepShots.Take(this, "--card-shots", 2, "watching");
+            }
+        }
+        else if (_frame == 30)
+        {
+            StepShots.Take(this, "--card-shots", 1, "briefing");
+        }
+
         if (_followAt < 0 && _following())
         {
             _followAt = _frame;
@@ -90,12 +132,195 @@ public partial class RoundTour : Node
             GD.Print($"ROUND TOUR frame {_frame}: summary");
         }
 
+        if (TouchUi.Phone && !_checkedSummary && _summaryAt >= 0 && _frame == _summaryAt + 3)
+        {
+            _checkedSummary = true;
+            NoteKeys("summary");
+            NoteSummaryFits();
+            NoteChat();
+            if (Args.Value("--mode") == "teams" && _followAt < 0)
+            {
+                _problems.Add("teams, and the spectator bar never came up");
+            }
+
+            StepShots.Take(this, "--card-shots", 3, "summary");
+        }
+        else if (!TouchUi.Phone && _summaryAt >= 0 && _frame == _summaryAt + 3)
+        {
+            StepShots.Take(this, "--card-shots", 3, "summary");
+        }
+
         if ((_summaryAt >= 0 && _frame >= _summaryAt + SummaryFrames) || _frame >= GiveUpAt)
         {
-            GD.Print(_summaryAt >= 0 ? $"ROUND TOUR done after {_frame} frames" : "ROUND TOUR gave up waiting for the summary");
-            GetTree().QuitCleanly(_summaryAt >= 0 ? 0 : 1);
+            bool showed = _summaryAt >= 0;
+            bool ok = showed && _problems.Count == 0;
+            if (!showed)
+            {
+                _problems.Add("the summary never came up");
+            }
+
+            GD.Print(ok
+                ? $"SMOKE PASS round cards ({_frame} frames)"
+                : "SMOKE FAIL round cards: " + string.Join("; ", _problems));
+            GD.Print(showed ? $"ROUND TOUR done after {_frame} frames" : "ROUND TOUR gave up waiting for the summary");
+            GetTree().QuitCleanly(ok ? 0 : 1);
         }
 
         _frame++;
+    }
+
+    /// <summary>A visible label, button or text box that names a keyboard key.</summary>
+    private void NoteKeys(string where)
+    {
+        foreach (Node node in GetTree().Root.FindChildren("*", nameof(Label), true, false))
+        {
+            if (node is Label label && label.IsVisibleInTree() && NamesAKey(label.Text))
+            {
+                Blame(where, label.Text);
+            }
+        }
+
+        foreach (Node node in GetTree().Root.FindChildren("*", nameof(Button), true, false))
+        {
+            if (node is Button button && button.IsVisibleInTree() && NamesAKey(button.Text))
+            {
+                Blame(where, button.Text);
+            }
+        }
+
+        foreach (Node node in GetTree().Root.FindChildren("*", nameof(LineEdit), true, false))
+        {
+            if (node is LineEdit edit && edit.IsVisibleInTree() && NamesAKey(edit.PlaceholderText))
+            {
+                Blame(where, edit.PlaceholderText);
+            }
+        }
+    }
+
+    /// <summary>The chat's placeholders, which name Enter and Esc on a computer and must not on a phone.</summary>
+    private void NoteChat()
+    {
+        var chat = new ChatBox();
+        AddChild(chat);
+        chat.Build(400f, 3, teams: true);
+        if (chat.FindChild("Say", true, false) is LineEdit entry)
+        {
+            if (NamesAKey(entry.PlaceholderText))
+            {
+                Blame("chat", entry.PlaceholderText);
+            }
+
+            chat.Open(teamOnly: true);
+            if (NamesAKey(entry.PlaceholderText))
+            {
+                Blame("chat", entry.PlaceholderText);
+            }
+
+            chat.Open(teamOnly: false);
+            if (NamesAKey(entry.PlaceholderText))
+            {
+                Blame("chat", entry.PlaceholderText);
+            }
+        }
+
+        chat.Free();
+    }
+
+    /// <summary>Start is on screen, and the briefing card isn't wider than one centred clear of a notch.</summary>
+    private void NoteBriefingFits()
+    {
+        if (GetTree().Root.FindChild("Briefing", true, false) is not Control card || !card.IsVisibleInTree())
+        {
+            _problems.Add("briefing card wasn't on screen");
+            return;
+        }
+
+        float width = TouchUi.CardWidth(10_000f);
+        Vector2 min = card.GetCombinedMinimumSize();
+        if (min.X > width + 1f)
+        {
+            _problems.Add($"briefing card needs {min.X:0} px across, and {width:0} clears the notch");
+        }
+
+        Button? start = null;
+        foreach (Node node in card.FindChildren("*", nameof(Button), true, false))
+        {
+            if (node is Button button && button.Text == "Start")
+            {
+                start = button;
+                break;
+            }
+        }
+
+        if (start is null || !OnCard(start))
+        {
+            _problems.Add("Start isn't on screen");
+        }
+
+        GD.Print($"ROUND CARDS briefing {min.X:0}×{min.Y:0}, room across {width:0}");
+    }
+
+    /// <summary>The summary's card, centred, sits inside the safe area: nothing to scroll to, and not under a notch.</summary>
+    private void NoteSummaryFits()
+    {
+        if (GetTree().Root.FindChild("Summary", true, false) is not Control card || !card.IsVisibleInTree())
+        {
+            _problems.Add("summary card wasn't on screen");
+            return;
+        }
+
+        float width = TouchUi.CardWidth(10_000f);
+        float height = TouchUi.CardHeight();
+        Vector2 min = card.GetCombinedMinimumSize();
+        if (min.X > width + 1f || min.Y > height + 1f)
+        {
+            _problems.Add($"summary card needs {min.X:0}×{min.Y:0}, the screen leaves {width:0}×{height:0}");
+        }
+
+        Rect2 safe = TouchUi.SafeArea(GetWindow());
+        Rect2 at = card.GetGlobalRect();
+        if (at.Position.X < safe.Position.X - 1f || at.Position.Y < safe.Position.Y - 1f || at.End.X > safe.End.X + 1f || at.End.Y > safe.End.Y + 1f)
+        {
+            _problems.Add($"summary card at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0} outside the safe area");
+        }
+
+        GD.Print($"ROUND CARDS summary {min.X:0}×{min.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}; " +
+                 $"room {width:0}×{height:0}, safe {safe.Size.X:0}×{safe.Size.Y:0}");
+    }
+
+    private static bool OnCard(Control control)
+    {
+        Rect2 safe = TouchUi.SafeArea(control.GetWindow());
+        Rect2 at = control.GetGlobalRect();
+        return at.Size.Y > 1f && at.Position.Y >= safe.Position.Y - 1f && at.End.Y <= safe.End.Y + 1f && at.Position.X >= safe.Position.X - 1f && at.End.X <= safe.End.X + 1f;
+    }
+
+    private void Blame(string where, string text)
+    {
+        if (_problems.Count >= 6)
+        {
+            return;
+        }
+
+        string one = text.Replace('\n', ' ').Trim();
+        if (one.Length > 80)
+        {
+            one = one[..80];
+        }
+
+        _problems.Add($"{where}: \"{one}\"");
+    }
+
+    private static bool NamesAKey(string text)
+    {
+        foreach (string bit in KeyBits)
+        {
+            if (text.Contains(bit, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
