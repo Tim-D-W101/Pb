@@ -561,7 +561,9 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
 - **The circuit** (`game/data/journey.jsonc`, `Pb.Sim/Match/Journey.cs`) is a second list, not the records. Ten stops,
   and two runs kept apart (on your own, and with a side). The open stop is the first id missing from that run. A win of
   it appends the id; a loss, a win of one already cleared, and a win of one that is not open yet leave the list. The
-  save is `user://journey.json` (`JourneySave`). The menu does not offer the circuit yet, and free play is unchanged.
+  save is `user://journey.json` (`JourneySave`, written from `JourneyProgress` when a circuit round ends). The title
+  offers it beside Play. The list scrolls inside the safe area and Start stays on screen. A win offers Next on the
+  summary; a loss offers Again; Back returns to the list. Free play is unchanged.
 
 ### 15.2 Doors
 

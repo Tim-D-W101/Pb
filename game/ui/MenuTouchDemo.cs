@@ -20,17 +20,20 @@ public partial class MenuTouchDemo : Node
     private readonly List<string> _failed = new();
     private Control _title = null!, _settings = null!, _others = null!;
     private Func<Control> _levelSelect = null!;
+    private Func<Control> _circuit = null!;
     private int _at;
     private int _wait;
     private bool _done;
 
     /// <param name="levels">The level select as it is now (it's built afresh each time it's shown).</param>
-    public void Start(Control title, Func<Control> levels, Control settings, Control others)
+    /// <param name="circuit">The circuit, likewise rebuilt when it's shown.</param>
+    public void Start(Control title, Func<Control> levels, Control settings, Control others, Func<Control> circuit)
     {
         _title = title;
         _levelSelect = levels;
         _settings = settings;
         _others = others;
+        _circuit = circuit;
         // As on a phone, the screen takes touches (headless and on a computer it says it has none), so pages scroll by drag.
         Input.EmulateTouchFromMouse = true;
         Script();
@@ -103,6 +106,8 @@ public partial class MenuTouchDemo : Node
         Step("drag the page to Start", () => DragInto(Named(_levels, "Start_*")), () => Named(_levels, "Start_*") is { } start && OnScreen(start) ? null : "Start is out of reach",
             frames: 6 * DragFrames + 10);
         Step("back button to the title", Back, () => _title.Visible ? null : "not back on the title");
+        Step("tap The circuit", () => TapButton(_title, "The circuit"), CircuitFits, frames: 30);
+        Step("back from the circuit", Back, () => _title.Visible ? null : "not back on the title");
         Step("tap Settings", () => TapButton(_title, "Settings"), () => _settings.Visible ? TooWide(_settings) : "no settings");
         Step("the touch screen's settings", () => { },
             () => !HasLabel(_settings, "TOUCH SCREEN") ? "no touch settings" : !HasLabel(_settings, "Layout") ? "no choice of layout"
@@ -124,6 +129,43 @@ public partial class MenuTouchDemo : Node
     private const int DragMoves = 12, DragFrames = DragMoves + 8;
 
     private Control _levels => _levelSelect();
+
+    /// <summary>The list fits across, its ten stops are there, and Start is on the glass inside the safe area.</summary>
+    private string? CircuitFits()
+    {
+        Control circuit = _circuit();
+        if (!circuit.Visible)
+        {
+            return "no circuit";
+        }
+
+        if (TooWide(circuit) is { } wide)
+        {
+            return wide;
+        }
+
+        if (Named(circuit, "Start") is not Control start)
+        {
+            return "no Start";
+        }
+
+        if (!OnScreen(start))
+        {
+            return "Start is off the screen";
+        }
+
+        Rect2 safe = TouchUi.SafeArea(GetWindow());
+        Rect2 r = start.GetGlobalRect();
+        const float slop = 1.5f;
+        if (r.Position.X < safe.Position.X - slop || r.Position.Y < safe.Position.Y - slop ||
+            r.End.X > safe.End.X + slop || r.End.Y > safe.End.Y + slop)
+        {
+            return $"Start sits outside the safe area ({r} against {safe})";
+        }
+
+        int stops = circuit.FindChildren("Stop_*", nameof(Control), owned: false).Count(c => !c.IsQueuedForDeletion());
+        return stops == 10 ? null : $"{stops} stops, not 10";
+    }
 
     private TabContainer? Tabs => _settings.FindChild("Tabs", recursive: true, owned: false) as TabContainer;
 

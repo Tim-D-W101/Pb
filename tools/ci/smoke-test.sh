@@ -159,6 +159,10 @@ run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
+# The circuit's list: ten stops, and Start inside the safe area, on the three phones from the playthrough.
+run circuit-notch res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
+run circuit-wide res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50
+run circuit-short res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=300 --screen=1600x720
 run cards-notch res://scenes/Level.tscn -- --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art --mode=teams --size=2 --show-scoreboard
 run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=teams --size=2 --objective=flag --show-scoreboard
 run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard

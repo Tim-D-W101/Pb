@@ -8,8 +8,7 @@ namespace Pb.Sim.Match;
 /// <summary>
 /// The circuit (<c>game/data/journey.jsonc</c>): ten stops, in order, each a round the game already has.
 /// Free play is not this. Two runs are kept apart, so clearing a stop on your own leaves it locked with a side.
-/// Engine-free, so the rules are tested here; the game reads and writes <see cref="JourneySave"/> later.
-/// The menu does not offer it yet.
+/// Engine-free, so the rules are tested here. The game writes <see cref="JourneySave"/> when a circuit round ends.
 /// </summary>
 public sealed class JourneyBook
 {

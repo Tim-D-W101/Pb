@@ -13,11 +13,15 @@ namespace Pb.Game.Ui;
 
 /// <summary>
 /// The main scene: title, where to play (an area, the place in it, the mode, size, objective and difficulty: every
-/// area and place open), the training ground (the Phase 1 range), settings and quit. Start stores the choices in
+/// area and place open), the circuit (a second way in; free play stays open), the training ground (the Phase 1 range),
+/// settings and quit. Start stores the choices in
 /// <see cref="GameSession"/> and loads the level, where the briefing card takes over. <c>-- --smoke-test</c> builds
 /// every screen, checks every area offers all its places and the round choices (and that picking a mode offers its
-/// sizes, and a place its objectives), and quits; <c>-- --menu-tour</c> shows each screen in turn (for screenshots
-/// with <c>--write-movie</c>) and quits. <c>--menu-shots=DIR</c> with that saves the title at the window's own size. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
+/// sizes, and a place its objectives), counts the circuit's stops and checks Start sits in the safe area, and quits.
+/// <c>--circuit-smoke</c> is that circuit check on its own, for a phone's safe area.
+/// <c>-- --menu-tour</c> shows each screen in turn (for screenshots
+/// with <c>--write-movie</c>) and quits. <c>--menu-shots=DIR</c> with that saves the title at the window's own size.
+/// <c>--circuit-shots=DIR</c> saves the circuit list the same way. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
 /// <c>--tier</c> and the level's other options) skips the menu once and goes straight to the level: exported builds
 /// can't be told which scene to run, so that's how a build starts a round, or a scripted run, from the command line.
 /// <c>-- --menu-play</c> (with the level's options, say <c>--bot-match</c>) starts the round the level list offers by
@@ -33,7 +37,9 @@ public partial class MainMenu : Control
     private Control _levels = null!;
     private Control _settingsScreen = null!;
     private Control _others = null!;
+    private Control _circuit = null!;
     private int _tourFrame = -1;
+    private int _circuitFrame = -1;
     private TextureRect _backdrop = null!;
     private static bool _skippedToLevel;
     private static bool _runtimeLogged;
@@ -113,7 +119,7 @@ public partial class MainMenu : Control
         // The compound behind the menu, where there's a screen to show it on (not in CI's headless runs, nor where the
         // graphics preset leaves it out: a phone's, which would keep the GPU busy in the menus): built a piece a frame
         // behind the plain backdrop, which then fades to a shade over it.
-        if (DisplayServer.GetName() != "headless" && !Args.Has("--smoke-test") && !Args.Has("--menu-shots") &&
+        if (DisplayServer.GetName() != "headless" && !Args.Has("--smoke-test") && !Args.Has("--menu-shots") && !Args.Has("--circuit-shots") &&
             !(Args.Has("--level") && !_skippedToLevel) &&
             _view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics).MenuBackdrop)
         {
@@ -136,7 +142,8 @@ public partial class MainMenu : Control
         _levels = LevelSelect();
         _settingsScreen = SettingsScreen();
         _others = OthersScreen();
-        foreach (Control screen in new[] { _title, _levels, _settingsScreen, _others })
+        _circuit = MakeCircuit(GameSession.StopId is null || GameSession.JourneySolo);
+        foreach (Control screen in new[] { _title, _levels, _settingsScreen, _others, _circuit })
         {
             AddChild(screen);
         }
@@ -144,6 +151,10 @@ public partial class MainMenu : Control
         if (GameSession.ReturnTo == "levels")
         {
             ShowLevels();
+        }
+        else if (GameSession.ReturnTo == "circuit")
+        {
+            Open(_circuit);
         }
         else
         {
@@ -156,15 +167,26 @@ public partial class MainMenu : Control
         {
             SmokeTest();
         }
+        else if (Args.Has("--circuit-smoke"))
+        {
+            // The three phones: the same circuit check as the menu smoke, without the desktop cards' height check
+            // (a phone stacks those cards, and that check is the 1600 × 900 layout).
+            CircuitSmoke();
+        }
         else if (Args.Has("--menu-tour"))
         {
             _tourFrame = 0;
+        }
+        else if (Args.Has("--circuit-shots"))
+        {
+            ShowCircuit();
+            _circuitFrame = 0;
         }
         else if (Args.Has("--menu-touch-demo"))
         {
             var demo = new MenuTouchDemo { Name = "MenuTouchDemo" };
             AddChild(demo);
-            demo.Start(_title, () => _levels, _settingsScreen, _others);
+            demo.Start(_title, () => _levels, _settingsScreen, _others, () => _circuit);
         }
         else if ((Args.Has("--host") || Args.Has("--join")) && !_skippedToLevel)
         {
@@ -217,7 +239,7 @@ public partial class MainMenu : Control
             return;
         }
 
-        foreach (Control screen in new[] { _levels, _settingsScreen, _others })
+        foreach (Control screen in new[] { _levels, _settingsScreen, _others, _circuit })
         {
             if (screen.Visible && screen.FindChild("Back", recursive: true, owned: false) is Button { Visible: true } back)
             {
@@ -231,6 +253,23 @@ public partial class MainMenu : Control
 
     public override void _Process(double delta)
     {
+        if (_circuitFrame >= 0)
+        {
+            // The list, at the window's own size. Movie Maker films at 1600×900.
+            if (_circuitFrame == 8)
+            {
+                StepShots.Take(this, "--circuit-shots", 1, "list");
+                if (!Args.Has("--write-movie"))
+                {
+                    GetTree().QuitCleanly();
+                    return;
+                }
+            }
+
+            _circuitFrame++;
+            return;
+        }
+
         if (_tourFrame < 0)
         {
             return;
@@ -298,6 +337,7 @@ public partial class MainMenu : Control
     /// </summary>
     private void StartWithOthers()
     {
+        GameSession.StopId = null;
         IIdentity you = Platforms.Current.Identity;
         string name = Args.Value("--name") is { Length: > 0 } given ? given : you.Name;
         byte look = byte.TryParse(Args.Value("--look"), out byte l) ? l : (byte)_settings.PlayerLook;
@@ -340,7 +380,7 @@ public partial class MainMenu : Control
 
     private void Open(Control screen, Button? focus = null)
     {
-        foreach (Control s in new[] { _title, _levels, _settingsScreen, _others })
+        foreach (Control s in new[] { _title, _levels, _settingsScreen, _others, _circuit })
         {
             s.Visible = s == screen;
         }
@@ -385,6 +425,9 @@ public partial class MainMenu : Control
         buttons.CustomMinimumSize = new Vector2(380, 0);
         buttons.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         buttons.AddChild(UiKit.Button("Play", ShowLevels));
+        Button circuit = UiKit.Button("The circuit", ShowCircuit);
+        circuit.Name = "TheCircuit";
+        buttons.AddChild(circuit);
         Button others = UiKit.Button("Play with others", () => Open(_others));
         others.Name = "PlayWithOthers";
         buttons.AddChild(others);
@@ -669,8 +712,39 @@ public partial class MainMenu : Control
         return Screen(UiKit.Panel(column, TouchUi.Room(940f)), left: false);
     }
 
+    private Control MakeCircuit(bool solo)
+    {
+        JourneySave save = JourneyProgress.Load();
+        _data.Journey.Clean(save);
+        var screen = new CircuitScreen { Name = "Circuit" };
+        screen.Build(_data, save, solo, StartCircuit, () => Open(_title));
+        return screen;
+    }
+
+    /// <summary>The circuit, built afresh so a win since the menu opened is on the list.</summary>
+    private void ShowCircuit()
+    {
+        bool solo = GameSession.StopId is null || GameSession.JourneySolo;
+        int index = _circuit.GetIndex();
+        RemoveChild(_circuit);
+        _circuit.QueueFree();
+        _circuit = MakeCircuit(solo);
+        AddChild(_circuit);
+        MoveChild(_circuit, index);
+        Open(_circuit);
+    }
+
+    private void StartCircuit(JourneyStop stop, bool solo)
+    {
+        CircuitLaunch.Round round = CircuitLaunch.Apply(_data, stop, solo);
+        CircuitLaunch.Remember(_data, round);
+        Load(GameSession.LevelScene, LoadingCard.What.Of(round.Entry, round.Place, CircuitLaunch.Line(round)));
+    }
+
     private void Play(AreaEntryDef entry, PlaceSpec place, GameMode mode, int size, ObjectiveChoice objective, TierDef tier)
     {
+        // Free play is not a circuit round, even if the last one was.
+        GameSession.StopId = null;
         string objectiveId = RecordBook.IdOf(mode.Kind == MatchModeKind.FreeForAll ? ObjectiveKind.Eliminate : objective.Kind);
         GameSession.LevelId = entry.Id;
         GameSession.PlaceId = place.Id;
@@ -693,7 +767,7 @@ public partial class MainMenu : Control
     private async void Load(string scene, LoadingCard.What what)
     {
         // The card stands alone, and nothing under it takes a second click.
-        foreach (Control s in new[] { _title, _levels, _settingsScreen })
+        foreach (Control s in new[] { _title, _levels, _settingsScreen, _circuit, _others })
         {
             s.Visible = false;
         }
@@ -780,6 +854,8 @@ public partial class MainMenu : Control
         {
             problems.Add(TouchUi.Phone ? "a phone's menus are drawn every frame" : "a computer's menus are drawn only when they change");
         }
+
+        await CheckCircuit(problems);
 
         IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
@@ -921,8 +997,161 @@ public partial class MainMenu : Control
 
         bool ok = areas.Length >= 1 && problems.Count == 0;
         GD.Print($"SMOKE {(ok ? "PASS" : "FAIL")}: menu shows {areas.Length} area{(areas.Length == 1 ? "" : "s")} with {places} places to play, all open, each card on one screen, " +
-                 $"{modes.Count} modes with their sizes, objectives and the difficulty tiers, {settingsNote}, and Play with others" +
+                 $"{modes.Count} modes with their sizes, objectives and the difficulty tiers, {settingsNote}, Play with others, " +
+                 $"and the circuit's {_data.Journey.Stops.Count} stops" +
                  $"{(problems.Count > 0 ? ": " + string.Join("; ", problems) : "")}");
         GetTree().QuitCleanly(ok ? 0 : 1);
     }
+
+    /// <summary>The circuit check on its own, for a phone's safe area (<c>--circuit-smoke</c>).</summary>
+    private async void CircuitSmoke()
+    {
+        var problems = new List<string>();
+        await CheckCircuit(problems);
+        bool ok = problems.Count == 0 && _data.Journey.Stops.Count == 10;
+        GD.Print($"SMOKE {(ok ? "PASS" : "FAIL")}: the circuit's {_data.Journey.Stops.Count} stops, Start in the safe area" +
+                 $"{(problems.Count > 0 ? ": " + string.Join("; ", problems) : "")}");
+        GetTree().QuitCleanly(ok ? 0 : 1);
+    }
+
+    /// <summary>
+    /// The circuit's ten stops, from a save this check builds (not the file on disk). Stop 1 starts. A loss and a win
+    /// of a later stop leave it there. A win of stop 1 opens stop 2 and leaves stop 3 locked, and the other run stays
+    /// at stop 1. Start sits in the safe area and does not scroll away with the list.
+    /// </summary>
+    private async System.Threading.Tasks.Task CheckCircuit(List<string> problems)
+    {
+        JourneyBook book = _data.Journey;
+        if (book.Stops.Count != 10)
+        {
+            problems.Add($"the circuit has {book.Stops.Count} stops, not 10");
+            return;
+        }
+
+        JourneyStop first = book.Stops[0];
+        JourneyStop second = book.Stops[1];
+        JourneyStop third = book.Stops[2];
+        var screen = (CircuitScreen)_circuit;
+        void Show(JourneySave save, bool solo)
+        {
+            screen.Build(_data, save, solo, (_, _) => { }, () => Open(_title));
+            Open(_circuit);
+        }
+
+        Show(new JourneySave(), true);
+        await Frames();
+        Expect(screen, problems, first.Id, again: null, lockedId: second.Id);
+        if (StartInSafeArea(screen) is { } fresh)
+        {
+            problems.Add(fresh);
+        }
+
+        var lost = new JourneySave();
+        book.Note(lost, true, first.Id, false);
+        Show(lost, true);
+        await Frames();
+        Expect(screen, problems, first.Id, again: null, lockedId: second.Id);
+
+        var skipped = new JourneySave();
+        book.Note(skipped, true, third.Id, true);
+        Show(skipped, true);
+        await Frames();
+        Expect(screen, problems, first.Id, again: null, lockedId: third.Id);
+
+        var won = new JourneySave();
+        book.Note(won, true, first.Id, true);
+        Show(won, true);
+        await Frames();
+        Expect(screen, problems, second.Id, again: first.Id, lockedId: third.Id);
+        if (StartInSafeArea(screen) is { } opened)
+        {
+            problems.Add(opened);
+        }
+
+        // A solo win does not open the team run.
+        screen.ShowRun(false);
+        await Frames();
+        Expect(screen, problems, first.Id, again: null, lockedId: second.Id);
+        if (StartInSafeArea(screen) is { } teams)
+        {
+            problems.Add(teams);
+        }
+    }
+
+    private async System.Threading.Tasks.Task Frames()
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>The open stop, Again on a cleared one, and a later stop with nothing that starts it.</summary>
+    private static void Expect(Control screen, List<string> problems, string openId, string? again, string lockedId)
+    {
+        if (Find(screen, $"Open_{openId}") is null)
+        {
+            problems.Add($"the open stop is not {openId}");
+        }
+
+        if (Find(screen, "Start") is not Button start)
+        {
+            problems.Add("the circuit has no Start");
+        }
+        else
+        {
+            for (Node? n = start.GetParent(); n is not null; n = n.GetParent())
+            {
+                if (n is ScrollContainer)
+                {
+                    problems.Add("Start scrolls away with the list");
+                    break;
+                }
+            }
+        }
+
+        if (again is null)
+        {
+            if (Find(screen, $"Again_{openId}") is not null)
+            {
+                problems.Add($"{openId} offers Again before it is won");
+            }
+        }
+        else if (Find(screen, $"Again_{again}") is null)
+        {
+            problems.Add($"{again} was won and offers no Again");
+        }
+
+        if (Find(screen, $"Stop_{lockedId}") is Control row &&
+            row.FindChildren("*", nameof(Button), owned: false).Any(b => !b.IsQueuedForDeletion()))
+        {
+            problems.Add($"{lockedId} starts before it is open");
+        }
+    }
+
+    /// <summary>Start's rectangle outside the safe area, or null when it sits inside.</summary>
+    private static string? StartInSafeArea(Control screen)
+    {
+        if (Find(screen, "Start") is not Control start)
+        {
+            return "the circuit has no Start";
+        }
+
+        Rect2 r = start.GetGlobalRect();
+        if (r.Size.X < 2f || r.Size.Y < 2f)
+        {
+            return "Start has no size";
+        }
+
+        Rect2 safe = TouchUi.SafeArea(screen.GetWindow());
+        const float slop = 1.5f;
+        if (r.Position.X < safe.Position.X - slop || r.Position.Y < safe.Position.Y - slop ||
+            r.End.X > safe.End.X + slop || r.End.Y > safe.End.Y + slop)
+        {
+            return $"Start at {r} is outside the safe area {safe}";
+        }
+
+        return null;
+    }
+
+    private static Node? Find(Node under, string pattern) =>
+        under.FindChild(pattern, recursive: true, owned: false) is Node node && !node.IsQueuedForDeletion() ? node : null;
 }

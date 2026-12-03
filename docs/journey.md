@@ -3,7 +3,8 @@
 A way through the places that already exist, from the yard at Oxbarrow to the farm at Thornwick.
 Free play stays as it is: every area, place, mode and difficulty stays open, and nothing there is locked
 by playing something else. The circuit is a second way in from the title. The data and the save book are
-in (`game/data/journey.jsonc`, `JourneyBook`). The menu does not offer it yet.
+in (`game/data/journey.jsonc`, `JourneyBook`). The title offers The circuit. A win of the open stop writes
+`user://journey.json` when the round ends, and the summary offers Next. Both runs start from that screen.
 
 Spec §9 (XP, a season, a mock store) is a different thing. The circuit gives no paint, no marker and no
 edge. It only remembers how far you got.
@@ -106,13 +107,12 @@ short phone (1600 × 720).
 3. **The two runs, and the flag's stand-in.** On your own, stop 9 is eliminate on the whole yard. With a
    side, it is the flag.
 
-Step 2 is the one that touches `MainMenu`, which is the screen that starts every round. It wants its own
-pass, with the phone layouts, and it isn't in this change. A data file nothing loaded would sit unread,
-so step 1 waits with it until this design is agreed.
+Step 2 is the screen, the save written when a circuit round ends, and Next on a win. The phone layouts
+are the pictures in `docs/reports/circuit-screen.md`. Step 3 is the two runs of stop 9: eliminate on your
+own, the flag with a side.
 
 ## Open questions
 
 - Is "The circuit" the name, or is there another?
 - A circuit round writes your records as well as the journey file. Say if it should leave the records alone.
-- Their flag, and escort, stay off until the pictures from the playthrough are fixed. Say if either should
-  be on the first ten anyway.
+- Their flag is stop 9: eliminate on your own, the flag with a side. Escort stays off the circuit.
