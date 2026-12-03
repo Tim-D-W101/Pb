@@ -2334,7 +2334,7 @@ public partial class LevelMain : Node3D, ISimEventListener
 
     /// <summary>
     /// A phone's back button (Godot's go-back request): leaves the chat, steps back in the pause menu (or closes it), and
-    /// otherwise opens it, as Esc does.
+    /// otherwise opens it, as Esc does. And a phone's app being left (Phase 7): a round of your own is paused.
     /// </summary>
     public override void _Notification(int what)
     {
@@ -2342,6 +2342,20 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             _failed = false; // once (a tap comes as a touch and as the click made from it)
             BackToLevelSelect();
+            return;
+        }
+
+        if (LeftTheApp(what))
+        {
+            // A call comes in, the home button's pressed, the notifications are pulled down: the round stops and waits
+            // at the pause menu. It used to carry on unseen (or, sent to the background, pick up mid-fight the moment
+            // the game was back on the screen). Not a round with others, which can't wait for one player; nor a
+            // briefing, a summary or a scripted run, which OpenPause leaves alone.
+            if (_ready && _net is null)
+            {
+                OpenPause();
+            }
+
             return;
         }
 
@@ -2363,6 +2377,14 @@ public partial class LevelMain : Node3D, ISimEventListener
             OpenPause();
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="what"/> says the app has been left: sent to the background (only a phone or a tablet says
+    /// so), or, on one, no longer the thing in front (something over it: a call's screen, the notifications, a system
+    /// dialog). A computer's window losing focus isn't that: its game carries on, as it always has.
+    /// </summary>
+    private static bool LeftTheApp(int what) =>
+        what == NotificationApplicationPaused || (what == NotificationApplicationFocusOut && OS.HasFeature("mobile"));
 
     private void OnRoundEnded()
     {

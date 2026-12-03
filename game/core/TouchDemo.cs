@@ -250,6 +250,14 @@ public partial class TouchDemo : Node, ISimEventListener
     /// <summary>The briefing card's Start, tapped (a tap is a click on the cards); then onto open track by the buggy.</summary>
     private void Briefing()
     {
+        // (Left before the round has begun, there's nothing to pause: the briefing waits as it is.)
+        _steps.Add(new Step
+        {
+            Name = "the app is left on the briefing: it waits as it is",
+            Seconds = 0.2f,
+            Begin = () => GetTreeRoot().PropagateNotification((int)NotificationApplicationPaused),
+            Check = () => !_pause.Open && !GetTree().Paused && FindButton(_cards, "Start") is not null ? null : "the pause menu came up over the briefing",
+        });
         _steps.Add(new Step
         {
             Name = "tap Start on the briefing",
@@ -973,6 +981,27 @@ public partial class TouchDemo : Node, ISimEventListener
                 }
             },
             Check = () => !_pause.Open && _touch.InControl ? null : "still paused",
+        });
+        // A call comes in (the app's sent to the background): your round is paused, and waits at the pause menu.
+        _steps.Add(new Step
+        {
+            Name = "the app is left: the round is paused",
+            Seconds = 0.4f,
+            Begin = () => GetTreeRoot().PropagateNotification((int)NotificationApplicationPaused),
+            Check = () => _pause.Open && GetTree().Paused && _touch.Suspended ? null : $"pause menu up {_pause.Open}, the round stopped {GetTree().Paused}",
+        });
+        _steps.Add(new Step
+        {
+            Name = "back in it, tap Resume",
+            Seconds = 0.5f,
+            Begin = () =>
+            {
+                if (FindButton(_pause, "Resume") is { } resume)
+                {
+                    Tap(9, resume.GetGlobalRect().GetCenter());
+                }
+            },
+            Check = () => !_pause.Open && !GetTree().Paused && _touch.InControl ? null : "still paused",
         });
         _steps.Add(new Step
         {

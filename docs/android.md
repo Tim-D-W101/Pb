@@ -74,7 +74,9 @@ marker fires at its full rate, ten and a half a second, for as long as the pulls
 It uses paint and air half as fast again. In ramping mode a small RAMP shows by the air.
 
 Buttons you haven't touched for a few seconds fade, out of the game's way; touch one and it's back. Your first three
-rounds start with a line saying how to crouch and reload. The phone's back button pauses too. The phone buzzes when a
+rounds start with a line saying how to crouch and reload. The phone's back button pauses too, and so does leaving the game: if a call comes in, or you press home or pull the
+notifications down, a round of your own stops and waits at the pause menu (a round with others carries on without
+you). The phone buzzes when a
 ball puts you out, and gives a shorter, lighter buzz when yours puts someone else out.
 
 **Third person.** **VIEW** (behind ···) moves the camera out behind you and over your shoulder, so you see yourself

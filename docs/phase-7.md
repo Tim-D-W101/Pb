@@ -139,6 +139,10 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   thread. It needs nothing of the engine, so other cores now do it while the main thread builds the place, and the
   first load is a sixth to a third shorter. The pictures are the same to the byte.
 
+- **A round that carries on when you're called away (M7.13, done).** A phone's game is interrupted all the time: a
+  call, the home button, the notifications. A round of your own used to carry on behind whatever had come up, or pick
+  up mid-fight when you came back. Now it pauses, and waits at the pause menu.
+
 - **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
   a buzz when you're put out, and a short light one when your ball puts someone else out.
