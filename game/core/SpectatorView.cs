@@ -13,7 +13,8 @@ namespace Pb.Game.Core;
 /// your eyes, hold there for the hit, then ease out to that place over a moment, and it follows you as you put your hand
 /// up and walk off, keeping whoever got you in view. After a few seconds the banner goes and <c>finished</c> runs. Then,
 /// while the round goes on without you (teams, free-for-all), <see cref="Follow"/> trails one of the players still in
-/// from behind: Next (Space or a click) moves to the next one, and Skip to summary (Enter) leaves.
+/// from behind: Next (Space or a click; a button, on a phone) moves to the next one, and Skip to summary (Enter, or
+/// the button) leaves. A phone's buttons don't name the keys.
 /// </summary>
 public partial class SpectatorView : Node3D
 {
@@ -137,6 +138,17 @@ public partial class SpectatorView : Node3D
             child.QueueFree();
         }
 
+        _watchLabel = UiKit.Body("", TouchUi.Phone ? 22 : 26);
+        _watchLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _watchLabel.AddThemeConstantOverride("outline_size", 8);
+        Control bar = TouchUi.Phone ? PhoneBar() : DesktopBar();
+        _layer.AddChild(bar);
+        Next();
+    }
+
+    /// <summary>The computer's bar: the name, and the two buttons with the keys that do the same.</summary>
+    private HBoxContainer DesktopBar()
+    {
         var bar = new HBoxContainer { Theme = UiKit.Theme, Alignment = BoxContainer.AlignmentMode.Center };
         bar.AddThemeConstantOverride("separation", 16);
         bar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
@@ -144,14 +156,39 @@ public partial class SpectatorView : Node3D
         bar.AnchorRight = 1f;
         bar.OffsetTop = -96f;
         bar.OffsetBottom = -40f;
-        _watchLabel = UiKit.Body("", 26);
-        _watchLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
-        _watchLabel.AddThemeConstantOverride("outline_size", 8);
         bar.AddChild(_watchLabel);
         bar.AddChild(UiKit.Button("Next player (Space)", Next, 240));
         bar.AddChild(UiKit.Button("Skip to summary (Enter)", () => _skip?.Invoke(), 280));
-        _layer.AddChild(bar);
-        Next();
+        return bar;
+    }
+
+    /// <summary>The phone's bar: the name on its own line, and the two buttons, clear of a notch and with no key names.</summary>
+    private VBoxContainer PhoneBar()
+    {
+        Rect2 safe = TouchUi.SafeArea(GetWindow());
+        Vector2 screen = TouchUi.Screen;
+        float left = safe.Position.X + 12f;
+        float right = screen.X - safe.End.X + 12f;
+        float bottom = screen.Y - safe.End.Y + 12f;
+        var bar = new VBoxContainer { Theme = UiKit.Theme, Alignment = BoxContainer.AlignmentMode.End };
+        bar.AddThemeConstantOverride("separation", 8);
+        bar.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
+        bar.AnchorLeft = 0f;
+        bar.AnchorRight = 1f;
+        bar.OffsetLeft = left;
+        bar.OffsetRight = -right;
+        bar.OffsetBottom = -bottom;
+        bar.OffsetTop = -bottom - 132f;
+        Label name = _watchLabel!;
+        name.HorizontalAlignment = HorizontalAlignment.Center;
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        bar.AddChild(name);
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 12);
+        row.AddChild(UiKit.Button("Next player", Next, 170));
+        row.AddChild(UiKit.Button("Skip to summary", () => _skip?.Invoke(), 230));
+        bar.AddChild(row);
+        return bar;
     }
 
     /// <summary>The next player still in after the one being watched.</summary>

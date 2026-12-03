@@ -813,14 +813,33 @@ public partial class CharacterPoser : SkeletonModifier3D
 
         Vector3 trigger = toSkeleton * TriggerHand;
         Vector3 support = toSkeleton * SupportHand;
-        // Elbows hang down and out; an arm raised over the head bends its elbow out to the side and a little forward.
+        float unit = Mathf.Max(up.Length(), 1e-4f);
+        // The two grips of a marker are close; a wheel's are a shoulder apart. On the wheel the elbows stay down and out, and the hands keep the clip's grip.
+        bool onWheel = Seat is not null && trigger.DistanceTo(support) / unit > 0.34f && SupportRaise < 0.2f;
         Vector3 down = -up;
-        Vector3 ahead = (toSkeleton.Basis * Forward).Normalized() * right.Length();
-        Vector3 rightBend = down * 0.6f + right * 0.4f, leftBend = down * 0.6f - right * 0.4f;
+        Vector3 ahead = (toSkeleton.Basis * Forward).Normalized() * unit;
+        Vector3 back = -ahead;
+        Vector3 rightBend, leftBend;
+        if (onWheel)
+        {
+            // Elbows down and out, clear of the wheel.
+            rightBend = down * 0.6f + right * 0.4f;
+            leftBend = down * 0.6f - right * 0.4f;
+        }
+        else
+        {
+            // The trigger elbow tucks down and a little back, so the upper arm stays behind the receiver instead of
+            // spearing it. The support elbow reaches forward, under the barrel.
+            float side = RightHanded ? 1f : -1f;
+            Vector3 triggerElbow = down * 0.9f + back * 0.4f + right * (0.2f * side);
+            Vector3 supportElbow = down * 0.35f + ahead * 0.7f - right * (0.2f * side);
+            rightBend = RightHanded ? triggerElbow : supportElbow;
+            leftBend = RightHanded ? supportElbow : triggerElbow;
+        }
+
         if (ElbowsOut > 0f)
         {
             // Something just ahead at elbow height: the elbows come in and back along the body, out to the sides, clear of it.
-            Vector3 back = -ahead;
             rightBend = rightBend.Lerp(right * 0.6f + back * 0.75f + down * 0.25f, ElbowsOut);
             leftBend = leftBend.Lerp(-right * 0.6f + back * 0.75f + down * 0.25f, ElbowsOut);
         }
@@ -839,6 +858,30 @@ public partial class CharacterPoser : SkeletonModifier3D
 
         SolveTwoBone(skeleton, _rightArm, RightHanded ? trigger : support, rightBend, keepEnd: false);
         SolveTwoBone(skeleton, _leftArm, RightHanded ? support : trigger, leftBend, keepEnd: false);
+        if (!onWheel)
+        {
+            // The glove has no finger bones. Its mesh runs along the hand bone's +Y and the palm faces +X, so
+            // point the trigger hand up the pistol grip, palm in, and the support hand along the barrel and up
+            // onto the foregrip, palm up. The open glove then sits on the marker instead of beside it.
+            float side = RightHanded ? 1f : -1f;
+            Vector3 gripUp = (up * 0.85f - ahead * 0.2f).Normalized();
+            Vector3 inward = (-right * side).Normalized();
+            AimHand(skeleton, RightHanded ? _rightArm[2] : _leftArm[2], gripUp, inward);
+            if (SupportRaise < 0.35f && trigger.DistanceTo(support) / unit < 0.34f)
+            {
+                Vector3 along = (ahead + up * 0.45f).Normalized();
+                AimHand(skeleton, RightHanded ? _leftArm[2] : _rightArm[2], along, up.Normalized());
+            }
+        }
+
+        if (MeasureGun)
+        {
+            int triggerBone = RightHanded ? _rightArm[2] : _leftArm[2];
+            int supportBone = RightHanded ? _leftArm[2] : _rightArm[2];
+            MeasureHeldGun(skeleton, skeleton.GetBoneGlobalPose(triggerBone).Origin, skeleton.GetBoneGlobalPose(supportBone).Origin,
+                SupportRaise < 0.35f && !onWheel);
+        }
+
         if (SupportRaise <= 0f)
         {
             // How far each wrist ended up from its grip (an arm too short for it leaves the hand off the marker).
@@ -850,6 +893,101 @@ public partial class CharacterPoser : SkeletonModifier3D
 
     /// <summary>The furthest a wrist has been from its grip on the marker since this was last reset (m, for the demos).</summary>
     public float CheckHandMiss { get; set; }
+
+    /// <summary>The gait demo measures the marker against the hands and the chest.</summary>
+    public bool MeasureGun { get; set; }
+
+    /// <summary>The furthest a hand that should be on the marker has been from its mesh, since this was reset (m).</summary>
+    public float GunHandGap { get; set; }
+
+    /// <summary>
+    /// The closest the marker's mesh has come to the spine, among the part of it at chest height (m). A stock at the
+    /// shoulder stays outside the chest; a receiver through the torso comes closer.
+    /// </summary>
+    public float GunChestClear { get; set; } = 1f;
+
+    private MeshInstance3D? _gunMesh;
+    private Vector3[]? _gunVerts;
+    private bool _gunSought;
+
+    /// <summary>
+    /// How far the wrists are from the marker's mesh, and how close that mesh comes to the spine. The trigger wrist
+    /// always, the support wrist while <paramref name="supportOnGun"/>. Sampled, and only while <see cref="MeasureGun"/>.
+    /// </summary>
+    private void MeasureHeldGun(Skeleton3D skeleton, Vector3 triggerSkel, Vector3 supportSkel, bool supportOnGun)
+    {
+        if (_gunMesh is null && !_gunSought)
+        {
+            bool sawBody = false;
+            for (Node? node = skeleton; node is not null && _gunMesh is null; node = node.GetParent())
+            {
+                sawBody |= node.Name == "Visual";
+                if (node.FindChild("MarkerModel", recursive: true, owned: false) is Node marker)
+                {
+                    foreach (Node child in marker.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+                    {
+                        if (child is MeshInstance3D mesh && mesh.Mesh is not null)
+                        {
+                            _gunMesh = mesh;
+                            // GetFaces is one triangle's three corners at a time. One corner a triangle is enough to
+                            // see a hand off the mesh or the stock through the chest.
+                            Vector3[] faces = mesh.Mesh.GetFaces();
+                            var kept = new System.Collections.Generic.List<Vector3>(faces.Length / 3);
+                            for (int i = 0; i < faces.Length; i += 3)
+                            {
+                                kept.Add(faces[i]);
+                            }
+
+                            _gunVerts = kept.ToArray();
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // No marker on this body (the art is off): stop looking. Before the body is in the tree, look again next frame.
+            _gunSought = sawBody || _gunMesh is not null;
+        }
+
+        if (_gunMesh is null || _gunVerts is null)
+        {
+            return;
+        }
+
+        Vector3 trigger = skeleton.ToGlobal(triggerSkel);
+        Vector3 support = skeleton.ToGlobal(supportSkel);
+        int spine = skeleton.FindBone("Spine02");
+        Vector3 spineAt = spine >= 0 ? skeleton.ToGlobal(skeleton.GetBoneGlobalPose(spine).Origin) : trigger;
+        Transform3D toWorld = _gunMesh.GlobalTransform;
+        float nearT = float.MaxValue, nearS = float.MaxValue, chest = float.MaxValue;
+        foreach (Vector3 vertex in _gunVerts)
+        {
+            Vector3 p = toWorld * vertex;
+            nearT = Mathf.Min(nearT, p.DistanceSquaredTo(trigger));
+            if (supportOnGun)
+            {
+                nearS = Mathf.Min(nearS, p.DistanceSquaredTo(support));
+            }
+
+            float above = p.Y - spineAt.Y;
+            if (above > -0.28f && above < 0.36f)
+            {
+                float side = new Vector2(p.X - spineAt.X, p.Z - spineAt.Z).Length();
+                chest = Mathf.Min(chest, side);
+            }
+        }
+
+        GunHandGap = Mathf.Max(GunHandGap, Mathf.Sqrt(nearT));
+        if (supportOnGun)
+        {
+            GunHandGap = Mathf.Max(GunHandGap, Mathf.Sqrt(nearS));
+        }
+
+        if (chest < GunChestClear)
+        {
+            GunChestClear = chest;
+        }
+    }
 
     /// <summary>Sets every bone to the gait's blend of its clips, over the idle as far as the gait moves.</summary>
     private void PlayClips(Skeleton3D skeleton, Gait gait)
@@ -912,6 +1050,25 @@ public partial class CharacterPoser : SkeletonModifier3D
 
     /// <summary>A frame looking along <paramref name="forward"/> with <paramref name="up"/> up (−Z forward, as Godot's).</summary>
     private static Basis LookFrame(Vector3 forward, Vector3 up) => Basis.LookingAt(forward, up);
+
+    /// <summary>
+    /// Turns a hand so its fingers (<paramref name="fingers"/>, the bone's own +Y) and its palm
+    /// (<paramref name="palm"/>, the bone's +X) point where the grip wants them. Both are skeleton-space directions.
+    /// </summary>
+    private static void AimHand(Skeleton3D skeleton, int bone, Vector3 fingers, Vector3 palm)
+    {
+        Vector3 y = fingers.Normalized();
+        Vector3 x = palm - y * palm.Dot(y);
+        if (x.LengthSquared() < 1e-8f)
+        {
+            return;
+        }
+
+        x = x.Normalized();
+        Transform3D pose = skeleton.GetBoneGlobalPose(bone);
+        pose.Basis = new Basis(x, y, x.Cross(y));
+        skeleton.SetBoneGlobalPose(bone, pose);
+    }
 
     /// <summary>
     /// Two-bone IK in skeleton space: bends the chain so its end reaches <paramref name="target"/> (or

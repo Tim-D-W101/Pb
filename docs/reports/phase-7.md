@@ -20,9 +20,11 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.12 (C) | A shorter first load: the dressing's pictures painted on other cores | #34 |
 | M7.13 (C) | A phone's round pauses when the app is left | #35 |
 | M7.14 (C) | A phone's still screens aren't drawn again | #36 |
+| M7.15 (C) | Fewer draw calls on a phone: the buggies | #37 |
+| M7.16 (C) | The round's cards on a phone | #38 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
-is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
+is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of M7.16's CI run.
 
 ## M7.1 (A) — The phone screen: far fewer controls in the way
 
@@ -965,6 +967,154 @@ xvfb-run -a -s "-screen 0 1600x720x24" godot --path game --rendering-method gl_c
 - A phone on a preset with the place behind the menus (not the one it starts on) draws its menus every frame: the
   camera there keeps moving.
 
+## M7.15 (C) — Fewer draw calls on a phone: the buggies
+
+**Branch:** `claude/eager-cannon-c05kkv-draw-calls` (on M7.14)
+
+### Why
+
+Frame rate and heat on a mid-range phone are the first thing on the brief's list for this part. What a phone's GPU is
+asked for can be counted here, though its frame rate can't: the phone's preset is held to 850 draw calls a frame on
+the busiest place (Phase 6), and a team round on Thornwick Woods asked for 828 at its worst twentieth. That's inside
+the budget with nothing to spare, so before anything is added it was worth knowing what the draw calls are spent on.
+
+### What was found
+
+The mobile bench's team round (4 v 4, seed 7), with one group of things hidden at a time:
+
+| Hidden | Draw calls, median | 95th percentile | That group's share |
+|---|---|---|---|
+| nothing | 514 | 828 | |
+| the world: buildings, props, ground, woods, horizon | 263 | 366 | 251 / 462 |
+| **the buggies and their tracks** | 409 | 694 | **105 / 134** |
+| doors, pickups, the objective | 485 | 772 | 29 / 56 |
+| the dressing (all 17 kinds) | 500 | 802 | 14 / 26 |
+| the woods alone | 489 | 806 | 25 / 22 |
+| the characters | 503 | 817 | 11 / 11 |
+| the weeds | 509 | 824 | 5 / 4 |
+
+Five buggies were a fifth of the frame: more than every character, weed, door and piece of dressing together. Each
+wheel and each damper was its own draw, twice over with its shadow: 44 draws a buggy.
+
+### What was built
+
+- **A buggy's four wheels are drawn at once, and its four dampers.** 16 draws a buggy where there were 44.
+- **The dampers and the steering wheel cast no shadow.** They're thin, up under the arches and inside the cage.
+- **A tyre's dust isn't drawn when there isn't any.** A parked buggy's four sprays were each a draw of nothing.
+- A buggy looks as it did.
+
+![A buggy at 31 km/h on the gravel track, seen from close behind: wheels, body and cage as before](phase-7/c10-buggy.jpg)
+
+### Measured
+
+The same round, drawn as a phone draws it (the Compatibility renderer on Mesa):
+
+| | Draw calls, median | 95th percentile | Most | Triangles, median |
+|---|---|---|---|---|
+| Before | 514 | 828 | 916 | 476,000 |
+| After | 458 | 748 | 832 | 476,000 |
+
+That's 56 fewer at the median and 80 at the 95th percentile (a tenth), with the budget's headroom gone from 22 to 102.
+
+### How to run it
+
+```bash
+tools/ci/mobile-bench.sh godot          # CI's four runs: the drive and the round, drawn and timed
+# The round with something hidden, to see what it costs (--bench-hide takes node names, * for any):
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --audio-driver Dummy --resolution 1280x720 --fixed-fps 5 res://scenes/Level.tscn -- --level=thornwick_woods --mobile-bench \
+  --bot-match --fast --time-limit=90 --mode=teams --size=4 --seed=7 --bench-hide=Vehicles,Tracks
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| The mobile bench, all four runs | Pass. Drawn: the round 458 draw calls at the median and 748 at the 95th percentile (514 and 828 before); the drive 479 and 715 (507 and 764). Timed headless: the game's own work 2.6 ms a frame in the round (2.9 before: fewer nodes to place) and 2.4 ms on the drive. |
+| A buggy, filmed before and after | The vehicle demo from close behind on the phone's renderer: parked and at low speed the two films are the same to the pixel; at speed they differ only where the tyres' dust is, which is different every run (two films of the same build differ as much). |
+| The whole headless smoke suite, `dotnet test` | Pass: 57 runs (the vehicle demo, the third-person and touch demos' drives and the rounds bots drive in among them); 588 sim tests and 73 network tests. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Draw calls aren't frame rate.** Fewer is less work for a phone's GPU driver and its CPU, but what it's worth in
+  frames a second or degrees needs a phone.
+- **The world is the other half** (251 of the 514, 462 at the 95th percentile): its buildings and props are a mesh for
+  each material in each 24 m square. Hidden a part at a time (after the change above: 458 / 748): the props and
+  building details built in code are 98 / 184, the walls' and floors' meshes 53 / 110, the ground with what's round
+  it and the horizon 61 / 115. Bigger squares would be fewer draws and more triangles off the screen's edge; which a
+  phone's GPU would rather have needs the phone, so that's left.
+
+## M7.16 (C) — The round's cards on a phone
+
+**Branch:** `cursor/phone-round-cards-a5cd` (on M7.15)
+
+### Why
+
+The summary was drawn as the desktop's card. On a phone the interface is scaled up until a button is big enough to tap, which leaves about 480 pixels of height, and that card is about 600 tall: Retry, Level select and Main menu sat below the fold. The briefing was centred on the whole screen, so a notch on one side put the card under it. And once you were out, the buttons still said Next player (Space) and Skip to summary (Enter); the chat line still named Enter and Esc. A phone has none of those keys.
+
+### What was built
+
+- **The summary fits.** The headline is smaller, the numbers sit four across (two pairs a row) and the three buttons share one row. On the notch phone the card is 660 × 286, inside a centred room of 713 × 472.
+- **The briefing stays clear of the notch,** with Start and Back at the top. The rest scrolls by a drag; there is no scrollbar, which would sit in the notch.
+- **No key names while you play by touch.** The buttons once you're out say Next player and Skip to summary. The chat's line says "Say something", "To your side" or "To everyone".
+- **The scoreboard and Settings use the same centred width.** A long name on the board is cut rather than pushing the panel under the notch. A 5 v 5 on the short phone, the tallest board, is 1051 × 433 against a room of 1051 × 472. Settings' sliders were a fixed width that, with the card's padding, was wider than the notch phone; the slider now takes the room that's left. The pause card with Settings open is 713 × 426 there.
+- **The elimination line clears the notch.** It was 12 pixels from the screen's right edge, so on the notch phone its last words sat under the cutout. It now ends at the safe area (on that phone, at x 783 of a safe area that ends at 791). The objective's line, which was 900 wide and centred on the whole screen, is narrowed to the same centred room, and a marker held to the screen's edge stops at the safe area too.
+
+A computer's cards, scoreboard and sliders are unchanged.
+
+![The summary on a 1920 × 1080 phone with the notch on the right: the card, the numbers and Retry, Level select and Main menu all on screen](phase-7/c11-summary-notch.jpg)
+
+![The same card for a capture-the-flag round on a 2400 × 1080 phone: the flag's line joins the numbers, and the buttons still sit on the card](phase-7/c11-summary-flag.jpg)
+
+![Once you're out: Next player and Skip to summary, with no key names, and the scoreboard held up over the round](phase-7/c11-watching-notch.jpg)
+
+![The scoreboard at the start of a round, clear of the notch: both sides, and the paint and air strip still in the corner](phase-7/c11-scores-notch.jpg)
+
+![A 5 v 5 on a 1600 × 720 phone, the shortest of the three: all ten names on the one card](phase-7/c11-scores-5v5.jpg)
+
+![The briefing on the notch phone: Start and Back at the top, the card inset from the right-hand notch, the rest a drag away](phase-7/c11-briefing-notch.jpg)
+
+### Measured
+
+Headless, and again drawn on the phone's renderer. The room is how wide and tall a centred card may be and still clear the safe area.
+
+| Phone | Summary | Scoreboard | Settings card |
+|---|---|---|---|
+| 1920 × 1080, notch on the right (room 713 × 472) | 660 × 286 | 713 × 271, a 2 v 2 | 713 × 426 |
+| 2400 × 1080, notch both sides (room 1049 × 471) | 660 × 311, with the flag | 1049 × 271 | 968 × 473 |
+| 1600 × 720, no notch (room 1051 × 472) | 660 × 311, a hold | 1051 × 433, a 5 v 5 | 968 × 425 |
+
+Each rectangle sat inside the safe area. The round tour fails if one doesn't, or if a label, a button or the chat's line names a key, or if the elimination line (or the objective's line) crosses the safe area. The touch demo, at its three shapes, fails if the board you get by holding SCORES sits outside the screen.
+
+The elimination line, measured on the three phones: 246 × 28 ending at x 783 (safe area ends at 791) on the notch phone; ending at 1111 of 1119 with the notches on both sides; ending at 1055 of 1067 on the short phone. The objective's line is narrowed only when the screen needs it: 713 wide, from 70 to 783, on the notch phone, and still the full 900 (136–1036, and 83–983) on the two wider ones.
+
+![An elimination on the notch phone, in a flag round: "You ▸ Badger · body · 6 m" in the top right, its end clear of the cutout, and "TAKE THEIR FLAG · YOURS IS HOME" centred under the clock, short of the notch on the right](phase-7/c11-feed-notch.jpg)
+
+### How to see it
+
+On a phone: play a team round, hold **SCORES**, open **Settings** from the pause menu, and when you're out use **Next player** and **Skip to summary**. The summary is the card at the end.
+
+The same pictures, from a computer:
+
+```bash
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --path game --rendering-method gl_compatibility \
+  --rendering-driver opengl3_es --resolution 1920x1080 res://scenes/Level.tscn -- \
+  --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art \
+  --mode=teams --size=2 --show-scoreboard --card-shots=/tmp/cards
+```
+
+`--screen=2400x1080 --dpi=400 --safe-area=110,0,110,50 --objective=flag` and
+`--screen=1600x720 --dpi=300 --size=5 --objective=hold` are the other two. Headless, the same commands print
+`ROUND CARDS` with each card's size and `SMOKE PASS round cards`.
+
+### Open questions (for a real phone)
+
+- Whether the summary's buttons are comfortable under a thumb. They're 44 of the interface's pixels tall, about 7 mm on these three screens. They fit; they haven't been tapped on glass.
+- Whether the notch clearance is enough. On the 1920 × 1080 shape the card ends about 8 interface pixels inside the safe area. A real cutout may want the card further in.
+- The briefing still scrolls (it's 900-odd pixels of text and the map). Start is on screen. Whether the rest being a drag away is what's wanted, or the briefing should be cut to one screen.
+- A 5 v 5 scoreboard on the short phone fills almost all of it (433 of 472). Whether the type is easy to read over a bright scene, or you'd rather it larger and scrolling.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -979,6 +1129,9 @@ In short, in the order it would be noticed:
 - that a call, the home button or the notifications pause your round, with the pause menu there when you're back
   (M7.13);
 - how much cooler and longer-lived the phone is in the menus and paused (M7.14);
+- what a tenth fewer draw calls is worth in frames a second (M7.15);
+- whether the summary's buttons are comfortable under a thumb, the notch clearance is enough, and a full scoreboard
+  is readable (M7.16; the cards fit, on the three shapes, which is as far as a measurement here goes);
 - how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
   cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer

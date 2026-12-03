@@ -147,9 +147,20 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   or not: a menu left alone, a round paused because a call came in. On a phone that's battery and heat for nothing.
   Now a still menu isn't drawn again, and a paused round is a picture under the pause menu.
 
+- **What a phone is asked to draw (M7.15, done for the buggies).** The phone's preset is held to 850 draw calls a
+  frame on the busiest place, and a team round there asked for 828 at its worst twentieth. Measuring what they went on
+  found the five buggies were a fifth of them: every wheel and damper its own draw, twice with shadows. Drawn four at
+  a time they're 80 fewer.
+
 - **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
   a buzz when you're put out, and a short light one when your ball puts someone else out.
+
+- **The round's cards on a phone (M7.16, done).** The summary was a desktop card, so on a phone its buttons sat below
+  the fold, and the briefing ran under a notch. The summary now fits the screen (the numbers four across, the buttons
+  in one row), the scoreboard and the settings card stay clear of a notch, and nothing you can see names a keyboard
+  key while you play by touch. The elimination line and the objective's words end at the safe area too, so a notch
+  doesn't cover the last of them.
 
 ## What can't be tested here
 

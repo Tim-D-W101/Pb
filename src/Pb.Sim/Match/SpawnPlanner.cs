@@ -265,10 +265,10 @@ public static class SpawnPlanner
                 var cover = new List<Candidate>();
                 for (int i = 0; i < _cover.Points.Count; i++)
                 {
-                    if (!_cover.Points[i].Stranded && Inside(_level.SpawnArea, _cover.Points[i].Position) &&
-                        Vector3.Distance(_cover.Points[i].Position, _you.Position) >= _rules.TeammateSpacing)
+                    Vector3 at = StartAt(i);
+                    if (!_cover.Points[i].Stranded && Inside(_level.SpawnArea, at) && Vector3.Distance(at, _you.Position) >= _rules.TeammateSpacing)
                     {
-                        cover.Add(new Candidate(_cover.Points[i].Position, null, i));
+                        cover.Add(new Candidate(at, null, i));
                     }
                 }
 
@@ -448,7 +448,7 @@ public static class SpawnPlanner
             return new OpponentSpawn
             {
                 Id = c.Key,
-                Position = point.Position,
+                Position = c.Position,
                 // Teammates face the way you do; others face the cover's face, the way it's meant to protect from.
                 Yaw = teammate ? _you.Yaw : MathF.Atan2(point.Normal.X, point.Normal.Z),
                 Roles = new[] { role },
@@ -467,9 +467,58 @@ public static class SpawnPlanner
             {
                 if (!_cover.Points[i].Stranded)
                 {
-                    yield return new Candidate(_cover.Points[i].Position, null, i);
+                    yield return new Candidate(StartAt(i), null, i);
                 }
             }
+        }
+
+        /// <summary>A stand-off shorter than this isn't worth moving for (m): under half a cell of the bots' grid.</summary>
+        private const float MinStandOff = 0.1f;
+
+        private Vector3[]? _startAt;
+        private bool[]? _startReady;
+
+        /// <summary>
+        /// Where someone dealt cover point <paramref name="index"/> starts: out from its face by the rules' stand-off
+        /// (half of it, a quarter, if that's all the room there is), on the nearest place of the bots' grid there: one
+        /// that's part of the ground the point is on, inside the place being played, with a clear walk back to the
+        /// point. The point itself is a body's width from the wall, for hiding behind it.
+        /// </summary>
+        private Vector3 StartAt(int index)
+        {
+            _startAt ??= new Vector3[_cover.Points.Count];
+            _startReady ??= new bool[_cover.Points.Count];
+            if (_startReady[index])
+            {
+                return _startAt[index];
+            }
+
+            CoverPoint point = _cover.Points[index];
+            Vector3 start = point.Position;
+            NavGrid grid = _cover.Grid;
+            NavParams nav = grid.Params;
+            int ground = grid.PieceAt(point.Position);
+            for (float off = _rules.CoverStandOff; off >= MinStandOff; off *= 0.5f)
+            {
+                int span = grid.SpanAt(point.Position + point.Normal * off);
+                if (span < 0)
+                {
+                    continue;
+                }
+
+                Vector3 to = grid.PositionOf(span);
+                if (grid.PieceAt(to) == ground && Vector3.Dot(to - point.Position, point.Normal) > 0f &&
+                    (_level.Place is not { Whole: false } place || place.Contains(to)) &&
+                    StandingRoom.At(_world, to, nav.AgentRadius, nav.AgentHeight, nav.StepHeight, out _) &&
+                    StandingRoom.Between(_world, point.Position, to, nav.AgentRadius, nav.AgentHeight, nav.StepHeight))
+                {
+                    start = to;
+                    break;
+                }
+            }
+
+            _startReady[index] = true;
+            return _startAt[index] = start;
         }
 
         /// <summary>

@@ -28,8 +28,9 @@
   "bufferedPulls": 1,
 
   // Muzzle position relative to the eye: [right, up, forward] in metres, for a right-shoulder
-  // hold. A shoulder swap mirrors it, and a lean carries it with the body.
-  "muzzleOffset_m": [0.13, -0.11, 0.55],
+  // hold. The front of the marker's hitbox (hitboxes.jsonc), where the drawn barrel ends.
+  // A shoulder swap mirrors it, and a lean carries it with the body.
+  "muzzleOffset_m": [0.22, -0.18, 0.82],
   // Muzzle-in-cover rule: if the barrel is behind a wall edge your eye can see past, the ball
   // breaks on that wall, as it would in real life. Swap shoulders to shoot round left-hand edges.
   "muzzleBlockedBreaks": true,

@@ -88,6 +88,9 @@ public sealed class CoverSet
 
     public IReadOnlyList<CoverPoint> Points => _points;
 
+    /// <summary>The grid the points stand on.</summary>
+    public NavGrid Grid { get; private init; } = null!;
+
     /// <summary>
     /// Generates the points. Cover counts as full where it hides a standing head
     /// (<paramref name="standEyeHeight"/>), as half where it hides a crouched one, and not at all lower
@@ -95,7 +98,7 @@ public sealed class CoverSet
     /// </summary>
     public static CoverSet Build(LevelLayout level, NavGrid grid, float standEyeHeight, float crouchEyeHeight)
     {
-        var set = new CoverSet { _standHead = standEyeHeight + HeadMargin, _crouchHead = crouchEyeHeight + HeadMargin };
+        var set = new CoverSet { Grid = grid, _standHead = standEyeHeight + HeadMargin, _crouchHead = crouchEyeHeight + HeadMargin };
         float radius = grid.Params.AgentRadius + Standoff;
         foreach (LevelPrimitive prim in level.Primitives)
         {

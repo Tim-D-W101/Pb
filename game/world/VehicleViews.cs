@@ -51,11 +51,18 @@ public partial class VehicleViews : Node3D
     private sealed class View
     {
         public required MeshInstance3D Body;
+
+        /// <summary>
+        /// Its four wheels drawn at once, and its four dampers (Phase 7). Each used to be a node and a mesh of its own:
+        /// sixteen draws a buggy for its wheels alone (two materials, four wheels, and again for their shadows) and as
+        /// many for its dampers, which with five buggies in a place was a fifth of everything a phone was asked to draw.
+        /// </summary>
+        public required MultiMesh Wheels, Dampers;
+
+        /// <summary>How long each back tyre has thrown nothing up (s): its sprays aren't drawn once what they threw has gone.</summary>
+        public readonly float[] Quiet = { 60f, 60f };
         public required AnimatableBody3D Wall;
         public required Node3D Steering;
-        public readonly Node3D[] Hubs = new Node3D[VehicleState.WheelCount];
-        public readonly Node3D[] Wheels = new Node3D[VehicleState.WheelCount];
-        public readonly MeshInstance3D[] Dampers = new MeshInstance3D[VehicleState.WheelCount];
         public readonly GpuParticles3D[] Dust = new GpuParticles3D[2];
         public readonly GpuParticles3D[] Bits = new GpuParticles3D[2];
         public readonly string[] Spray = { "-", "-" };
@@ -113,21 +120,31 @@ public partial class VehicleViews : Node3D
             });
             AddChild(wall);
             var steering = new Node3D { Name = "Steering", Transform = SteeringFrame(p) };
-            steering.AddChild(new MeshInstance3D { Name = "Wheel", Mesh = mesh.Steering, Layers = RenderLayer });
-            body.AddChild(steering);
-            var view = new View { Body = body, Wall = wall, Steering = steering };
-            for (int w = 0; w < VehicleState.WheelCount; w++)
+            // (The steering wheel is inside the cage, over the floor pan: no shadow of its own.)
+            steering.AddChild(new MeshInstance3D
             {
-                var hubNode = new Node3D { Name = $"Hub{w}", Position = WheelAt(p, w, p.StaticCompression) };
-                var wheel = new MeshInstance3D { Name = "Wheel", Mesh = mesh.Wheel, Layers = RenderLayer };
-                hubNode.AddChild(wheel);
-                body.AddChild(hubNode);
-                view.Hubs[w] = hubNode;
-                view.Wheels[w] = wheel;
-                var damper = new MeshInstance3D { Name = $"Damper{w}", Mesh = mesh.Damper, Layers = RenderLayer };
-                body.AddChild(damper);
-                view.Dampers[w] = damper;
-            }
+                Name = "Wheel", Mesh = mesh.Steering, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            body.AddChild(steering);
+            // Its wheels and its dampers, each four placed in the body's frame and drawn at once. Their box is where the
+            // wheels can be on their springs, so it needn't be worked out again every frame they turn.
+            var reach = new Godot.Aabb(new Vector3(-p.Width * 0.5f - 0.3f, -0.3f, -p.Wheelbase * 0.5f - p.WheelRadius - 0.2f),
+                new Vector3(p.Width + 0.6f, p.MountHeight + 0.9f, p.Wheelbase + 2f * p.WheelRadius + 0.4f));
+            var wheels = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh.Wheel, InstanceCount = VehicleState.WheelCount, CustomAabb = reach,
+            };
+            var dampers = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh.Damper, InstanceCount = VehicleState.WheelCount, CustomAabb = reach,
+            };
+            body.AddChild(new MultiMeshInstance3D { Name = "Wheels", Multimesh = wheels, Layers = RenderLayer });
+            // (A damper is a thin strut up under the arch: its shadow was never seen.)
+            body.AddChild(new MultiMeshInstance3D
+            {
+                Name = "Dampers", Multimesh = dampers, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
+            var view = new View { Body = body, Wall = wall, Steering = steering, Wheels = wheels, Dampers = dampers };
 
             for (int k = 0; k < 2; k++)
             {
@@ -142,7 +159,7 @@ public partial class VehicleViews : Node3D
 
         Capture();
         Capture();
-        Place(1f);
+        Place(1f, 0f);
     }
 
     public override void _ExitTree()
@@ -272,9 +289,9 @@ public partial class VehicleViews : Node3D
         return true;
     }
 
-    public override void _Process(double delta) => Place((float)Engine.GetPhysicsInterpolationFraction());
+    public override void _Process(double delta) => Place((float)Engine.GetPhysicsInterpolationFraction(), (float)delta);
 
-    private void Place(float alpha)
+    private void Place(float alpha, float dt)
     {
         if (_vehicles is null || _sim is null)
         {
@@ -305,17 +322,19 @@ public partial class VehicleViews : Node3D
                     contact = hit.Point.ToGodot();
                 }
 
+                // The wheel at its hub, steered if it's a front one, and turned: rolling forward (−Z) turns the top of the
+                // wheel ahead, a negative turn about +X.
                 Vector3 hubAt = WheelAt(p, w, pressed);
-                Node3D hub = view.Hubs[w];
-                hub.Position = hubAt;
-                hub.Rotation = new Vector3(0f, w < 2 ? v.Steer : 0f, 0f);
-                // Rolling forward (−Z) turns the top of the wheel ahead: a negative turn about +X.
                 float spin = Mathf.Lerp(view.PreviousSpin[w], view.Spin[w], alpha);
-                view.Wheels[w].Rotation = new Vector3(-spin, 0f, 0f);
-                PlaceDamper(view.Dampers[w], p, w, hubAt);
+                view.Wheels.SetInstanceTransform(w, new Transform3D(new Basis(Vector3.Up, w < 2 ? v.Steer : 0f) * new Basis(Vector3.Right, -spin), hubAt));
+                if (DamperFrame(p, w, hubAt) is { } strut)
+                {
+                    view.Dampers.SetInstanceTransform(w, strut);
+                }
+
                 if (w >= 2)
                 {
-                    Spray(view, w - 2, v, surface, contact, drawn.Basis, touching);
+                    Spray(view, w - 2, v, surface, contact, drawn.Basis, touching, dt);
                 }
             }
 
@@ -331,8 +350,11 @@ public partial class VehicleViews : Node3D
         return new Vector3(side * (p.Width * 0.5f - WheelWidth * 0.5f + 0.02f), p.MountHeight - (p.RestLength - pressed), (w < 2 ? -0.5f : 0.5f) * p.Wheelbase);
     }
 
-    /// <summary>A damper from under the wheel's arch down to its hub (a strut, stretched as the wheel drops).</summary>
-    private static void PlaceDamper(MeshInstance3D damper, VehicleParams p, int w, Vector3 hub)
+    /// <summary>
+    /// A damper's place in the body's frame, from under the wheel's arch down to its hub (a strut, stretched as the
+    /// wheel drops); null if the two meet.
+    /// </summary>
+    private static Transform3D? DamperFrame(VehicleParams p, int w, Vector3 hub)
     {
         float side = w % 2 == 0 ? -1f : 1f;
         var top = new Vector3(side * (p.Width * 0.5f - 0.36f), p.MountHeight + 0.24f, hub.Z + (w < 2 ? 0.06f : -0.06f));
@@ -341,20 +363,20 @@ public partial class VehicleViews : Node3D
         float length = along.Length();
         if (length < 1e-3f)
         {
-            return;
+            return null;
         }
 
         Vector3 y = along / length;
         Vector3 x = Mathf.Abs(y.Dot(Vector3.Forward)) < 0.9f ? y.Cross(Vector3.Forward).Normalized() : y.Cross(Vector3.Right).Normalized();
         Vector3 z = x.Cross(y);
-        damper.Transform = new Transform3D(new Basis(x, y * length, z), (top + bottom) * 0.5f);
+        return new Transform3D(new Basis(x, y * length, z), (top + bottom) * 0.5f);
     }
 
     /// <summary>
     /// What back tyre <paramref name="k"/> throws up this frame: dust off dry loose ground as it rolls, and whatever the
     /// ground is (dust, grass, mud, rubber smoke) as it scrubs.
     /// </summary>
-    private void Spray(View view, int k, VehicleState v, SurfaceId surface, Vector3 contact, Basis basis, bool touching)
+    private void Spray(View view, int k, VehicleState v, SurfaceId surface, Vector3 contact, Basis basis, bool touching, float dt)
     {
         GpuParticles3D dust = view.Dust[k], bits = view.Bits[k];
         string name = touching && surface.Value < _sim!.Config.Surfaces.Count ? _sim.Config.Surfaces.Names[surface.Value] : "";
@@ -384,6 +406,10 @@ public partial class VehicleViews : Node3D
         bits.GlobalTransform = at;
         dust.AmountRatio = Mathf.Clamp(d, 0f, 1f);
         bits.AmountRatio = Mathf.Clamp(b, 0f, 1f);
+        // A tyre that has thrown nothing up for as long as a puff lasts has nothing in the air: its sprays aren't drawn
+        // (a parked buggy's four were, each a draw of nothing).
+        view.Quiet[k] = d > 0f || b > 0f ? 0f : view.Quiet[k] + dt;
+        dust.Visible = bits.Visible = view.Quiet[k] <= _def.SprayLifetime_s + 0.25f;
     }
 
     /// <summary>A spray of soft puffs (dust, smoke) or small bits (stones, grass, mud) thrown up and back off a tyre.</summary>

@@ -2432,6 +2432,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         records.Add(new RoundResult(_entry.Id, _mode.Id, _tier.Id, _match.Outcome, _match.Elapsed, you.Shots, you.Hits,
             you.Eliminations, RecordBook.IdOf(_match.Setup.Objective), _level.Place?.Id ?? RecordBook.WholeArea));
         Profile.Save(records);
+        // A circuit round, at the same moment: a win of the open stop of that run, and nothing else. A game with
+        // others never gets here (_counts is false), and free play has no stop id.
+        if (GameSession.StopId is { } stop)
+        {
+            JourneyProgress.Note(_data.Journey, stop, GameSession.JourneySolo, _match.OutcomeFor(_player.State.Team).IsWin());
+        }
     }
 
     /// <summary>The bot match is over: report how it went, pass if nothing went wrong on the way.</summary>
@@ -2652,6 +2658,11 @@ public partial class LevelMain : Node3D, ISimEventListener
             note = SummaryNote(over);
             _summaryLobby = session.LobbyVersion;
         }
+        else if (GameSession.StopId is not null)
+        {
+            // Next only on a win, and only when the run still has a stop open. A loss (and the last stop) offers Again.
+            actions = CircuitActions(over, outcome);
+        }
 
         ShowOverlay(RoundScreens.Summary(_round, _match, _match.StatsFor(you.Id)!, facts,
             retry: Restart,
@@ -2718,6 +2729,46 @@ public partial class LevelMain : Node3D, ISimEventListener
             ObjectiveKind.Escort => ("VIP", o.Done ? $"out through {o.Level.Exits[o.ExitUsed].Name}" : o.VipOut ? "put out" : "didn't get out"),
             _ => ("Case", o.Done ? $"out through {o.Level.Exits[o.ExitUsed].Name}" : o.Carrier >= 0 ? "carried, not out" : o.CaseMoved ? "dropped" : "not found"),
         };
+    }
+
+    /// <summary>Next when the run has a stop still to open, otherwise Again, and Back to the list either way.</summary>
+    private (string, Action)[] CircuitActions(bool over, RoundOutcome outcome)
+    {
+        var actions = new List<(string, Action)>();
+        if (over && outcome.IsWin() && NextOpen() is { } next)
+        {
+            actions.Add(("Next", () => GoToStop(next)));
+        }
+        else
+        {
+            actions.Add(("Again", Restart));
+        }
+
+        actions.Add(("Back", BackToCircuit));
+        return actions.ToArray();
+    }
+
+    /// <summary>The open stop of this run, after the round's win has already been written.</summary>
+    private JourneyStop? NextOpen()
+    {
+        JourneySave save = JourneyProgress.Load();
+        _data.Journey.Clean(save);
+        IReadOnlyList<string> cleared = GameSession.JourneySolo ? save.Runs.Solo.Cleared : save.Runs.Teams.Cleared;
+        return _data.Journey.Open(cleared);
+    }
+
+    private void GoToStop(JourneyStop stop)
+    {
+        CircuitLaunch.Round round = CircuitLaunch.Apply(_data, stop, GameSession.JourneySolo);
+        CircuitLaunch.Remember(_data, round);
+        LoadingCard.Next = LoadingCard.What.Of(round.Entry, round.Place, CircuitLaunch.Line(round));
+        GetTree().ReloadCurrentScene();
+    }
+
+    private void BackToCircuit()
+    {
+        GameSession.ReturnTo = "circuit";
+        GetTree().ChangeSceneToFile(GameSession.MainScene);
     }
 
     private void BackToLevelSelect()

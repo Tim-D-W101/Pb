@@ -2084,6 +2084,15 @@ public sealed class CharactersDef : IValidatable
 
     public float ArmbandGap_m { get; set; }
 
+    /// <summary>A dark gaiter over the generated neck, which is a thin pale strip between the mask and the collar: its radius where the neck can't be measured, the room it leaves outside the mesh, its length, and its colour.</summary>
+    public float GaiterRadius_m { get; set; }
+
+    public float GaiterGap_m { get; set; }
+
+    public float GaiterLength_m { get; set; }
+
+    public string GaiterColor { get; set; } = "#241f1c";
+
     /// <summary>How far a ball hitting a body at full speed turns its upper body away (degrees; slower balls less).</summary>
     public float Flinch_deg { get; set; }
 
@@ -2204,6 +2213,13 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(ArmbandRadius_m), ArmbandRadius_m, 0.01, 0.3);
         v.InRange(nameof(ArmbandWidth_m), ArmbandWidth_m, 0.01, 0.5);
         v.InRange(nameof(ArmbandGap_m), ArmbandGap_m, 0, 0.05);
+        v.InRange(nameof(GaiterRadius_m), GaiterRadius_m, 0.03, 0.14);
+        v.InRange(nameof(GaiterGap_m), GaiterGap_m, 0, 0.03);
+        v.InRange(nameof(GaiterLength_m), GaiterLength_m, 0.02, 0.12);
+        if (!Godot.Color.HtmlIsValid(GaiterColor))
+        {
+            v.Error(nameof(GaiterColor), $"'{GaiterColor}' is not a valid colour");
+        }
         v.InRange(nameof(Flinch_deg), Flinch_deg, 0, 30);
         v.InRange(nameof(Breath_deg), Breath_deg, 0, 5);
         v.InRange(nameof(BreathRest_hz), BreathRest_hz, 0.05, 2);
@@ -3212,7 +3228,7 @@ public sealed class IncomingArcsDef : IValidatable
 
 /// <summary>
 /// The hit markers round the crosshair: how long one shows, its size, how big it starts (it settles to its size), its
-/// stroke; the line under the crosshair after a put-out (how long); and the colours for a put-out, a ball that bounced off
+/// stroke; the line under the crosshair after a put-out (how long, and how far below the middle); and the colours for a put-out, a ball that bounced off
 /// (it doesn't count), a teammate put out and a target on the training ground.
 /// </summary>
 public sealed class HitMarkersDef : IValidatable
@@ -3226,6 +3242,9 @@ public sealed class HitMarkersDef : IValidatable
     public float Thickness_px { get; set; }
 
     public float LineTime_s { get; set; }
+
+    /// <summary>How far under the crosshair the put-out's line starts (px). Clear of where the subtitles sit.</summary>
+    public float LineBelow_px { get; set; }
 
     public string OutColor { get; set; } = "";
 
@@ -3242,6 +3261,7 @@ public sealed class HitMarkersDef : IValidatable
         v.InRange(nameof(Pop), Pop, 1, 4);
         v.InRange(nameof(Thickness_px), Thickness_px, 0.5, 12);
         v.InRange(nameof(LineTime_s), LineTime_s, 0.2, 10);
+        v.InRange(nameof(LineBelow_px), LineBelow_px, 8, 80);
         FeedbackDef.Colour(v, nameof(OutColor), OutColor);
         FeedbackDef.Colour(v, nameof(BounceColor), BounceColor);
         FeedbackDef.Colour(v, nameof(TeammateColor), TeammateColor);

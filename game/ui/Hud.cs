@@ -273,7 +273,20 @@ public partial class Hud : CanvasLayer, ISimEventListener
         float under = compact && _topBar is not null ? _topBar.Bottom : 0f;
         if (_feed is not null)
         {
-            Place(_feed, Control.LayoutPreset.TopRight, compact ? new Vector2(-12f, under + 14f) : new Vector2(-24, 64), Vector2.Zero);
+            // Top right, growing left. On a phone the right-hand edge is the safe area's: a notch there used to cover
+            // the end of "Magpie ▸ You · mask · 18 m".
+            float fromRight = 24f;
+            float fromTop = 64f;
+            if (compact)
+            {
+                fromRight = 12f;
+                fromTop = under + 14f;
+                Rect2 safe = TouchUi.SafeArea(GetWindow());
+                fromRight = Math.Max(fromRight, TouchUi.Screen.X - safe.End.X + 8f);
+                fromTop = Math.Max(fromTop, safe.Position.Y + 4f);
+            }
+
+            Place(_feed, Control.LayoutPreset.TopRight, new Vector2(-fromRight, fromTop), Vector2.Zero);
         }
 
         if (_subtitles is not null)
@@ -703,6 +716,21 @@ public partial class Hud : CanvasLayer, ISimEventListener
             _hint.SelfModulate = new Color(1f, 1f, 1f, (float)Math.Clamp(_hintTimer, 0.0, 1.0));
         }
 
+        // The scoreboard is translucent, so the put-out's line and the subtitles used to read through it. The kill
+        // feed, up in the corner, stays. With the board down, the line still gives way if it would cross the subtitles.
+        bool board = GetTree().Root.FindChild("Scoreboard", true, false) is CanvasItem scores && scores.IsVisibleInTree();
+        if (_subtitles is not null)
+        {
+            _subtitles.Visible = !board;
+        }
+
+        Rect2? yield = board ? new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size) : null;
+        if (!board && _subtitles is not null && _subtitles.GetChildCount() > 0)
+        {
+            yield = _subtitles.GetGlobalRect();
+        }
+
+        _markers.YieldTo = yield;
         _arc.Text = _arcSummary();
         _uiTimer -= delta;
         if (_uiTimer > 0)

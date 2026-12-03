@@ -78,18 +78,37 @@ public static class RoundScreens
         string? waiting = null, PlayerState? you = null, Func<int, string?>? nameOf = null)
     {
         TierDef tier = round.Tier;
-        VBoxContainer column = UiKit.Column(12);
-        column.AddChild(UiKit.Body("BRIEFING", 18, UiKit.Accent));
-        column.AddChild(UiKit.Title(round.Level.DisplayName, 44));
+        bool phone = TouchUi.Phone;
+        VBoxContainer column = UiKit.Column(phone ? 8 : 12);
+        column.AddChild(UiKit.Body("BRIEFING", phone ? 16 : 18, UiKit.Accent));
+        Label placeName = UiKit.Title(round.Level.DisplayName, phone ? 32 : 44);
+        column.AddChild(placeName);
+        Label? partName = null;
         if (round.Place is { } place)
         {
-            column.AddChild(UiKit.Title(place.DisplayName, 30, UiKit.Accent));
+            partName = UiKit.Title(place.DisplayName, phone ? 24 : 30, UiKit.Accent);
+            column.AddChild(partName);
         }
 
-        column.AddChild(UiKit.Body($"{round.Line} · {Clock(tier.TimeLimit_s)} on the clock", 22, UiKit.Dim));
+        Label clock = UiKit.Body($"{round.Line} · {Clock(tier.TimeLimit_s)} on the clock", phone ? 18 : 22, UiKit.Dim, wrap: phone);
+        column.AddChild(clock);
         int buttonsAt = column.GetChildCount();
-        // On a phone the text is as wide as the screen leaves it, with the plan below.
-        float text = Math.Min(720f, TouchUi.Room(800f, TouchUi.PanelPadding));
+        // On a phone the text is as wide as a card that clears a notch, with the plan below.
+        float text = phone
+            ? Math.Max(240f, TouchUi.CardWidth(760f) - TouchUi.PanelPadding)
+            : Math.Min(720f, TouchUi.Room(800f, TouchUi.PanelPadding));
+        if (phone)
+        {
+            placeName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            placeName.CustomMinimumSize = new Vector2(text, 0);
+            if (partName is not null)
+            {
+                partName.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                partName.CustomMinimumSize = new Vector2(text, 0);
+            }
+
+            clock.CustomMinimumSize = new Vector2(text, 0);
+        }
         Label description = UiKit.Body(round.Place?.Description ?? round.Level.Description, 19, UiKit.Text, wrap: true);
         description.CustomMinimumSize = new Vector2(text, 0);
         column.AddChild(description);
@@ -129,7 +148,19 @@ public static class RoundScreens
             buttons.AddChild(status);
         }
 
-        Button leave = UiKit.Button(waiting is null ? "Back" : "Leave", back, 200);
+        Button leave = UiKit.Button(waiting is null ? "Back" : "Leave", back, phone ? 0 : 200);
+        if (phone)
+        {
+            // Share the card's width: a fixed 240 + 200 would push a notched screen's card into the camera hole.
+            if (go is not null)
+            {
+                go.CustomMinimumSize = new Vector2(0f, 46f);
+            }
+
+            leave.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            leave.CustomMinimumSize = new Vector2(0f, 46f);
+        }
+
         buttons.AddChild(leave);
         column.AddChild(buttons);
         if (TouchUi.Phone)
@@ -139,8 +170,8 @@ public static class RoundScreens
         }
 
         Control content = column;
-        float width = TouchUi.Room(800f);
-        if (map is not null && TouchUi.Phone)
+        float width = phone ? text + TouchUi.PanelPadding : TouchUi.Room(800f);
+        if (map is not null && phone)
         {
             column.AddChild(map);
             map.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
@@ -155,7 +186,9 @@ public static class RoundScreens
             width += map.CustomMinimumSize.X + 24f;
         }
 
-        Control overlay = UiKit.Overlay(UiKit.Panel(content, width), dim: 0.35f);
+        PanelContainer briefing = UiKit.Panel(content, width);
+        briefing.Name = "Briefing";
+        Control overlay = UiKit.Overlay(briefing, dim: 0.35f);
         // Waiting for others, nothing has the focus: a press of Space or Enter mustn't leave the game.
         go?.CallDeferred(Control.MethodName.GrabFocus);
         return overlay;
@@ -277,18 +310,33 @@ public static class RoundScreens
     {
         (string title, Color colour, string line) = Verdict(round.Mode, facts.Outcome, facts);
 
-        VBoxContainer column = UiKit.Column(12);
-        column.AddChild(UiKit.Body($"{round.Where} · {round.Line}", 20, UiKit.Dim));
-        column.AddChild(UiKit.Title(title, 56, colour));
-        Label said = UiKit.Body(line, 20, UiKit.Text, wrap: true);
-        said.CustomMinimumSize = new Vector2(580, 0);
+        // A phone's screen is about 480 of the interface's pixels tall once the interface is drawn big enough to tap, so
+        // the desktop's 56-point headline and eight rows don't fit: the buttons sat below the fold. The phone's card is
+        // shorter, and no wider than one centred clear of a notch.
+        bool phone = TouchUi.Phone;
+        float textWidth = phone ? Math.Max(240f, TouchUi.CardWidth(660f) - TouchUi.PanelPadding) : 580f;
+        VBoxContainer column = UiKit.Column(phone ? 6 : 12);
+        Label where = UiKit.Body($"{round.Where} · {round.Line}", phone ? 16 : 20, UiKit.Dim, wrap: phone);
+        if (phone)
+        {
+            where.CustomMinimumSize = new Vector2(textWidth, 0);
+        }
+
+        column.AddChild(where);
+        Label heading = UiKit.Title(title, phone ? 32 : 56, colour);
+        if (phone)
+        {
+            heading.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            heading.CustomMinimumSize = new Vector2(textWidth, 0);
+        }
+
+        column.AddChild(heading);
+        Label said = UiKit.Body(line, phone ? 16 : 20, UiKit.Text, wrap: true);
+        said.CustomMinimumSize = new Vector2(textWidth, 0);
         column.AddChild(said);
 
         column.AddChild(new HSeparator());
 
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 40);
-        grid.AddThemeConstantOverride("v_separation", 8);
         var rows = new List<(string, string)>();
         if (round.Mode.Kind == MatchModeKind.FreeForAll && facts.Placing > 0)
         {
@@ -306,35 +354,79 @@ public static class RoundScreens
         rows.Add(("Hits", you.Hits.ToString()));
         rows.Add(("Accuracy", you.Shots > 0 ? $"{you.Accuracy * 100:0}%" : "–"));
         rows.Add(("Pickups", you.Pickups.ToString()));
+        column.AddChild(phone ? PhoneStats(rows, textWidth) : DesktopStats(rows));
+        if (note is not null)
+        {
+            Label status = UiKit.Body(note, phone ? 15 : 18, UiKit.Dim, wrap: true);
+            status.Name = "Status";
+            status.CustomMinimumSize = new Vector2(textWidth, 0);
+            column.AddChild(status);
+        }
+
+        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, phone ? 4 : 8) });
+        IReadOnlyList<(string Text, Action Act)> choices = actions ?? new (string, Action)[] { ("Retry", retry), ("Level select", levelSelect), ("Main menu", mainMenu) };
+        HBoxContainer buttons = UiKit.Row(phone ? 8 : 12);
+        Button? first = null;
+        float buttonWidth = phone ? 0f : 200f;
+        foreach ((string text, Action act) in choices)
+        {
+            // On a phone the buttons share the card's width and clip rather than widen it past the screen.
+            Button b = UiKit.Button(text, act, (int)buttonWidth);
+            if (phone)
+            {
+                b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                b.CustomMinimumSize = new Vector2(0f, 44f);
+                b.AddThemeFontSizeOverride("font_size", 16);
+                b.ClipText = true;
+            }
+
+            first ??= b;
+            buttons.AddChild(b);
+        }
+
+        column.AddChild(buttons);
+        PanelContainer card = UiKit.Panel(column, phone ? textWidth + TouchUi.PanelPadding : 660f);
+        card.Name = "Summary";
+        Control overlay = UiKit.Overlay(card);
+        first?.CallDeferred(Control.MethodName.GrabFocus);
+        return overlay;
+    }
+
+    /// <summary>The desktop's two columns: a name, then its figure.</summary>
+    private static GridContainer DesktopStats(List<(string Name, string Value)> rows)
+    {
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 40);
+        grid.AddThemeConstantOverride("v_separation", 8);
         foreach ((string name, string value) in rows)
         {
             grid.AddChild(UiKit.Body(name, 22, UiKit.Dim));
             grid.AddChild(UiKit.Body(value, 22));
         }
 
-        column.AddChild(grid);
-        if (note is not null)
+        return grid;
+    }
+
+    /// <summary>Two pairs to a row, so eight figures take four lines instead of eight.</summary>
+    private static GridContainer PhoneStats(List<(string Name, string Value)> rows, float width)
+    {
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 2);
+        float pair = (width - 10f) * 0.5f;
+        float nameW = MathF.Round(pair * 0.46f);
+        float valueW = pair - nameW - 10f;
+        foreach ((string name, string value) in rows)
         {
-            Label status = UiKit.Body(note, 18, UiKit.Dim, wrap: true);
-            status.Name = "Status";
-            status.CustomMinimumSize = new Vector2(580, 0);
-            column.AddChild(status);
+            Label n = UiKit.Body(name, 16, UiKit.Dim);
+            n.CustomMinimumSize = new Vector2(nameW, 0f);
+            Label v = UiKit.Body(value, 16, wrap: true);
+            v.CustomMinimumSize = new Vector2(valueW, 0f);
+            grid.AddChild(n);
+            grid.AddChild(v);
         }
 
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
-        HBoxContainer buttons = UiKit.Row(12);
-        Button? first = null;
-        foreach ((string text, Action act) in actions ?? new (string, Action)[] { ("Retry", retry), ("Level select", levelSelect), ("Main menu", mainMenu) })
-        {
-            Button b = UiKit.Button(text, act, 200);
-            first ??= b;
-            buttons.AddChild(b);
-        }
-
-        column.AddChild(buttons);
-        Control overlay = UiKit.Overlay(UiKit.Panel(column, 660f));
-        first?.CallDeferred(Control.MethodName.GrabFocus);
-        return overlay;
+        return grid;
     }
 
     /// <summary>The summary's headline, its colour, and a line saying what happened.</summary>

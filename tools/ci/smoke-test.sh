@@ -33,6 +33,9 @@
 #          fps. Every bot match also fails if your bot was put out by a ball and the hit moment didn't play.
 #   splat  (--splat-demo): shots at a wall at a glance and square on; fails unless they break on it, the glancing ones
 #          streak and a splat is placed for each (drawn, it also looks for them on the screen)
+#   objective-flag, objective-escort (--objective-demo): their flag on the Rail Yard and your VIP in the Hospital Wing,
+#          looked at from close by; fails if there's nowhere to stand with a clear view of them (a flag in a wagon's bed,
+#          a VIP nose to a wall)
 #   duel   (--duel-demo): you put an opponent out, then paint comes at you (past your head, breaking close by, on your
 #          mask); fails unless each shows its incoming-fire arc (drawn, it also looks for each on the screen)
 #   touch  (Phase 6, --touch-demo): a round on Thornwick Woods played by simulated fingers on a phone's screen (2400 x 1080
@@ -64,6 +67,13 @@
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
 #          than the phone, its buttons can't be reached, a tap or a drag (to scroll) doesn't do its job, or a phone's
 #          menus are set to be drawn every frame (the touch demo checks the same of a paused round)
+#   cards  (Phase 7, --round-tour --touch): the round's cards at the three phone shapes. The summary must fit a card
+#          centred clear of a notch, Start is on screen, and no keyboard key name shows on the briefing, the pause
+#          settings, the spectator bar, the summary or the chat's line, and the pause menu's card (settings open) is no
+#          wider than that centred safe area. The elimination line and the objective's line must clear the notch too.
+#          The scoreboard is held up (--show-scoreboard)
+#          and must sit in that same centred safe area; the put-out's other line and the subtitles stay off it (the
+#          card is translucent). The short phone runs a 5 v 5, the tallest board
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail
@@ -121,6 +131,8 @@ run match-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art 
 run match-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort
 run match-rail-yard-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=flag --level=rail_yard
 run match-hospital-wing-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort --level=hospital_wing
+run objective-flag res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=flag --level=rail_yard
+run objective-escort res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=escort --level=hospital_wing
 run level-thornwick-woods res://scenes/Level.tscn -- "--smoke-test=$level_ticks" --level=thornwick_woods
 run match-thornwick-woods res://scenes/Level.tscn -- --bot-match --time-limit=180 --no-art --mode=teams --size=4 --level=thornwick_woods --min-drives=1
 run match-thornwick-woods-flag res://scenes/Level.tscn -- --bot-match --time-limit=240 --no-art --mode=teams --size=4 --objective=flag --level=thornwick_woods --seed=7 --min-drives=1
@@ -147,5 +159,16 @@ run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
+# The circuit's list: ten stops, and Start inside the safe area, on the three phones from the playthrough.
+run circuit-notch res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
+run circuit-wide res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50
+run circuit-short res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=300 --screen=1600x720
+run cards-notch res://scenes/Level.tscn -- --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art --mode=teams --size=2 --show-scoreboard
+run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=teams --size=2 --objective=flag --show-scoreboard
+run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard
+# The two that used to quit at the duel's report, before the summary: a free-for-all in the cold store (the
+# flyby and the mask shot hit a wall) and a 5 v 5 hold on the short phone in the hospital (nobody out in the open).
+run cards-ffa res://scenes/Level.tscn -- --round-tour --no-art --mode=ffa --size=4 --level=cold_store
+run cards-hospital res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=300 --screen=1600x720 --mode=teams --size=5 --objective=hold --level=hospital_wing
 run art res://tools/ArtImport.tscn -- --selftest
 exit "$failed"

@@ -37,6 +37,7 @@ public partial class GaitDemo : Node, ICommandSource
         new("stand", 1.5f, 0f, 0f, InputButtons.None),
         new("turn left", 1.6f, 0f, 0f, InputButtons.None, TurnDeg: 120f),
         new("turn right", 1.6f, 0f, 0f, InputButtons.None, TurnDeg: -120f),
+        new("marker up", 1.4f, 0f, 0f, InputButtons.None, MarkerUp: true),
         new("look round", 6f, 0f, 0f, InputButtons.None, Look: true),
     };
 
@@ -167,14 +168,17 @@ public partial class GaitDemo : Node, ICommandSource
             {
                 CharacterPoser poser = model.Poser;
                 float slide = poser.CheckDown > 0f ? poser.CheckSlide / poser.CheckDown : 0f;
-                Check(_moves[_measured].Name, slide, _jerk, _changeJerk, poser.CheckHandMiss, poser.CheckMiss);
+                Check(_moves[_measured].Name, slide, _jerk, _changeJerk, poser.CheckHandMiss, poser.CheckMiss, poser.GunHandGap, poser.GunChestClear);
                 GD.Print($"GAIT DEMO   {_moves[_measured].Name}: {_steps / Mathf.Max(_time - _settledAt, 0.01f):0.0} steps/s, feet slide {slide:0.000} m/s while down, " +
                          $"hips {_hipsLow:0.00}–{_hipsHigh:0.00} m up, ankles up to {poser.CheckMiss * 100f:0.0} cm off their marks, " +
                          $"head/hands/hips jump up to {_jump * 100f:0.0} cm a frame, jerk up to {_jerk * 100f:0.0} cm ({_jerkBone}), " +
                          $"{_changeJerk * 100f:0.0} cm going into it ({_changeAt}), wrists up to {poser.CheckHandMiss * 100f:0.0} cm off the marker, " +
+                         $"a hand up to {poser.GunHandGap * 100f:0.0} cm from the marker, the marker {poser.GunChestClear * 100f:0.0} cm off the spine, " +
                          $"feet held up to {poser.CheckLock * 100f:0.0} cm off their clips' paths, {poser.StandingSteps - _standingSteps} steps standing");
                 _standingSteps = poser.StandingSteps;
                 poser.CheckSlide = poser.CheckDown = poser.CheckMiss = poser.CheckHandMiss = poser.CheckLock = 0f;
+                poser.GunHandGap = 0f;
+                poser.GunChestClear = 1f;
             }
 
             _measured = _current;
@@ -188,11 +192,15 @@ public partial class GaitDemo : Node, ICommandSource
 
         float floor = _walker.State.Position.Y;
         _time += delta;
+        model.Poser.MeasureGun = true;
         _frameTime = delta;
         if (_time - delta < Settle && _time >= Settle)
         {
-            // Measured once the move has settled in (not the start, the turn or the stop).
+            // Measured once the move has settled in (not the start, the turn or the stop). The marker coming up
+            // spends the first part of its move on the way, so that part isn't the hold.
             model.Poser.CheckSlide = model.Poser.CheckDown = model.Poser.CheckMiss = model.Poser.CheckHandMiss = model.Poser.CheckLock = 0f;
+            model.Poser.GunHandGap = 0f;
+            model.Poser.GunChestClear = 1f;
             _steps = 0;
             _settledAt = _time;
         }
@@ -309,6 +317,8 @@ public partial class GaitDemo : Node, ICommandSource
         }
 
         Move move = _moves[index];
+        // Hit: the marker comes up in the trigger hand. The pilot keeps them there for the move.
+        me.Alive = !move.MarkerUp;
         // Looking round, the head turns to each look in turn at a bot's pace (brain.jsonc "headTurnSpeed_degps").
         float look = 0f;
         if (move.Look)
@@ -331,8 +341,12 @@ public partial class GaitDemo : Node, ICommandSource
 
     // The gait check's limits (--gait-check): a planted foot's slide (m/s), the head's and hands' jerk in a move and going
     // into it from the last (m, a frame: at 30 fps and above; below that, plus what the body's own smooth motion changes
-    // a frame by, CharactersDef.FrameLimit), how far a wrist is from its grip and an ankle from its mark (m).
-    private const float MaxSlide = 0.3f, MaxJerk = 0.025f, MaxChange = 0.04f, MaxWristMiss = 0.01f, MaxAnkleMiss = 0.03f;
+    // a frame by, CharactersDef.FrameLimit), how far a wrist is from its grip and an ankle from its mark (m). A turned
+    // torso leaves a wrist short of the authored point (the arm only reaches so far); a hand further than MaxGunGap
+    // from the marker's mesh has let go of it, and a marker vertex closer than ChestRadius to the spine, at chest
+    // height, is inside the torso.
+    private const float MaxSlide = 0.3f, MaxJerk = 0.025f, MaxChange = 0.04f, MaxWristMiss = 0.09f, MaxAnkleMiss = 0.03f;
+    private const float MaxGunGap = 0.08f, ChestRadius = 0.10f;
 
     /// <summary>The characters' look (for the check's limits at low frame rates).</summary>
     public CharactersDef? Look { get; set; }
@@ -341,15 +355,28 @@ public partial class GaitDemo : Node, ICommandSource
     private readonly List<string> _failures = new();
     private int _checked;
 
-    private void Check(string move, float slide, float jerk, float change, float wrist, float ankle)
+    private void Check(string move, float slide, float jerk, float change, float wrist, float ankle, float gunGap, float gunInChest)
     {
         _checked++;
+        // Out, the marker is up in the trigger hand and the other hand is meant to leave it: only the gun is checked.
+        if (move == "marker up")
+        {
+            float upGap = Look?.FrameLimit(MaxGunGap, _frameTime) ?? MaxGunGap;
+            Fail(gunGap > upGap, $"{move}: the trigger hand {gunGap * 100f:0.0} cm from the marker (limit {upGap * 100f:0.0})");
+            Fail(gunInChest < ChestRadius, $"{move}: the marker comes within {gunInChest * 100f:0.0} cm of the spine");
+            return;
+        }
+
         Fail(slide > MaxSlide, $"{move}: feet slide {slide:0.000} m/s");
         float maxJerk = Look?.FrameLimit(MaxJerk, _frameTime) ?? MaxJerk, maxChange = Look?.FrameLimit(MaxChange, _frameTime) ?? MaxChange;
+        // At a low frame rate a hand can be a frame behind the marker. The gap allowed grows the same way the jerk does.
+        float gunGapLimit = Look?.FrameLimit(MaxGunGap, _frameTime) ?? MaxGunGap;
         Fail(jerk > maxJerk, $"{move}: jerk {jerk * 100f:0.0} cm (limit {maxJerk * 100f:0.0})");
         Fail(change > maxChange, $"{move}: {change * 100f:0.0} cm going into it (limit {maxChange * 100f:0.0})");
         Fail(wrist > MaxWristMiss, $"{move}: a wrist {wrist * 100f:0.0} cm off its grip");
         Fail(ankle > MaxAnkleMiss, $"{move}: an ankle {ankle * 100f:0.0} cm off its mark");
+        Fail(gunGap > gunGapLimit, $"{move}: a hand {gunGap * 100f:0.0} cm from the marker (limit {gunGapLimit * 100f:0.0})");
+        Fail(gunInChest < ChestRadius, $"{move}: the marker comes within {gunInChest * 100f:0.0} cm of the spine (chest is {ChestRadius * 100f:0.0})");
     }
 
     private void Fail(bool failed, string what)
@@ -416,5 +443,5 @@ public partial class GaitDemo : Node, ICommandSource
 
     /// <summary>One move: how long, the stick (right and forward), the buttons, whether it turns round first, and whether it's the look round.</summary>
     private readonly record struct Move(string Name, float Seconds, float Right, float Forward, InputButtons Buttons, bool Turn = false, bool Look = false,
-        float TurnDeg = 0f);
+        float TurnDeg = 0f, bool MarkerUp = false);
 }

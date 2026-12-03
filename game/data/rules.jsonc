@@ -97,6 +97,10 @@
     "teammatesWithin_m": 12,
     "teammateSpacing_m": 3,
     "teamSpread_m": 25,
+    // A start dealt from a cover point stands this much further out from the cover's face than the point itself,
+    // where there's floor and room for it. The point is a body's width from the wall, for hiding behind it; started
+    // there, a teammate facing your way stood nose to the brick with their shoulders in it.
+    "coverStandOff_m": 0.6,
     // With an objective you come in at one of the level's player spawns at least minDistanceFromYou_m plus this from
     // it (the farthest if none is), so its guards can start by it out of your way.
     "objectiveClearance_m": 10,
@@ -213,6 +217,12 @@
       "pickupRadius_m": 1.2,
       "captureRadius_m": 3,
       "carrierCanSprint": false,
+      // The flag doesn't stand on that start itself, where someone is standing, often against a wagon or a wall: it
+      // stands baseStandOff_m from it, on the first side (beside whoever starts there, then behind them, in front last)
+      // with floor under it and baseClearance_m of room all round; nearer, then with only a body's room, in a corridor
+      // or a room's corner, if that's all there is. With nowhere at all, it stays on the start.
+      "baseStandOff_m": 2.0,
+      "baseClearance_m": 0.7,
       // Hit while carrying it, the carrier drops it where they fell: its own side touching it sends it home at once
       // (returnOnTouch), and left lying it goes home by itself after returnAfter_s (0: never); the other side can pick
       // it up again. With needOwnFlagHome you can only capture theirs while yours is at home.

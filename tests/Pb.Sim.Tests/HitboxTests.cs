@@ -34,7 +34,7 @@ public class HitboxTests
         Assert.Equal(HitboxPart.Legs, FromTheFront(sim, 0f, 0.5f));
         Assert.Equal(HitboxPart.Torso, FromTheFront(sim, 0f, 1.15f));
         Assert.Equal(HitboxPart.Mask, FromTheFront(sim, 0f, 1.58f));
-        Assert.Equal(HitboxPart.Marker, FromTheFront(sim, 0.13f, 1.45f));
+        Assert.Equal(HitboxPart.Marker, FromTheFront(sim, 0.22f, 1.45f));
         Assert.Null(FromTheFront(sim, 0.5f, 0.5f));
         Assert.Null(FromTheFront(sim, 0f, 2.0f));
 
@@ -67,12 +67,12 @@ public class HitboxTests
     public void Shoulder_swap_carries_the_gear_to_the_other_side()
     {
         (SimWorld sim, PlayerState player) = OnePlayer();
-        Assert.Equal(HitboxPart.Marker, FromTheFront(sim, 0.13f, 1.45f));
-        Assert.Null(FromTheFront(sim, -0.13f, 1.45f));
+        Assert.Equal(HitboxPart.Marker, FromTheFront(sim, 0.22f, 1.45f));
+        Assert.Null(FromTheFront(sim, -0.22f, 1.45f));
 
         player.Shoulder = player.ShoulderTarget = -1f;
-        Assert.Equal(HitboxPart.Marker, FromTheFront(sim, -0.13f, 1.45f));
-        Assert.Null(FromTheFront(sim, 0.13f, 1.45f));
+        Assert.Equal(HitboxPart.Marker, FromTheFront(sim, -0.22f, 1.45f));
+        Assert.Null(FromTheFront(sim, 0.22f, 1.45f));
     }
 
     [Fact]
@@ -82,8 +82,8 @@ public class HitboxTests
         var open = new SimWorld(Config);
         PlayerState alone = open.AddPlayer(1, 1, Vector3.Zero, 0f);
 
-        // A wall 0.37 m in front of the eye (where bots stand to take cover), facing it.
-        var wall = new BoxShape(new Vector3(0f, 1.5f, -0.37f - 0.15f), Quaternion.Identity, new Vector3(2f, 1.5f, 0.15f));
+        // A wall the shouldered muzzle reaches into (the barrel is 0.82 m out), facing the player.
+        var wall = new BoxShape(new Vector3(0f, 1.5f, -0.75f), Quaternion.Identity, new Vector3(2f, 1.5f, 0.20f));
         sim.Collision.Add(wall, Config.Surfaces.Get("concrete"), "wall");
         sim.Collision.Build();
 
@@ -120,7 +120,7 @@ public class HitboxTests
 
         // In the open nothing changes: the marker stays shouldered, along the aim.
         Assert.Equal(0f, alone.Tuck);
-        Assert.Equal(HitboxPart.Marker, FromTheFront(open, 0.13f, 1.45f));
+        Assert.Equal(HitboxPart.Marker, FromTheFront(open, 0.22f, 1.45f));
     }
 
     [Fact]

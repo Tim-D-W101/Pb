@@ -34,12 +34,19 @@ public partial class HitMarkers : Control
     /// <summary>How many markers have shown, by kind (for the smoke tests' report).</summary>
     public int[] Shown { get; } = new int[4];
 
+    /// <summary>
+    /// The put-out's line hides where this rect is (the subtitles, or the whole screen while the scoreboard is up):
+    /// the kill feed already says the same thing, and the line used to be drawn through both.
+    /// </summary>
+    public Rect2? YieldTo { get; set; }
+
     public void Configure(HitMarkersDef def)
     {
         _def = def;
         MouseFilter = MouseFilterEnum.Ignore;
         _line = new RichTextLabel
         {
+            Name = "PutOutLine",
             MouseFilter = MouseFilterEnum.Ignore,
             BbcodeEnabled = true,
             ScrollActive = false,
@@ -104,7 +111,12 @@ public partial class HitMarkers : Control
         }
 
         _line.Size = new Vector2(Size.X, 34f);
-        _line.Position = new Vector2(0f, Size.Y * 0.5f + 96f);
+        _line.Position = new Vector2(0f, Size.Y * 0.5f + _def.LineBelow_px);
+        // Laid out before the rect is read, so a line that would cross what it yields to is gone this frame.
+        if (_line.Visible && YieldTo is { } avoid && _line.GetGlobalRect().Grow(4f).Intersects(avoid))
+        {
+            _line.Visible = false;
+        }
         if (_def is not null && _age < _def.Time_s)
         {
             _age += dt;

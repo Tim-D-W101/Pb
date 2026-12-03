@@ -49,7 +49,7 @@ public partial class ChatBox : VBoxContainer
         HBoxContainer row = UiKit.Row(10);
         _entry = new LineEdit
         {
-            Name = "Say", PlaceholderText = "Say something (Enter)", SizeFlagsHorizontal = SizeFlags.ExpandFill, MaxLength = 200,
+            Name = "Say", PlaceholderText = TouchUi.Phone ? "Say something" : "Say something (Enter)", SizeFlagsHorizontal = SizeFlags.ExpandFill, MaxLength = 200,
             CustomMinimumSize = new Vector2(0, 40), CaretBlink = true,
         };
         _entry.AddThemeFontSizeOverride("font_size", fontSize);
@@ -111,7 +111,9 @@ public partial class ChatBox : VBoxContainer
         }
 
         _entry.Visible = true;
-        _entry.PlaceholderText = teamOnly ? "To your side (Enter; Esc to leave it)" : "To everyone (Enter; Esc to leave it)";
+        _entry.PlaceholderText = TouchUi.Phone
+            ? teamOnly ? "To your side" : "To everyone"
+            : teamOnly ? "To your side (Enter; Esc to leave it)" : "To everyone (Enter; Esc to leave it)";
         _entry.GrabFocus();
         Redraw();
     }

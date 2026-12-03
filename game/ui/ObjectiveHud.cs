@@ -46,7 +46,11 @@ public partial class ObjectiveHud : Control
         _colour = Color.FromHtml(view.Color);
         MouseFilter = MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        _status = new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
+        _status = new Label
+        {
+            Name = "ObjectiveLine", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore,
+            ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        };
         _status.AddThemeFontSizeOverride("font_size", 20);
         _status.AddThemeColorOverride("font_color", _colour);
         _status.AddThemeColorOverride("font_outline_color", new Color(0f, 0f, 0f, 0.8f));
@@ -62,11 +66,24 @@ public partial class ObjectiveHud : Control
     /// <summary>The status line <paramref name="top"/> px down from the top: under the top bar, which is thinner on a phone (Phase 7).</summary>
     public void Under(float top)
     {
-        if (_status is not null)
+        if (_status is null)
         {
-            _status.OffsetTop = top;
-            _status.OffsetBottom = top + 28f;
+            return;
         }
+
+        // Centred, so a notch on one side is given up on both: the line used to be 900 wide, past a phone's screen.
+        float half = 450f;
+        if (TouchUi.Phone)
+        {
+            Rect2 safe = TouchUi.SafeArea(GetWindow());
+            float mid = TouchUi.Screen.X * 0.5f;
+            half = Math.Max(120f, Math.Min(450f, Math.Min(safe.End.X - mid, mid - safe.Position.X) - 8f));
+        }
+
+        _status.OffsetLeft = -half;
+        _status.OffsetRight = half;
+        _status.OffsetTop = top;
+        _status.OffsetBottom = top + 28f;
     }
 
     public override void _Process(double delta)
@@ -114,20 +131,30 @@ public partial class ObjectiveHud : Control
             at = size - at; // mirrored, so it points the way to turn
         }
 
-        // Off screen (or behind): held to the edge, on the line from the middle.
+        // Off screen (or behind): held to the edge, on the line from the middle. On a phone that edge is the safe
+        // area, so a marker (and the words under it) isn't drawn under a notch. A computer's edge stays 48 px in.
         Vector2 middle = size * 0.5f;
+        Rect2 safe = TouchUi.Phone ? TouchUi.SafeArea(GetWindow()) : new Rect2(Vector2.Zero, size);
+        float left = Math.Max(EdgeMargin, safe.Position.X + 12f);
+        float right = Math.Min(size.X - EdgeMargin, safe.End.X - 12f);
+        float top = Math.Max(EdgeMargin, safe.Position.Y + 12f);
+        float bottom = Math.Min(size.Y - EdgeMargin, safe.End.Y - 12f);
         Vector2 offset = at - middle;
-        var half = new Vector2(middle.X - EdgeMargin, middle.Y - EdgeMargin);
-        bool outside = behind || MathF.Abs(offset.X) > half.X || MathF.Abs(offset.Y) > half.Y;
+        bool outside = behind || at.X < left || at.X > right || at.Y < top || at.Y > bottom;
         if (outside)
         {
             if (behind && offset.LengthSquared() < 1f)
             {
-                offset = new Vector2(0f, half.Y);
+                offset = new Vector2(0f, bottom - middle.Y);
             }
 
-            float scale = MathF.Min(half.X / MathF.Max(1e-3f, MathF.Abs(offset.X)), half.Y / MathF.Max(1e-3f, MathF.Abs(offset.Y)));
-            at = middle + offset * MathF.Min(1f, scale);
+            float sx = offset.X >= 0f
+                ? (right - middle.X) / MathF.Max(1e-3f, offset.X)
+                : (middle.X - left) / MathF.Max(1e-3f, -offset.X);
+            float sy = offset.Y >= 0f
+                ? (bottom - middle.Y) / MathF.Max(1e-3f, offset.Y)
+                : (middle.Y - top) / MathF.Max(1e-3f, -offset.Y);
+            at = middle + offset * MathF.Min(1f, MathF.Min(sx, sy));
         }
 
         float r = _view.MarkerSize_px * 0.5f;
@@ -139,7 +166,9 @@ public partial class ObjectiveHud : Control
         Font font = ThemeDB.FallbackFont;
         const int FontSize = 16;
         Vector2 extent = font.GetStringSize(text, HorizontalAlignment.Left, -1, FontSize);
-        var textAt = new Vector2(Mathf.Clamp(at.X - extent.X * 0.5f, 8f, size.X - extent.X - 8f), at.Y + r + 18f);
+        float textLeft = safe.Position.X + 8f;
+        float textRight = safe.End.X - 8f;
+        var textAt = new Vector2(Mathf.Clamp(at.X - extent.X * 0.5f, textLeft, Math.Max(textLeft, textRight - extent.X)), at.Y + r + 18f);
         DrawString(font, textAt + new Vector2(1f, 1f), text, HorizontalAlignment.Left, -1, FontSize, new Color(0f, 0f, 0f, 0.8f));
         DrawString(font, textAt, text, HorizontalAlignment.Left, -1, FontSize, colour);
     }

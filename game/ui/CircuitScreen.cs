@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using Pb.Game.Core;
+using Pb.Sim.Data;
+using Pb.Sim.Level;
+using Pb.Sim.Match;
+
+namespace Pb.Game.Ui;
+
+/// <summary>
+/// The circuit: the two runs, then the ten stops. A cleared stop offers Again. The open stop's Start is pinned
+/// under the list, inside the safe area, so it stays on screen while the list scrolls. A later stop shows its
+/// place and what you would do there, and does not start. Free play is a different screen.
+/// </summary>
+public partial class CircuitScreen : Control
+{
+    private GameData _data = null!;
+    private JourneySave _save = null!;
+    private Action<JourneyStop, bool> _start = null!;
+    private bool _solo = true;
+    private bool _filling;
+    private MarginContainer _margin = null!;
+    private VBoxContainer _list = null!;
+    private VBoxContainer _pinned = null!;
+    private Button _runSolo = null!;
+    private Button _runTeams = null!;
+
+    /// <summary>Builds the screen for <paramref name="save"/>, showing the solo run when <paramref name="solo"/>.</summary>
+    public void Build(GameData data, JourneySave save, bool solo, Action<JourneyStop, bool> start, Action back)
+    {
+        _data = data;
+        _save = save;
+        _start = start;
+        _solo = solo;
+        foreach (Node child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _margin = new MarginContainer();
+        _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_margin);
+
+        VBoxContainer column = UiKit.Column(TouchUi.Phone ? 10 : 14);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.SizeFlagsHorizontal = TouchUi.Phone ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
+        if (!TouchUi.Phone)
+        {
+            column.CustomMinimumSize = new Vector2(680, 0);
+        }
+
+        HBoxContainer header = UiKit.Row(12);
+        Label title = UiKit.Title("The circuit", TouchUi.Phone ? 32 : 40);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        header.AddChild(title);
+        Button backButton = UiKit.Button("Back", back, TouchUi.Phone ? 140 : 200);
+        backButton.Name = "Back";
+        backButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(backButton);
+        column.AddChild(header);
+
+        Label lead = UiKit.Body("Win the open stop and the next one opens. The other run stays where it is. Free play stays open.",
+            TouchUi.Phone ? 16 : 18, UiKit.Dim, wrap: true);
+        lead.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        PassTouches(lead);
+        column.AddChild(lead);
+
+        var group = new ButtonGroup { AllowUnpress = false };
+        HBoxContainer runs = UiKit.Row(8);
+        _runSolo = RunButton("On your own", true, group);
+        _runSolo.Name = "RunSolo";
+        _runTeams = RunButton("With a side", false, group);
+        _runTeams.Name = "RunTeams";
+        runs.AddChild(_runSolo);
+        runs.AddChild(_runTeams);
+        column.AddChild(runs);
+
+        var scroll = new ScrollContainer
+        {
+            Name = "Stops",
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+        };
+        _list = UiKit.Column(6);
+        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        PassTouches(_list);
+        scroll.AddChild(_list);
+        column.AddChild(scroll);
+
+        _pinned = UiKit.Column(8);
+        _pinned.Name = "Pinned";
+        _pinned.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        column.AddChild(_pinned);
+
+        if (TouchUi.Phone)
+        {
+            _margin.AddChild(column);
+        }
+        else
+        {
+            var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill };
+            left.AddChild(column);
+            _margin.AddChild(left);
+        }
+
+        _filling = true;
+        (_solo ? _runSolo : _runTeams).ButtonPressed = true;
+        _filling = false;
+        Fill();
+        if (IsInsideTree())
+        {
+            ApplyMargins();
+        }
+    }
+
+    /// <summary>
+    /// Scrolls <paramref name="stopId"/> to the top of the list. When the list ends before that would fill the
+    /// page, the scroll stops on a row, so a row is not left cut in half. Start stays pinned.
+    /// </summary>
+    public void Reveal(string stopId)
+    {
+        if (_list?.GetParent() is not ScrollContainer scroll)
+        {
+            return;
+        }
+
+        if (scroll.FindChild($"Stop_{stopId}", recursive: true, owned: false) is not Control row)
+        {
+            return;
+        }
+
+        float max = Math.Max(0f, _list.Size.Y - scroll.Size.Y);
+        float want = Math.Min(row.Position.Y, max);
+        if (want >= max - 1f)
+        {
+            float aligned = 0f;
+            foreach (Node child in _list.GetChildren())
+            {
+                if (child is Control line && line.Position.Y <= max + 1f)
+                {
+                    aligned = line.Position.Y;
+                }
+            }
+
+            want = aligned;
+        }
+
+        scroll.ScrollVertical = (int)Math.Round(want);
+    }
+
+    /// <summary>The other run. The list and Start change; the header stays.</summary>
+    public void ShowRun(bool solo)
+    {
+        if (_runSolo is null)
+        {
+            return;
+        }
+
+        _solo = solo;
+        _filling = true;
+        (_solo ? _runSolo : _runTeams).ButtonPressed = true;
+        _filling = false;
+        Fill();
+    }
+
+    public override void _Ready() => ApplyMargins();
+
+    /// <summary>Insets by the safe area where a notch or a gesture bar is wider than the menu's own margin.</summary>
+    private void ApplyMargins()
+    {
+        if (_margin is null || !IsInsideTree())
+        {
+            return;
+        }
+
+        Window window = GetWindow();
+        Rect2 visible = window.GetVisibleRect();
+        Rect2 safe = TouchUi.SafeArea(window);
+        bool phone = TouchUi.Phone;
+        float left = Inset(safe.Position.X - visible.Position.X, phone ? TouchUi.PhoneMargin : 120f);
+        float top = Inset(safe.Position.Y - visible.Position.Y, phone ? TouchUi.PhoneMargin * 0.75f : 80f);
+        float right = Inset(visible.End.X - safe.End.X, phone ? TouchUi.PhoneMargin : 80f);
+        float bottom = Inset(visible.End.Y - safe.End.Y, phone ? TouchUi.PhoneMargin * 0.5f : 60f);
+        _margin.AddThemeConstantOverride("margin_left", (int)Math.Ceiling(left));
+        _margin.AddThemeConstantOverride("margin_top", (int)Math.Ceiling(top));
+        _margin.AddThemeConstantOverride("margin_right", (int)Math.Ceiling(right));
+        _margin.AddThemeConstantOverride("margin_bottom", (int)Math.Ceiling(bottom));
+    }
+
+    /// <summary>The menu's margin, or the safe-area inset plus a little when the inset is the larger one.</summary>
+    private static float Inset(float safeInset, float margin) => safeInset > margin ? safeInset + 8f : margin;
+
+    private Button RunButton(string text, bool solo, ButtonGroup group)
+    {
+        var button = new Button
+        {
+            Text = text,
+            ToggleMode = true,
+            ButtonGroup = group,
+            CustomMinimumSize = new Vector2(TouchUi.Phone ? 0 : 220, 46),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FocusMode = FocusModeEnum.All,
+        };
+        button.Toggled += pressed =>
+        {
+            if (_filling || !pressed || _solo == solo)
+            {
+                return;
+            }
+
+            _solo = solo;
+            Fill();
+        };
+        button.MouseEntered += Pb.Game.Audio.UiSounds.Hover;
+        return button;
+    }
+
+    private void Fill()
+    {
+        Clear(_list);
+        Clear(_pinned);
+        GameMode mode = _data.Config.Rules.FindMode(_solo ? JourneyBook.Solo : JourneyBook.Teams)
+            ?? throw new InvalidOperationException("The circuit's mode is missing from the rules.");
+        IReadOnlyList<string> cleared = _solo ? _save.Runs.Solo.Cleared : _save.Runs.Teams.Cleared;
+        JourneyStop? open = _data.Journey.Open(cleared);
+        for (int i = 0; i < _data.Journey.Stops.Count; i++)
+        {
+            JourneyStop stop = _data.Journey.Stops[i];
+            _list.AddChild(Row(i, stop, mode, Won(cleared, stop.Id), open?.Id == stop.Id));
+        }
+
+        if (open is { } next)
+        {
+            Label line = UiKit.Body(Describe(next, mode), TouchUi.Phone ? 16 : 18, UiKit.Text, wrap: true);
+            line.Name = $"Open_{next.Id}";
+            line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            PassTouches(line);
+            _pinned.AddChild(line);
+            int width = TouchUi.Phone ? 0 : 280;
+            Button start = UiKit.Button("Start", () => _start(next, _solo), width);
+            start.Name = "Start";
+            if (TouchUi.Phone)
+            {
+                start.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                start.CustomMinimumSize = new Vector2(0, 46);
+            }
+
+            _pinned.AddChild(start);
+        }
+        else
+        {
+            Label done = UiKit.Body("You've cleared every stop on this run.", TouchUi.Phone ? 16 : 18, UiKit.Good, wrap: true);
+            done.Name = "Cleared";
+            PassTouches(done);
+            _pinned.AddChild(done);
+        }
+    }
+
+    private Control Row(int index, JourneyStop stop, GameMode mode, bool won, bool open)
+    {
+        VBoxContainer box = UiKit.Column(4);
+        box.Name = $"Stop_{stop.Id}";
+        box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        PassTouches(box);
+        Color color = open ? UiKit.Accent : won ? UiKit.Good : UiKit.Dim;
+        Label name = UiKit.Title($"{index + 1}   {stop.Name}", TouchUi.Phone ? 22 : 26, color);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        PassTouches(name);
+        box.AddChild(name);
+        Label what = UiKit.Body(Describe(stop, mode), TouchUi.Phone ? 16 : 18, UiKit.Dim, wrap: true);
+        what.Name = $"What_{stop.Id}";
+        what.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        PassTouches(what);
+        box.AddChild(what);
+        if (won)
+        {
+            Button again = UiKit.Button("Again", () => _start(stop, _solo), TouchUi.Phone ? 160 : 200);
+            again.Name = $"Again_{stop.Id}";
+            again.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            box.AddChild(again);
+        }
+
+        var rule = new HSeparator();
+        PassTouches(rule);
+        box.AddChild(rule);
+        return box;
+    }
+
+    private string Describe(JourneyStop stop, GameMode mode)
+    {
+        ObjectiveKind kind = _solo ? stop.SoloObjective : stop.Objective;
+        string what = _data.Config.Rules.Objectives.Find(kind)?.DisplayName ?? kind.ToString();
+        PlaceSpec place = _data.Levels[stop.LevelId].PlaceOf(stop.PlaceId);
+        int size = _solo ? stop.SoloSize : stop.TeamSize;
+        return $"{place.DisplayName} · {what} · {ModeText.Size(mode, size)}";
+    }
+
+    private static bool Won(IReadOnlyList<string> cleared, string id)
+    {
+        for (int i = 0; i < cleared.Count; i++)
+        {
+            if (cleared[i] == id)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A drag on the words scrolls the list (a control that takes the touch would swallow it).</summary>
+    private static void PassTouches(Control control)
+    {
+        if (TouchUi.Phone)
+        {
+            control.MouseFilter = MouseFilterEnum.Ignore;
+        }
+    }
+
+    private static void Clear(Node node)
+    {
+        foreach (Node child in node.GetChildren())
+        {
+            node.RemoveChild(child);
+            child.QueueFree();
+        }
+    }
+}

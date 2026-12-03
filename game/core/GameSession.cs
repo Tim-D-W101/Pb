@@ -20,10 +20,16 @@ public static class GameSession
     /// <summary>The size for <see cref="ModeId"/>: opponents (solo), players (free-for-all) or players a side (teams).</summary>
     public static int? Size { get; set; }
 
-    /// <summary>"eliminate", "retrieve" or "hold" (solo and teams; free-for-all is always eliminate).</summary>
+    /// <summary>"eliminate", "retrieve", "hold", "flag" or "escort" (solo and teams; free-for-all is always eliminate).</summary>
     public static string? ObjectiveId { get; set; }
 
-    /// <summary>The menu to open on returning to the main scene ("levels" after a round).</summary>
+    /// <summary>The circuit stop this round is, or null for free play and for a game with others.</summary>
+    public static string? StopId { get; set; }
+
+    /// <summary>Which circuit run, when <see cref="StopId"/> is set: on your own, or with a side.</summary>
+    public static bool JourneySolo { get; set; } = true;
+
+    /// <summary>The menu to open on returning to the main scene ("levels" after free play, "circuit" after a circuit round).</summary>
     public static string? ReturnTo { get; set; }
 
     /// <summary>Something to tell you back at the menu (why a game with others ended).</summary>

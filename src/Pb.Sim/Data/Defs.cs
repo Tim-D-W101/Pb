@@ -1278,6 +1278,12 @@ public sealed class FlagDef : IValidatable
 
     public bool CarrierCanSprint { get; set; }
 
+    /// <summary>The flag stands this far from the start its base is dealt from (m), on a side with floor and room.</summary>
+    public float BaseStandOff_m { get; set; }
+
+    /// <summary>The room the flag's base keeps clear all round (m).</summary>
+    public float BaseClearance_m { get; set; }
+
     /// <summary>A flag that fell goes home when one of its own side touches it ...</summary>
     public bool ReturnOnTouch { get; set; }
 
@@ -1300,6 +1306,12 @@ public sealed class FlagDef : IValidatable
     {
         v.InRange(nameof(PickupRadius_m), PickupRadius_m, 0.2, 5);
         v.InRange(nameof(CaptureRadius_m), CaptureRadius_m, 0.5, 30);
+        v.InRange(nameof(BaseStandOff_m), BaseStandOff_m, 0, 10);
+        v.InRange(nameof(BaseClearance_m), BaseClearance_m, 0.1, 3);
+        if (BaseStandOff_m > CaptureRadius_m)
+        {
+            v.Error(nameof(BaseStandOff_m), $"must be at most captureRadius_m ({CaptureRadius_m}): the base is where that side starts");
+        }
         v.InRange(nameof(ReturnAfter_s), ReturnAfter_s, 0, 600);
         v.InRange(nameof(DefendShare), DefendShare, 0, 1);
         v.InRange(nameof(Chasers), Chasers, 0, 10);
@@ -1445,6 +1457,9 @@ public sealed class SpawningDef : IValidatable
 
     public float TeamSpread_m { get; set; }
 
+    /// <summary>A start dealt from a cover point stands this much further out from the cover's face, where there's room.</summary>
+    public float CoverStandOff_m { get; set; }
+
     /// <summary>With an objective, you come in at a player spawn at least minDistanceFromYou_m plus this from it.</summary>
     public float ObjectiveClearance_m { get; set; }
 
@@ -1470,6 +1485,7 @@ public sealed class SpawningDef : IValidatable
         v.InRange(nameof(TeammatesWithin_m), TeammatesWithin_m, 1, 100);
         v.InRange(nameof(TeammateSpacing_m), TeammateSpacing_m, 0.5, 50);
         v.InRange(nameof(TeamSpread_m), TeamSpread_m, 1, 200);
+        v.InRange(nameof(CoverStandOff_m), CoverStandOff_m, 0, 3);
         v.InRange(nameof(ObjectiveClearance_m), ObjectiveClearance_m, 0, 200);
         if (CoverRoles.Length == 0)
         {

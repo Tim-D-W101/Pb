@@ -143,8 +143,10 @@
     "muzzle_m": [-0.349, 0.206, 0.0],
     "pistolGrip_m": [0.089, 0.150, 0.0],
     "foregrip_m": [-0.041, 0.146, 0.0],
-    "triggerWrist_m": [0.16, 0.10, 0.0],
-    "supportWrist_m": [-0.04, 0.03, 0.0],
+    // Wrists, in the model's own frame (barrel along −X, up +Y). The glove's bulk is about 10 cm along
+    // the hand from the wrist bone, so the wrist sits behind and below the grip the palm should meet.
+    "triggerWrist_m": [0.10, 0.06, 0.0],
+    "supportWrist_m": [0.05, 0.08, 0.0],
     // On opponents the barrel runs this far above the middle of the marker's hitbox, out to its front.
     "muzzleAbove_m": 0.04,
     // Size in first person, against its real 0.70 m: the grips as far apart as the coded marker's.
@@ -1171,6 +1173,13 @@
     "armbandRadius_m": 0.068,
     "armbandWidth_m": 0.09,
     "armbandGap_m": 0.004,
+    // The generated neck is a thin pale strip between the mask and the collar. A dark gaiter covers it, measured
+    // round the neck the way the armbands are (this wide where the neck can't be measured), with this much room
+    // outside the mesh, and this long, sitting up the neck under the mask.
+    "gaiterRadius_m": 0.08,
+    "gaiterGap_m": 0.008,
+    "gaiterLength_m": 0.045,
+    "gaiterColor": "#241f1c",
     // A ball hitting a body, breaking or bouncing off, makes it flinch: the upper body turns away from
     // the hit by up to this much (a ball at 90 m/s; slower ones less), snapping there and easing back.
     "flinch_deg": 9,
@@ -1180,12 +1189,12 @@
     "breathRest_hz": 0.25,
     "breathHard_hz": 0.65,
     "breathRecover_s": 12,
-    // Hit, a player brings the marker up over their head in the trigger hand (over outRaise_s) and puts
-    // the other hand up, open, outHandAbove_m over the top of the head and outHandOut_m to its side, and
-    // walks off like that, as at a real game.
+    // Hit, a player brings the marker up in the trigger hand (over outRaise_s) and puts the other hand
+    // up, open, outHandAbove_m over the top of the head and outHandOut_m out to its side, clear of the
+    // marker, and walks off like that, as at a real game.
     "outRaise_s": 0.45,
-    "outHandAbove_m": 0.2,
-    "outHandOut_m": 0.17,
+    "outHandAbove_m": 0.32,
+    "outHandOut_m": 0.38,
     // On a ladder: hands on the rungs and the balls of the feet on them, opposite hand and foot stepping up (or down)
     // two rungs at a time, each over ladderLimbMove_s and swung ladderLimbSwing_m out from the ladder on the way; the
     // hips ladderHipsIn_m in towards the rungs and ladderHipsDown_m down, the marker slung on the back (hitboxes.jsonc).
@@ -1500,7 +1509,10 @@
       "colors": ["#f2f2ea", "#ffc04a", "#ff8a33", "#ff3b30"]
     },
     // The hit markers: an X round the crosshair, size_px from its middle, starting pop times as big and settling, for time_s.
-    // A put-out also puts a line under the crosshair (who, where, how far, how many left) for lineTime_s. Colours: a
+    // A put-out also puts a line under the crosshair (who, where, how far, how many left) for lineTime_s, its top
+    // lineBelow_px under the middle. That used to be far enough down to land on the subtitles, so the same put-out was
+    // drawn twice, the second copy through "Referee: Game on!". The line gives way if it would still cross them, and
+    // while the scoreboard is up (the card is translucent, and the kill feed already has the words). Colours: a
     // put-out; a ball that bounced off them (it doesn't count); a teammate put out; a target on the training ground.
     "hitMarkers": {
       "time_s": 0.6,
@@ -1508,6 +1520,7 @@
       "pop": 1.7,
       "thickness_px": 3.5,
       "lineTime_s": 2.6,
+      "lineBelow_px": 36,
       "outColor": "#ff4a3d",
       "bounceColor": "#b8b8ae",
       "teammateColor": "#ffb347",

@@ -11,7 +11,8 @@ namespace Pb.Game.Player;
 /// A rigged character model from the art pipeline standing in for the hitbox boxes. Its idle clip
 /// loops, the shared movement clips (fitted to its build by <see cref="MoveClipBaker"/>) play over it
 /// as its <see cref="Gait"/> says, a <see cref="CharacterPoser"/> bends it to the sim's pose, armbands
-/// in the team colour sit on both upper arms, and bone attachments give splats something to stick to.
+/// in the team colour sit on both upper arms, a dark gaiter covers the pale strip of neck under the mask,
+/// and bone attachments give splats something to stick to.
 /// Gear (marker, loader, tank) is drawn by <see cref="CharacterVisual"/> from the hitboxes.
 /// </summary>
 public partial class CharacterModel : Node3D
@@ -128,6 +129,7 @@ public partial class CharacterModel : Node3D
         float unit = SkeletonScale(instance, skeleton);
         model.AddArmband(path, instance, "LeftArm", "LeftForeArm", team, def, unit);
         model.AddArmband(path, instance, "RightArm", "RightForeArm", team, def, unit);
+        model.AddGaiter(path, instance, def, unit);
         foreach (string[] bones in SplatBones.Values)
         {
             foreach (string bone in bones)
@@ -284,6 +286,131 @@ public partial class CharacterModel : Node3D
             Transform = new Transform3D(frame, along * Along + (sleeve?.Middle ?? Vector3.Zero)),
         };
         Attachment(bone).AddChild(band);
+    }
+
+    /// <summary>How far up the neck the gaiter sits (0 at the collar, 1 at the head): the pale strip is the last bit under the mask, not the collar.</summary>
+    private const float GaiterAlong = 0.8f;
+
+    /// <summary>
+    /// A dark gaiter up the neck. The generated mesh leaves a thin pale strip between the mask and the collar, which
+    /// reads as the head floating off the body, most of all from behind in third person. It is measured from the mesh
+    /// around the top of the neck, because the three models' necks differ by a few centimetres and two of them don't
+    /// skin that strip to the neck bone. One extra mesh a character, and it casts no shadow of its own.
+    /// </summary>
+    private void AddGaiter(string path, Node3D instance, CharactersDef def, float unit)
+    {
+        int neck = _skeleton.FindBone("neck");
+        int head = _skeleton.FindBone("Head");
+        if (neck < 0 || head < 0)
+        {
+            return;
+        }
+
+        Vector3 along = _skeleton.GetBoneGlobalRest(neck).AffineInverse() * _skeleton.GetBoneGlobalRest(head).Origin;
+        if (along.LengthSquared() < 1e-8f)
+        {
+            return;
+        }
+
+        Basis frame = Conv.BasisFromUp(along.Normalized(), 0f);
+        if (!Sleeves.TryGetValue((path, "neck"), out (Vector3 Middle, float Radius)? measured))
+        {
+            measured = NeckFit(instance, neck, along, 0.125f / unit);
+            Sleeves[(path, "neck")] = measured;
+            GD.Print(measured is { } fit
+                ? $"Gaiter on {path.GetFile()}: neck {fit.Radius * unit * 100f:0.0} cm round, {fit.Middle.Length() * unit * 100f:0.0} cm off the bone"
+                : $"Gaiter on {path.GetFile()}: neck not measured, {def.GaiterRadius_m * 100f:0.0} cm round");
+        }
+
+        float radius = measured is { } neckFit ? neckFit.Radius + def.GaiterGap_m / unit : def.GaiterRadius_m / unit;
+        var gaiter = new MeshInstance3D
+        {
+            Name = "Gaiter",
+            Mesh = new CylinderMesh
+            {
+                TopRadius = radius,
+                BottomRadius = radius * 1.06f,
+                Height = def.GaiterLength_m / unit,
+                RadialSegments = 12,
+                Rings = 1,
+            },
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = Color.FromHtml(def.GaiterColor), Roughness = 0.85f },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Transform = new Transform3D(frame, along * GaiterAlong + (measured?.Middle ?? Vector3.Zero)),
+        };
+        Attachment("neck").AddChild(gaiter);
+    }
+
+    /// <summary>
+    /// How far the neck tube reaches from its bone, in skeleton units. Vertices within <paramref name="cap"/> of the
+    /// bone and in the top of it: the strip under the mask, inside the jaw. The ring is centred on the bone. A circle fitted to the vertices instead wanders
+    /// off, because two of the models skin that tube to the head and the spine and the points that remain sit on the
+    /// back of the neck only. Null when too few vertices fall there.
+    /// </summary>
+    private (Vector3 Middle, float Radius)? NeckFit(Node3D instance, int bone, Vector3 along, float cap)
+    {
+        float length = along.Length();
+        if (length < 1e-4f)
+        {
+            return null;
+        }
+
+        Vector3 axis = along / length;
+        var radii = new List<float>();
+        foreach (Node node in instance.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+        {
+            if (node is not MeshInstance3D { Mesh: { } mesh, Skin: { } skin })
+            {
+                continue;
+            }
+
+            int bind = -1;
+            for (int b = 0; b < skin.GetBindCount() && bind < 0; b++)
+            {
+                StringName name = skin.GetBindName(b);
+                if (name.IsEmpty ? skin.GetBindBone(b) == bone : _skeleton.FindBone(name) == bone)
+                {
+                    bind = b;
+                }
+            }
+
+            if (bind < 0)
+            {
+                continue;
+            }
+
+            Transform3D intoBone = skin.GetBindPose(bind);
+            for (int surface = 0; surface < mesh.GetSurfaceCount(); surface++)
+            {
+                Vector3[] vertices = mesh.SurfaceGetArrays(surface)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+                foreach (Vector3 vertex in vertices)
+                {
+                    Vector3 p = intoBone * vertex;
+                    float up = p.Dot(axis) / length;
+                    // The strip that shows is the top of the neck, just under the mask, which is wider than the collar.
+                    if (up < 0.62f || up > 0.98f)
+                    {
+                        continue;
+                    }
+
+                    float reach = (p - axis * p.Dot(axis)).Length();
+                    // Inside a quarter of the cap is the bone itself, not the tube.
+                    if (reach > cap * 0.28f && reach <= cap)
+                    {
+                        radii.Add(reach);
+                    }
+                }
+            }
+        }
+
+        if (radii.Count < 12)
+        {
+            return null;
+        }
+
+        radii.Sort();
+        // Far enough out to cover the back of the neck, which is the side third person sees, without taking in the jaw.
+        return (Vector3.Zero, radii[(int)((radii.Count - 1) * 0.75f)]);
     }
 
     /// <summary>

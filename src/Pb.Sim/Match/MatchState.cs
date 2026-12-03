@@ -200,6 +200,9 @@ public sealed class SpawnRules
     /// <summary>Teams: the other team starts within this distance of a spot on the far side from you.</summary>
     public required float TeamSpread { get; init; }
 
+    /// <summary>A start dealt from a cover point stands this much further out from the cover's face, where there's room (m).</summary>
+    public float CoverStandOff { get; init; }
+
     /// <summary>With an objective, you come in at least <see cref="MinDistanceFromYou"/> plus this from it.</summary>
     public required float ObjectiveClearance { get; init; }
 
@@ -224,6 +227,7 @@ public sealed class SpawnRules
         TeammatesWithin = TeammatesWithin * scale,
         TeammateSpacing = TeammateSpacing,
         TeamSpread = TeamSpread * scale,
+        CoverStandOff = CoverStandOff,
         ObjectiveClearance = ObjectiveClearance * scale,
         RepeatRadius = RepeatRadius * scale,
         SpawnOwnRoleChance = SpawnOwnRoleChance,

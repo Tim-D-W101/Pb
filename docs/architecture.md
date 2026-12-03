@@ -476,7 +476,7 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
 - **Pickups** (`PickupSet`) are part of the sim, so bots and remote players take them by the same rules.
 - **Random starts (as built).** `SimWorld` takes a match seed per round: the host deals a new one each round, and tests and scripted runs keep the data's. `SpawnPlanner` uses the seed to deal the starts:
   - your entry point;
-  - opponents at a mix of the level's opponent spawns and cover points inside its spawn area, a fair distance from you, out of your sight and spread out;
+  - opponents at a mix of the level's opponent spawns and cover points inside its spawn area, a fair distance from you, out of your sight and spread out. A start dealt from a cover point stands `coverStandOff_m` further out from the cover's face than the point itself (the point is a body's width from the wall, for hiding behind it), on the bots' grid, with a clear walk back to the point; half of that, then a quarter, if that's all the room there is;
   - in free-for-all, everyone further apart and out of each other's sight where the level allows;
   - in teams, your teammates near you and the other team grouped on the far side, out of sight of your whole team;
   - a random role for each (`rules.jsonc` → `spawning`, or the mode's `roles`).
@@ -558,6 +558,13 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
   counts on the level before it, so a profile from before a rule change keeps what it had. `LevelMain` adds each real
   round when it ends (not scripted runs or tours) and the summary names a level it opened. Level select is rebuilt each
   time it's shown, since what's open can change.
+- **The circuit** (`game/data/journey.jsonc`, `Pb.Sim/Match/Journey.cs`) is a second list, not the records. Ten stops,
+  and two runs kept apart (on your own, and with a side). The open stop is the first id missing from that run. A win of
+  it appends the id; a loss, a win of one already cleared, and a win of one that is not open yet leave the list. The
+  save is `user://journey.json` (`JourneySave`, written from `JourneyProgress` when a circuit round ends). The title
+  offers it beside Play. The list scrolls inside the safe area and Start stays on screen. A win offers Next on the
+  summary; a loss offers Again; Back returns to the list. Stop 9 is eliminate on your own and the flag with a
+  side, on the whole rail yard; clearing one run does not clear the other. Free play is unchanged.
 
 ### 15.2 Doors
 
@@ -1305,8 +1312,10 @@ collection under memory pressure. That made the allocation test fail at random o
   put you out. Paint from within `merge_deg` of an arc refreshes it (taking the more urgent kind and the stronger
   strength); a full ring drops its oldest. Each kind has its own life, width, thickness and colour.
 - **Hit markers** (`HitMarkers`): an X round the crosshair that pops in at `pop` times its size and settles in about
-  80 ms: a put-out (thick, a white core for its first 90 ms, and a line under the crosshair: who, where, how far, how
-  many left), a ball that bounced off someone still in (thin, grey), a teammate (amber, ringed), a target. They replace
+  80 ms: a put-out (thick, a white core for its first 90 ms, and a line `lineBelow_px` under the crosshair: who, where,
+  how far, how many left). The line gives way if it would cross the subtitles, and while the scoreboard is up, since
+  the kill feed already has the words and the card is translucent. A ball that bounced off someone still in (thin,
+  grey), a teammate (amber, ringed), a target. They replace
   the crosshair's flash (`hud.hitMarkerTime_s` and `hitMarkerColor` moved to `feedback.hitMarkers`).
 - **Splats.** `SplatSystem.Stretch` is `1 / cos` of the angle the ball came in at, capped at `splat.stretchMax` (1.6 on a
   body, whose surface is curved): the decal is that much longer along the ball's travel across the surface (`^0.75`)
@@ -1428,9 +1437,13 @@ fall back to the last team standing. Both are played by two teams only: `Objecti
 `PlayableIn(mode)` filters the menu, the lobby and `--objective`.
 
 - **Capture the flag.**
-  - *Bases.* Each side's flag stands at its base: the start nearest the middle of that side's starts (so somewhere
-    they can all reach). It's worked out in `ObjectiveState.SetUp` once everyone is at their start, so every copy of a
-    networked round works out the same bases from the roster, without being sent them.
+  - *Bases.* Each side's flag stands at its base, dealt from the start nearest the middle of that side's starts (so
+    somewhere they can all reach). It doesn't stand on that start, where someone is standing, often against a wagon or
+    a wall: `baseStandOff_m` out from it, beside whoever starts there (on the side the rest of that side is), then
+    behind them, and in front of them last, on floor with `baseClearance_m` of room all round and a clear walk from the
+    start. Nearer, then with only a body's room, if that's all there is; on the start itself if nowhere has even that.
+    It's worked out in `ObjectiveState.SetUp` once everyone is at their start, so every copy of a networked round works
+    out the same bases from the roster and the level, without being sent them.
   - *Taking it.* Anyone of the other side walking within `pickupRadius_m` takes it, one flag at a time. It moves with
     the carrier, who can't sprint.
   - *Dropping and returning.* Hit, the carrier drops it where they fell. Its own side touching it there sends it home
@@ -2026,6 +2039,12 @@ aim: nothing under `src/` changes, an `InputCommand` is what it was, and the sim
   drawn (0, 0, 0). It had been so for every bot with that model since the art went in; your own body in third person
   made it plain. A surface with metal and no metallic map is given `Metallic = 0`, on the model's own material, which
   every copy of the model shares. The third-person demo, with the art on, fails if your body has such a surface.
+- **A gaiter on the neck** (`CharacterModel.AddGaiter`). The generated neck is a pale strip between the mask and the
+  collar, and it is widest just under the mask. The three models don't share a size (about 8 to 11 cm from the bone
+  at that height), and two of them don't skin that strip to the neck bone, so a ring fitted by bone weight sits inside
+  the wider necks. The gaiter is measured from the mesh around the top of the neck, centred on the bone, and drawn a
+  little outside it (`gaiterGap_m`; `gaiterRadius_m` where the mesh can't be measured). One mesh a character, and it
+  casts no shadow of its own. The third-person demo, with the art on, fails if your body has no gaiter.
 - **Where the shot goes** (`PlayerController.Aim`, each tick; the geometry is `ThirdPersonAim`, engine-free and tested).
   The sim fires from the muzzle toward what the *eyes'* line meets (`SolveShot`). So in third person:
   1. The **point under the crosshair** is found along the camera's line, from level with your eyes on
@@ -2316,4 +2335,74 @@ A computer never has either: its menus have the place drifting behind them, and 
 the menu, as before (the menu's own check fails a computer whose menus are idle). The menu touch demo leaves the title
 alone for 60 frames and, drawn, fails if more than 6 were drawn; the touch demo does the same for a second of a paused
 round and fails if the round isn't frozen. Headless, nothing is drawn at all, and they check the switches.
+
+### 20.15 Where a phone's draw calls go, and the buggies' share cut (as built, M7.15)
+
+The mobile bench's team round on Thornwick Woods (4 v 4, seed 7, the mobile preset on the Compatibility renderer) asked
+for 514 draw calls a frame at the median and 828 at the 95th percentile, against a budget of 850. Hiding one group of
+nodes at a time (`--bench-hide`) says where they go:
+
+| Hidden | Draw calls, median | 95th | So that group is about |
+|---|---|---|---|
+| nothing | 514 | 828 | |
+| the world (buildings, props, ground, woods, horizon) | 263 | 366 | 251 / 462 |
+| the buggies and their tracks | 409 | 694 | 105 / 134 |
+| doors, pickups, the objective | 485 | 772 | 29 / 56 |
+| the dressing (17 kinds) | 500 | 802 | 14 / 26 |
+| the woods alone | 489 | 806 | 25 / 22 (and 180,000 of the 476,000 triangles) |
+| the characters | 503 | 817 | 11 / 11 (and 62,000 triangles) |
+| the weeds | 509 | 824 | 5 / 4 |
+| the sun (so no shadow pass) | 391 | 697 | the shadow pass: 67 / 51 after the change below |
+
+The buggies stood out: five of them were a fifth of the frame. A buggy was a body (four materials), a steering wheel
+(two), four wheels (two each) and four dampers (two each), every one a `MeshInstance3D`: 22 draws, and nearly as many
+again in the shadow pass. `VehicleViews` now draws a buggy's four wheels as one `MultiMesh` and its four dampers as
+another, both children of the body with their instances placed in its frame each frame (a fixed box round the wheels'
+travel, so it isn't worked out again as they turn). The dampers and the steering wheel cast no shadow (thin, under the
+arches and inside the cage: theirs were never seen). And a tyre's two sprays (`GPUParticles3D`) aren't drawn once the
+tyre has thrown nothing up for as long as a puff lasts: a parked buggy's four were each a draw of nothing. A buggy is
+then 10 draws and 6 of shadow, where it was 22 and 22.
+
+The same round after: 458 draw calls at the median and 748 at the 95th percentile, the triangles unchanged (476,000
+and 633,000). Of what's left, the world is the bulk, a mesh for each material in each 24 m square
+(`LevelBuilder.ChunkSize`): hidden a part at a time, the props and building details built in code (`Props_*`) are
+98 / 184, the walls' and floors' meshes (`Mesh_*`) 53 / 110, and the ground, its surroundings and the horizon 61 / 115. One `MultiMesh` for every buggy's wheels was tried first and drew a little less (448 / 734), but it
+drew every wheel in the place whenever any was in view (12,000 more triangles) at one level of detail; a batch a
+buggy keeps each buggy culled and detailed by itself.
+
+### 20.16 The round's cards on a phone (as built, M7.16)
+
+The summary was the desktop's card: a 56-point headline, two columns of numbers and three buttons, about 600 of the
+interface's pixels tall. A phone draws that interface so a button is big enough to tap, which leaves about 480 pixels
+of height, so Retry, Level select and Main menu sat below the fold. The briefing's card was centred on the whole
+screen, so on a phone with the notch on one side it ran under the notch on the other. And two places still named
+keyboard keys while you play by touch: the buttons once you're out (Next player (Space), Skip to summary (Enter)) and
+the chat line's placeholder.
+
+A card that is centred can only be as wide as the screen minus the deeper inset twice (`TouchUi.CardWidth`), and only
+as tall as the screen minus the deeper vertical inset twice (`CardHeight`). The summary uses that width and puts the
+numbers four across, two pairs a row, with the three buttons sharing the row; measured, it is 660 × 286 on the notch
+phone (room 713 × 472) and 660 × 311 with a flag or a hold, and its rectangle sits inside the safe area at all three
+shapes. The briefing keeps Start and Back at the top and scrolls the rest; its width is the same centred limit, and
+the check requires Start on screen. There is no scrollbar: a drag scrolls, and a bar would sit in the notch.
+
+The scoreboard and the pause menu's settings card are centred too, so they use the same width. The scoreboard's
+columns share it and a long name is cut; a 5 v 5 on the short phone (the tall one) measured 1051 × 433 against a room
+of 1051 × 472. Settings' sliders were a fixed 642 wide, which plus the card's padding was wider than the notch
+phone's room; on a phone the slider takes the width left in the card. The pause card with settings open measured
+713 × 426 on that phone, inside the safe area.
+
+The round tour (`--round-tour --touch`) checks all of this at the three phone shapes and fails if a visible label,
+button or the chat's placeholder names a key. `--show-scoreboard` holds the board up for its check. The desktop's
+cards, scoreboard and settings rows are unchanged. The tour drives the duel demo's scene, then the cards. The duel's
+own report quits only for `--duel-demo`. On a tour, a shot that hits a wall (or a hold where everyone is indoors)
+does not end the run: one more ball is fired close in, and the summary still comes up. CI runs that on the cold
+store's free-for-all and on the hospital's hold, the two that used to stop at the briefing.
+
+The elimination line (`KillFeed`) was anchored 12 px from the screen's right edge, so a notch there covered the end of
+the line. On a phone it is inset to the safe area (`Hud.LayOutLines`). The objective's status line was 900 px wide and
+centred on the whole screen; on a phone its half-width is whatever is left between the centre and the nearer safe edge
+(`ObjectiveHud.Under`). A marker held to the edge of the view, and the words under it, stop at that same safe rectangle
+instead of 8 px from the glass. On the notch phone the elimination line's right end measured x 783, with the safe area
+ending at 791. A computer's line stays 24 px from the corner, and its markers stay 48 px in from the edge.
 
