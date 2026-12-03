@@ -91,9 +91,41 @@ lost. Winning the last stop, on either run, shows Circuit complete: that's the l
 the farm, and Back returns to the list, which says the run is finished. The other run is not finished
 by it. First person stays the default; third person stays the setting it already is.
 
-On a phone the list scrolls inside the safe area, and Start stays on screen. The three layouts from the
-playthrough are the ones to check: the notch phone (1920 × 1080), the wide phone (2400 × 1080) and the
-short phone (1600 × 720).
+On a phone the list scrolls inside the safe area, and Start stays on screen. The open stop's line is in its
+row, and the same line sits with Start only while that row is scrolled off the list, so it isn't written twice
+and Start still says what it starts. The list ends on a whole row, so a stop's Again isn't left cut in half
+above Start. The three layouts from the playthrough are the ones to check: the notch phone (1920 × 1080), the wide
+phone (2400 × 1080) and the short phone (1600 × 720).
+
+A circuit round's briefing hides the clock, the pods and the objective line. The card is see-through, and they
+were reading through its title. They come back when the round starts.
+
+A circuit round's briefing Back returns to the circuit, and so does its pause menu (Back to the circuit).
+Free play's briefing still goes back to the level list, and its pause menu still quits to the title.
+
+## Playing it through
+
+`--circuit-tour` plays both runs from the yard to the farm. It starts from a clear save, opens the circuit
+and presses the buttons a person would: Start, Back, Again, Next. The first stop of each run is lost once,
+so Again must leave that run's list alone, and the yard's briefing Back is pressed before that round starts.
+Every other stop is won. The opponents leave as the round goes live, which the rules already count as a win
+(putting them all out wins a case, a room and a flag too). The tour is checking the list, the cards and the
+save, not a fight. Winning the farm says the circuit is complete, and the other run is still where it was
+until it is played. Nothing is written to the records. The art can stay off (`--no-art`).
+
+The three phones, headless:
+
+```bash
+godot --headless --path game res://scenes/Main.tscn -- --circuit-tour --touch --no-art --preset=low \
+  --dpi=300 --screen=1600x720
+godot --headless --path game res://scenes/Main.tscn -- --circuit-tour --touch --no-art --preset=low \
+  --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
+godot --headless --path game res://scenes/Main.tscn -- --circuit-tour --touch --no-art --preset=low \
+  --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50
+```
+
+Each prints `CIRCUIT TOUR SMOKE PASS`. `--circuit-shots=DIR`, drawn rather than headless, saves the list,
+the yard's briefing, the loss, Next, their flag, both finishes and the finished list.
 
 ## How to build it
 

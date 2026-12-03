@@ -565,8 +565,11 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
   offers it beside Play. The list scrolls inside the safe area and Start stays on screen. A win offers Next on the
   summary; a loss offers Again; Back returns to the list. Stop 9 is eliminate on your own and the flag with a
   side, on the whole rail yard. Stop 10 is the farm at Thornwick, eliminate on the hard tier; the win that leaves
-  a run with nothing left to open says the circuit is complete, and offers Again rather than Next. Clearing one
-  run does not clear the other. Free play is unchanged.
+  a run with nothing left to open says the circuit is complete, and offers Again rather than Next. The open stop's
+  line sits with Start only while its row is scrolled off the list, and the list ends on a whole row. A circuit round's
+  briefing Back, and its pause menu, return to the list. The briefing hides the HUD, so the objective line isn't
+  read through the card. Clearing one run does not clear the other.
+  <c>--circuit-tour</c> plays both runs from the yard to the farm. Free play is unchanged.
 
 ### 15.2 Doors
 

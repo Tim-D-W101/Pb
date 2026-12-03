@@ -19,6 +19,8 @@ namespace Pb.Game.Ui;
 /// every screen, checks every area offers all its places and the round choices (and that picking a mode offers its
 /// sizes, and a place its objectives), counts the circuit's stops and checks Start sits in the safe area, and quits.
 /// <c>--circuit-smoke</c> is that circuit check on its own, for a phone's safe area.
+/// <c>--circuit-tour</c> plays both runs from the first stop to the last (a loss, then a win, of each first stop,
+/// then Next through to the farm) and prints <c>CIRCUIT TOUR SMOKE PASS</c>.
 /// <c>-- --menu-tour</c> shows each screen in turn (for screenshots
 /// with <c>--write-movie</c>) and quits. <c>--menu-shots=DIR</c> with that saves the title at the window's own size.
 /// <c>--circuit-shots=DIR</c> saves the circuit list the same way. <c>--circuit-finish</c> with that saves the summary
@@ -149,11 +151,12 @@ public partial class MainMenu : Control
             AddChild(screen);
         }
 
+        bool backToCircuit = GameSession.ReturnTo == "circuit";
         if (GameSession.ReturnTo == "levels")
         {
             ShowLevels();
         }
-        else if (GameSession.ReturnTo == "circuit")
+        else if (backToCircuit)
         {
             Open(_circuit);
         }
@@ -177,6 +180,12 @@ public partial class MainMenu : Control
         else if (Args.Has("--menu-tour"))
         {
             _tourFrame = 0;
+        }
+        else if (Args.Has("--circuit-tour"))
+        {
+            var tour = new CircuitTour { Name = "CircuitTour" };
+            AddChild(tour);
+            tour.StartMenu(backToCircuit);
         }
         else if (Args.Has("--circuit-shots"))
         {
@@ -1204,7 +1213,7 @@ public partial class MainMenu : Control
         Show(soloCleared, true);
         await Frames();
         Expect(screen, problems, flag.Id, again: book.Stops[at - 1].Id, lockedId: book.Stops[at + 1].Id);
-        string? soloLine = Find(screen, $"What_{flag.Id}") is Label soloLabel ? soloLabel.Text : null;
+        string? soloLine = Find(screen, $"Open_{flag.Id}") is Label soloLabel ? soloLabel.Text : null;
         if (soloLine is null || !soloLine.Contains(eliminate, StringComparison.Ordinal) || soloLine.Contains(capture, StringComparison.Ordinal))
         {
             problems.Add($"on your own, their flag reads \"{soloLine}\"");
@@ -1235,7 +1244,7 @@ public partial class MainMenu : Control
         Show(teamsCleared, false);
         await Frames();
         Expect(screen, problems, flag.Id, again: book.Stops[at - 1].Id, lockedId: book.Stops[at + 1].Id);
-        string? teamsLine = Find(screen, $"What_{flag.Id}") is Label teamsLabel ? teamsLabel.Text : null;
+        string? teamsLine = Find(screen, $"Open_{flag.Id}") is Label teamsLabel ? teamsLabel.Text : null;
         if (teamsLine is null || !teamsLine.Contains(capture, StringComparison.Ordinal))
         {
             problems.Add($"with a side, their flag reads \"{teamsLine}\"");
@@ -1347,7 +1356,7 @@ public partial class MainMenu : Control
                     problems.Add($"{run}, the farm's row is cut ({rowAt} in {view})");
                 }
             }
-            string? line = Find(screen, $"What_{farm.Id}") is Label label ? label.Text : null;
+            string? line = Find(screen, $"Open_{farm.Id}") is Label label ? label.Text : null;
             if (line is null || !line.Contains(eliminate, StringComparison.Ordinal) || !line.Contains(hard, StringComparison.Ordinal) ||
                 !line.Contains(solo ? "6 opponents" : "3 v 3", StringComparison.Ordinal))
             {
@@ -1507,9 +1516,24 @@ public partial class MainMenu : Control
     /// <summary>The open stop, Again on a cleared one, and a later stop with nothing that starts it.</summary>
     private static void Expect(Control screen, List<string> problems, string openId, string? again, string? lockedId)
     {
-        if (Find(screen, $"Open_{openId}") is null)
+        if (Find(screen, $"Open_{openId}") is not Label pin || Find(screen, $"What_{openId}") is not Label row)
         {
             problems.Add($"the open stop is not {openId}");
+        }
+        else if (pin.Text != row.Text)
+        {
+            problems.Add($"{openId}'s line under Start doesn't match the row");
+        }
+        else if (Find(screen, $"Stop_{openId}") is Control stopRow && Find(screen, "Stops") is Control list)
+        {
+            // On screen, the row says it. Scrolled away, Start's line says it. Not both.
+            Rect2 view = list.GetGlobalRect();
+            Rect2 at = stopRow.GetGlobalRect();
+            bool seen = at.Size.Y > 2f && at.Position.Y >= view.Position.Y - 1f && at.End.Y <= view.End.Y + 1f;
+            if (pin.Visible == seen)
+            {
+                problems.Add(seen ? $"{openId} repeats its line under Start" : $"{openId}'s line is missing from Start");
+            }
         }
 
         if (Find(screen, "Start") is not Button start)
@@ -1540,8 +1564,8 @@ public partial class MainMenu : Control
             problems.Add($"{again} was won and offers no Again");
         }
 
-        if (lockedId is not null && Find(screen, $"Stop_{lockedId}") is Control row &&
-            row.FindChildren("*", nameof(Button), owned: false).Any(b => !b.IsQueuedForDeletion()))
+        if (lockedId is not null && Find(screen, $"Stop_{lockedId}") is Control locked &&
+            locked.FindChildren("*", nameof(Button), owned: false).Any(b => !b.IsQueuedForDeletion()))
         {
             problems.Add($"{lockedId} starts before it is open");
         }

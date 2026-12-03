@@ -10,7 +10,9 @@ namespace Pb.Game.Ui;
 
 /// <summary>
 /// The circuit: the two runs, then the ten stops. A cleared stop offers Again. The open stop's Start is pinned
-/// under the list, inside the safe area, so it stays on screen while the list scrolls. A later stop shows its
+/// under the list, inside the safe area, so it stays on screen while the list scrolls. The same line as the row
+/// sits with Start, and only while that row is scrolled off the list, so it isn't on the screen twice.
+/// The list ends on a whole row: a stop's button is never left cut in half above Start. A later stop shows its
 /// place, what you would do there and the difficulty, and does not start. A run with nothing left to open says
 /// the circuit is complete. Free play is a different screen.
 /// </summary>
@@ -22,8 +24,14 @@ public partial class CircuitScreen : Control
     private bool _solo = true;
     private bool _filling;
     private MarginContainer _margin = null!;
+    private VBoxContainer _column = null!;
     private VBoxContainer _list = null!;
     private VBoxContainer _pinned = null!;
+    private Label? _openLine;
+    private int _lineFrames;
+    private int _restSeparation = 10;
+    private int _restBottom;
+    private int _fitWait;
     private Button _runSolo = null!;
     private Button _runTeams = null!;
 
@@ -45,7 +53,9 @@ public partial class CircuitScreen : Control
         _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_margin);
 
-        VBoxContainer column = UiKit.Column(TouchUi.Phone ? 10 : 14);
+        _restSeparation = TouchUi.Phone ? 10 : 14;
+        VBoxContainer column = UiKit.Column(_restSeparation);
+        _column = column;
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         column.SizeFlagsHorizontal = TouchUi.Phone ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
         if (!TouchUi.Phone)
@@ -87,10 +97,13 @@ public partial class CircuitScreen : Control
             SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         _list = UiKit.Column(6);
+        _list.Name = "Rows";
         _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         PassTouches(_list);
         scroll.AddChild(_list);
         column.AddChild(scroll);
+        // The list's last row can end against Start's line. A rule makes the pinned part its own.
+        column.AddChild(new HSeparator());
 
         _pinned = UiKit.Column(8);
         _pinned.Name = "Pinned";
@@ -115,6 +128,8 @@ public partial class CircuitScreen : Control
         if (IsInsideTree())
         {
             ApplyMargins();
+            WatchScroll();
+            ArmLine();
         }
     }
 
@@ -156,6 +171,7 @@ public partial class CircuitScreen : Control
         }
 
         scroll.ScrollVertical = (int)Math.Round(want);
+        ArmLine();
     }
 
     /// <summary>The other run. The list and Start change; the header stays.</summary>
@@ -173,7 +189,174 @@ public partial class CircuitScreen : Control
         Fill();
     }
 
-    public override void _Ready() => ApplyMargins();
+    public override void _Ready()
+    {
+        ApplyMargins();
+        WatchScroll();
+        ArmLine();
+    }
+
+    public override void _Process(double delta)
+    {
+        KeepRowsWhole();
+        UpdateOpenLine();
+        if (--_lineFrames <= 0)
+        {
+            SetProcess(false);
+        }
+    }
+
+    /// <summary>The list's height settles over a few frames, and a scroll moves the open row. Then this stops.</summary>
+    private void ArmLine()
+    {
+        _lineFrames = 8;
+        SetProcess(true);
+    }
+
+    /// <summary>
+    /// A short screen ends the list through a stop's Again. A hair of the next row is covered. A button's worth is
+    /// given room from the gaps, and a frame later, so Again stays whole. The margin stays, so Start remains clear of
+    /// a gesture bar. What still can't fit is covered, rather than left as half a button.
+    /// </summary>
+    private void KeepRowsWhole()
+    {
+        if (_column is null || _margin is null || _list?.GetParent() is not ScrollContainer scroll || !IsInsideTree())
+        {
+            return;
+        }
+
+        if (scroll.Size.Y < 40f || !ClippedRow(scroll, out float overflow, out float stub) || stub > scroll.Size.Y - 40f)
+        {
+            _fitWait = 0;
+            return;
+        }
+
+        int bottom = _margin.GetThemeConstant("margin_bottom");
+        if (bottom - _restBottom > 160)
+        {
+            return;
+        }
+
+        // Only a hair of the next row is showing (its rule). Cover that, and leave the row above whole.
+        // Twice at most: the layout catches up a frame later, and a second cover mustn't run away.
+        if (stub <= 14f)
+        {
+            if (_fitWait < 2)
+            {
+                _margin.AddThemeConstantOverride("margin_bottom", bottom + (int)Math.Ceiling(stub));
+                _fitWait++;
+            }
+
+            return;
+        }
+
+        if (_fitWait == 0 && GiveRoom(overflow))
+        {
+            _fitWait = 1; // the gaps apply on the next layout, and this runs again once they have
+            return;
+        }
+
+        if (_fitWait == 1)
+        {
+            _fitWait = 2;
+            return;
+        }
+
+        _margin.AddThemeConstantOverride("margin_bottom", bottom + (int)Math.Ceiling(stub));
+        _fitWait = 0;
+    }
+
+    /// <summary>The row the list's bottom edge cuts. <paramref name="overflow"/> sticks out; <paramref name="stub"/> is the part still shown.</summary>
+    private bool ClippedRow(ScrollContainer scroll, out float overflow, out float stub)
+    {
+        overflow = 0f;
+        stub = 0f;
+        Rect2 view = scroll.GetGlobalRect();
+        foreach (Node child in _list.GetChildren())
+        {
+            if (child is not Control row || row.Size.Y < 8f)
+            {
+                continue;
+            }
+
+            Rect2 at = row.GetGlobalRect();
+            if (at.Position.Y >= view.Position.Y - 1f && at.Position.Y < view.End.Y - 1f && at.End.Y > view.End.Y + 2f)
+            {
+                overflow = at.End.Y - view.End.Y;
+                stub = view.End.Y - at.Position.Y;
+                return stub > 2f;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Tightens the column's gaps, down to a floor, to make <paramref name="need"/> px. False when they're already there. The margin is the safe area's, so it is left alone.</summary>
+    private bool GiveRoom(float need)
+    {
+        int left = (int)Math.Ceiling(need);
+        int gaps = Math.Max(1, _column.GetChildCount() - 1);
+        int separation = _column.GetThemeConstant("separation");
+        int fromGaps = Math.Min(left, Math.Max(0, (separation - 4) * gaps));
+        if (fromGaps <= 0)
+        {
+            return false;
+        }
+
+        _column.AddThemeConstantOverride("separation", separation - (fromGaps + gaps - 1) / gaps);
+        return true;
+    }
+
+    /// <summary>Back to the spacing the screen was built with, so a run switch starts its own fit.</summary>
+    private void ResetFit()
+    {
+        if (_column is not null)
+        {
+            _column.AddThemeConstantOverride("separation", _restSeparation);
+        }
+
+        if (_margin is not null && _restBottom > 0)
+        {
+            _margin.AddThemeConstantOverride("margin_bottom", _restBottom);
+        }
+
+        _fitWait = 0;
+    }
+
+    /// <summary>Build replaces the scroller, so each one gets its own watch.</summary>
+    private void WatchScroll()
+    {
+        if (_list?.GetParent() is not ScrollContainer scroll)
+        {
+            return;
+        }
+
+        scroll.GetVScrollBar().ValueChanged += _ => UpdateOpenLine();
+    }
+
+    /// <summary>
+    /// The open stop's line is already in its row. It is repeated with Start only when that row has been scrolled
+    /// off the list, so the button still says what it starts.
+    /// </summary>
+    private void UpdateOpenLine()
+    {
+        if (_openLine is null || !IsInsideTree() || !GodotObject.IsInstanceValid(_openLine))
+        {
+            return;
+        }
+
+        bool seen = false;
+        string name = _openLine.Name.ToString();
+        if (name.StartsWith("Open_", StringComparison.Ordinal) && _list?.GetParent() is ScrollContainer scroll &&
+            scroll.FindChild("Stop_" + name["Open_".Length..], true, false) is Control row)
+        {
+            Rect2 view = scroll.GetGlobalRect();
+            Rect2 at = row.GetGlobalRect();
+            seen = at.Size.Y > 2f && at.Position.Y >= view.Position.Y - 1f && at.End.Y <= view.End.Y + 1f;
+        }
+
+        _openLine.Visible = !seen;
+    }
 
     /// <summary>Insets by the safe area where a notch or a gesture bar is wider than the menu's own margin.</summary>
     private void ApplyMargins()
@@ -194,7 +377,8 @@ public partial class CircuitScreen : Control
         _margin.AddThemeConstantOverride("margin_left", (int)Math.Ceiling(left));
         _margin.AddThemeConstantOverride("margin_top", (int)Math.Ceiling(top));
         _margin.AddThemeConstantOverride("margin_right", (int)Math.Ceiling(right));
-        _margin.AddThemeConstantOverride("margin_bottom", (int)Math.Ceiling(bottom));
+        _restBottom = (int)Math.Ceiling(bottom);
+        _margin.AddThemeConstantOverride("margin_bottom", _restBottom);
     }
 
     /// <summary>The menu's margin, or the safe-area inset plus a little when the inset is the larger one.</summary>
@@ -227,8 +411,10 @@ public partial class CircuitScreen : Control
 
     private void Fill()
     {
+        ResetFit();
         Clear(_list);
         Clear(_pinned);
+        _openLine = null;
         GameMode mode = _data.Config.Rules.FindMode(_solo ? JourneyBook.Solo : JourneyBook.Teams)
             ?? throw new InvalidOperationException("The circuit's mode is missing from the rules.");
         IReadOnlyList<string> cleared = _solo ? _save.Runs.Solo.Cleared : _save.Runs.Teams.Cleared;
@@ -245,6 +431,7 @@ public partial class CircuitScreen : Control
             line.Name = $"Open_{next.Id}";
             line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             PassTouches(line);
+            _openLine = line;
             _pinned.AddChild(line);
             int width = TouchUi.Phone ? 0 : 280;
             Button start = UiKit.Button("Start", () => _start(next, _solo), width);
@@ -271,6 +458,12 @@ public partial class CircuitScreen : Control
             rest.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             PassTouches(rest);
             _pinned.AddChild(rest);
+        }
+
+        // ShowRun fills again without rebuilding the screen. The line's visibility follows the new row.
+        if (IsInsideTree())
+        {
+            ArmLine();
         }
     }
 
