@@ -506,6 +506,43 @@ xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_
 - It can't tell a phone with room to spare from one without except by trying a sharper step, so now and then it will
   spend two seconds finding out.
 
+## M7.7 — Two builds publishing at once
+
+**Branch:** `claude/eager-cannon-c05kkv-publish-lock` (on M7.6)
+
+Not an improvement to the game: a fault in CI that this phase's stack of pull requests ran into.
+
+### What was wrong
+
+Every CI run ends its Windows job by publishing the build as the "latest test build" release, the one `Play.bat`
+updates from. Two pull requests of this phase (M7.4 and M7.5) were opened a minute apart, their two runs reached that
+step together, and each failed the other's uploads ("HTTP 422: Validation Failed"): both Windows jobs went red, though
+both builds had exported and played their round under Wine. Run again one at a time, both passed. Worse than a red
+job, two runs that didn't happen to fail could leave the release with files from two different builds.
+
+### What was built
+
+- **The publishing takes turns.** The step's lines moved into `tools/ci/publish-test-build.sh`, which first takes a
+  lock on the release: a small file that can be added only if it isn't there. A run that finds it waits for it to go.
+  A lock left by a run that died is taken down after a quarter of an hour.
+- **A test of it** that needs no GitHub: `tools/ci/publish-test-build-test.sh` stands a folder in for the release and
+  publishes several builds at once. CI's first job runs it.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Before, against the stand-in (`--old`) | Two builds published at once: 20 times in 20, one failed or the release was left mixed. |
+| After | Three builds at once, 20 times: all three succeeded every time and the release was one build's files, whole. A dead run's lock was taken down. With the lock held throughout, the run gave up and left the release alone. |
+| On GitHub | This pull request's own CI publishes through the script. |
+
+### Known issues
+
+- The stand-in refuses a second file of the same name as GitHub does, but it isn't GitHub: the first real proof is
+  this pull request's own run, and the next time two runs meet.
+- The earlier pull requests of the stack still publish the old way, so pushes to two of them at once can still
+  collide until they're merged.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
