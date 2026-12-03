@@ -564,7 +564,9 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
   save is `user://journey.json` (`JourneySave`, written from `JourneyProgress` when a circuit round ends). The title
   offers it beside Play. The list scrolls inside the safe area and Start stays on screen. A win offers Next on the
   summary; a loss offers Again; Back returns to the list. Stop 9 is eliminate on your own and the flag with a
-  side, on the whole rail yard; clearing one run does not clear the other. Free play is unchanged.
+  side, on the whole rail yard. Stop 10 is the farm at Thornwick, eliminate on the hard tier; the win that leaves
+  a run with nothing left to open says the circuit is complete, and offers Again rather than Next. Clearing one
+  run does not clear the other. Free play is unchanged.
 
 ### 15.2 Doors
 

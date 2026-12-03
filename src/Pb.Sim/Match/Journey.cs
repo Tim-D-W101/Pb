@@ -170,6 +170,13 @@ public sealed class JourneyBook
     }
 
     /// <summary>
+    /// A win of <paramref name="stopId"/> finished the run: it is the last stop, and the run has nothing left to open.
+    /// Replaying an earlier stop after that does not. The win has already been written into <paramref name="cleared"/>.
+    /// </summary>
+    public bool Finishes(IReadOnlyList<string> cleared, string stopId) =>
+        Stops.Count > 0 && Stops[^1].Id == stopId && Open(cleared) is null;
+
+    /// <summary>
     /// A finished round on <paramref name="run"/> (solo or teams). A win of that run's open stop appends it.
     /// A loss leaves the list, and so does winning a stop already cleared, or one that is not open yet.
     /// The other run is not touched.

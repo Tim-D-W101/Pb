@@ -21,7 +21,8 @@ namespace Pb.Game.Ui;
 /// <c>--circuit-smoke</c> is that circuit check on its own, for a phone's safe area.
 /// <c>-- --menu-tour</c> shows each screen in turn (for screenshots
 /// with <c>--write-movie</c>) and quits. <c>--menu-shots=DIR</c> with that saves the title at the window's own size.
-/// <c>--circuit-shots=DIR</c> saves the circuit list the same way. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
+/// <c>--circuit-shots=DIR</c> saves the circuit list the same way. <c>--circuit-finish</c> with that saves the summary
+/// that a win of the last stop shows. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
 /// <c>--tier</c> and the level's other options) skips the menu once and goes straight to the level: exported builds
 /// can't be told which scene to run, so that's how a build starts a round, or a scripted run, from the command line.
 /// <c>-- --menu-play</c> (with the level's options, say <c>--bot-match</c>) starts the round the level list offers by
@@ -182,6 +183,12 @@ public partial class MainMenu : Control
             ShowCircuit();
             // A picture of one run, optionally with the first N stops already won, so a later stop is the open one.
             PoseCircuitShot();
+            if (Args.Has("--circuit-finish"))
+            {
+                // The summary a win of the last stop shows, over the list. Nothing is written to the save.
+                AddChild(FinishOverlay(Args.Value("--circuit-run") != "teams"));
+            }
+
             _circuitFrame = 0;
         }
         else if (Args.Has("--menu-touch-demo"))
@@ -267,7 +274,7 @@ public partial class MainMenu : Control
 
             if (_circuitFrame == 16)
             {
-                StepShots.Take(this, "--circuit-shots", 1, "list");
+                StepShots.Take(this, "--circuit-shots", 1, Args.Has("--circuit-finish") ? "finish" : "list");
                 if (!Args.Has("--write-movie"))
                 {
                     GetTree().QuitCleanly();
@@ -395,9 +402,20 @@ public partial class MainMenu : Control
         }
 
         // Keyboard and pad navigation start on the first button, not a Back up in the corner (or the one asked for).
+        // Deferred, and only if it's still on screen: a rebuild (the posed circuit) frees the button first.
         Button[] buttons = screen.FindChildren("*", nameof(Button), owned: false).OfType<Button>().Where(b => !b.Disabled).ToArray();
         focus ??= buttons.FirstOrDefault(b => b.Name != "Back") ?? buttons.FirstOrDefault();
-        focus?.CallDeferred(Control.MethodName.GrabFocus);
+        if (focus is not null)
+        {
+            Button button = focus;
+            Callable.From(() =>
+            {
+                if (IsInstanceValid(button) && button.IsInsideTree())
+                {
+                    button.GrabFocus();
+                }
+            }).CallDeferred();
+        }
     }
 
     /// <summary>Where to play, built afresh (your records may have changed), on the area you played last.</summary>
@@ -772,6 +790,10 @@ public partial class MainMenu : Control
         }
 
         screen.Build(_data, save, solo, StartCircuit, () => Open(_title));
+        // Start, when the run still has one; otherwise the run that's showing, not the other run's button.
+        Button? start = screen.FindChild("Start", recursive: true, owned: false) as Button;
+        Button? run = screen.FindChild(solo ? "RunSolo" : "RunTeams", recursive: true, owned: false) as Button;
+        Open(_circuit, start ?? run);
     }
 
     private void StartCircuit(JourneyStop stop, bool solo)
@@ -1120,6 +1142,8 @@ public partial class MainMenu : Control
         // Stop 9: eliminate on your own, the flag with a side, on the whole rail yard. Clearing one run
         // does not clear the other. Free play's Start is still there.
         await CheckFlagStop(book, screen, problems);
+        // Stop 10, the farm: hard, eliminate, both runs. Winning it finishes that run. The summary says so.
+        await CheckFarmStop(book, screen, problems);
         if (Find(_levels, "Start_*") is null)
         {
             problems.Add("free play has no Start");
@@ -1247,8 +1271,241 @@ public partial class MainMenu : Control
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     }
 
+    /// <summary>The farm, once the stops before it are won: hard, eliminate, on both runs, and the summary a win of it shows.</summary>
+    private async System.Threading.Tasks.Task CheckFarmStop(JourneyBook book, CircuitScreen screen, List<string> problems)
+    {
+        JourneyStop farm = book.Stops[^1];
+        if (farm.Id != "farm" || farm.LevelId != "thornwick_woods" || farm.PlaceId != "farm" || farm.TierId != "hard" ||
+            farm.SoloObjective != ObjectiveKind.Eliminate || farm.Objective != ObjectiveKind.Eliminate ||
+            farm.SoloSize != 6 || farm.TeamSize != 3)
+        {
+            problems.Add($"the last stop is {farm.Id} {farm.SoloObjective}/{farm.Objective} {farm.TierId} on {farm.LevelId}/{farm.PlaceId}");
+            return;
+        }
+
+        string eliminate = _data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)?.DisplayName ?? "Eliminate";
+        string hard = "Hard";
+        foreach (AreaEntryDef area in _data.Areas.Areas)
+        {
+            if (area.Id != farm.LevelId)
+            {
+                continue;
+            }
+
+            foreach (TierDef tier in area.Tiers)
+            {
+                if (tier.Id == farm.TierId)
+                {
+                    hard = tier.DisplayName;
+                }
+            }
+
+            break;
+        }
+
+        JourneySave Cleared(bool solo, int count)
+        {
+            var save = new JourneySave();
+            for (int i = 0; i < count && i < book.Stops.Count; i++)
+            {
+                book.Note(save, solo, book.Stops[i].Id, true);
+            }
+
+            return save;
+        }
+
+        void Show(JourneySave save, bool solo)
+        {
+            screen.Build(_data, save, solo, (_, _) => { }, () => Open(_title));
+            Open(_circuit);
+        }
+
+        (string? Level, string? Place, string? Mode, int? Size, string? Tier, string? Objective, string? Stop, bool Solo, string? Return) keep =
+            (GameSession.LevelId, GameSession.PlaceId, GameSession.ModeId, GameSession.Size, GameSession.TierId,
+                GameSession.ObjectiveId, GameSession.StopId, GameSession.JourneySolo, GameSession.ReturnTo);
+
+        foreach (bool solo in new[] { true, false })
+        {
+            string run = solo ? "on your own" : "with a side";
+            JourneySave open = Cleared(solo, book.Stops.Count - 1);
+            if ((solo ? open.Runs.Teams : open.Runs.Solo).Cleared.Count != 0)
+            {
+                problems.Add($"clearing the {(solo ? "solo" : "team")} run wrote the other");
+            }
+
+            Show(open, solo);
+            await Frames();
+            screen.Reveal(farm.Id);
+            await Frames();
+            Expect(screen, problems, farm.Id, again: book.Stops[^2].Id, lockedId: null);
+            if (Find(screen, $"Stop_{farm.Id}") is Control farmRow && Find(screen, "Stops") is Control listView)
+            {
+                Rect2 rowAt = farmRow.GetGlobalRect();
+                Rect2 view = listView.GetGlobalRect();
+                if (rowAt.Size.Y < 2f || rowAt.Position.Y < view.Position.Y - 1f || rowAt.End.Y > view.End.Y + 1f)
+                {
+                    problems.Add($"{run}, the farm's row is cut ({rowAt} in {view})");
+                }
+            }
+            string? line = Find(screen, $"What_{farm.Id}") is Label label ? label.Text : null;
+            if (line is null || !line.Contains(eliminate, StringComparison.Ordinal) || !line.Contains(hard, StringComparison.Ordinal) ||
+                !line.Contains(solo ? "6 opponents" : "3 v 3", StringComparison.Ordinal))
+            {
+                problems.Add($"{run}, the farm reads \"{line}\"");
+            }
+
+            if (StartInSafeArea(screen) is { } off)
+            {
+                problems.Add(off);
+            }
+
+            CircuitLaunch.Round round = CircuitLaunch.Apply(_data, farm, solo);
+            int size = solo ? farm.SoloSize : farm.TeamSize;
+            string modeId = solo ? JourneyBook.Solo : JourneyBook.Teams;
+            if (round.Entry.Id != farm.LevelId || round.Place.Id != farm.PlaceId || round.Mode.Id != modeId ||
+                round.Size != size || round.Tier.Id != farm.TierId || round.Objective.Kind != ObjectiveKind.Eliminate ||
+                GameSession.StopId != farm.Id || GameSession.JourneySolo != solo)
+            {
+                problems.Add($"{run}, the farm starts as {round.Mode.Id} {round.Objective.Kind} {round.Entry.Id}/{round.Place.Id} {round.Tier.Id} size {round.Size}");
+            }
+
+            // The other run is still on the yard.
+            screen.ShowRun(!solo);
+            await Frames();
+            Expect(screen, problems, book.Stops[0].Id, again: null, lockedId: book.Stops[1].Id);
+
+            Show(Cleared(solo, book.Stops.Count), solo);
+            await Frames();
+            if (Find(screen, "Start") is not null)
+            {
+                problems.Add($"{run}, a finished run still offers Start");
+            }
+
+            if (Find(screen, "Open_farm") is not null || Find(screen, "Cleared") is not Label done || done.Text != "Circuit complete")
+            {
+                problems.Add($"{run}, a finished run doesn't say the circuit is complete");
+            }
+
+            if (Find(screen, "Again_farm") is null)
+            {
+                problems.Add($"{run}, the farm offers no Again once the run is finished");
+            }
+
+            Rect2 safe = TouchUi.SafeArea(screen.GetWindow());
+            if (Find(screen, "Cleared") is Control cleared && !Inside(cleared, safe))
+            {
+                problems.Add($"{run}, \"Circuit complete\" sits outside the safe area");
+            }
+
+            if (Find(screen, "ClearedLine") is Control clearedLine && !Inside(clearedLine, safe))
+            {
+                problems.Add($"{run}, the finished line sits outside the safe area");
+            }
+
+            Control finish = FinishOverlay(solo);
+            AddChild(finish);
+            await Frames();
+            NoteFinish(finish, solo, hard, problems);
+            RemoveChild(finish);
+            finish.QueueFree();
+        }
+
+        GameSession.LevelId = keep.Level;
+        GameSession.PlaceId = keep.Place;
+        GameSession.ModeId = keep.Mode;
+        GameSession.Size = keep.Size;
+        GameSession.TierId = keep.Tier;
+        GameSession.ObjectiveId = keep.Objective;
+        GameSession.StopId = keep.Stop;
+        GameSession.JourneySolo = keep.Solo;
+        GameSession.ReturnTo = keep.Return;
+    }
+
+    /// <summary>The summary a win of the farm shows: the circuit is complete, Again and Back, and the card fits.</summary>
+    private void NoteFinish(Control overlay, bool solo, string hard, List<string> problems)
+    {
+        string run = solo ? "on your own" : "with a side";
+        if (overlay.FindChild("Verdict", true, false) is not Label verdict || verdict.Text != RoundScreens.CompleteTitle)
+        {
+            problems.Add($"{run}, the summary doesn't say {RoundScreens.CompleteTitle}");
+        }
+
+        if (overlay.FindChild("VerdictLine", true, false) is not Label said || !said.Text.Contains("last stop", StringComparison.Ordinal))
+        {
+            problems.Add($"{run}, the summary doesn't say it's the last stop");
+        }
+
+        Label? where = overlay.FindChild("Where", true, false) as Label;
+        if (where is null || !where.Text.Contains("The farm", StringComparison.Ordinal) || !where.Text.Contains(hard, StringComparison.Ordinal) ||
+            !where.Text.Contains(solo ? "6 opponents" : "3 v 3", StringComparison.Ordinal))
+        {
+            problems.Add($"{run}, the summary is for \"{where?.Text}\"");
+        }
+
+        if (overlay.FindChild("Next", true, false) is not null)
+        {
+            problems.Add($"{run}, the last stop offers Next");
+        }
+
+        if (overlay.FindChild("Again", true, false) is null || overlay.FindChild("Back", true, false) is null)
+        {
+            problems.Add($"{run}, the finish doesn't offer Again and Back");
+        }
+
+        if (overlay.FindChild("Summary", true, false) is not Control card)
+        {
+            problems.Add($"{run}, the finish has no summary card");
+            return;
+        }
+
+        float width = TouchUi.CardWidth(10_000f);
+        float height = TouchUi.CardHeight();
+        Vector2 min = card.GetCombinedMinimumSize();
+        Rect2 safe = TouchUi.SafeArea(overlay.GetWindow());
+        Rect2 at = card.GetGlobalRect();
+        GD.Print($"CIRCUIT finish {(solo ? "solo" : "teams")} {min.X:0}×{min.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}; " +
+                 $"room {width:0}×{height:0}");
+        if (min.X > width + 1f || min.Y > height + 1f)
+        {
+            problems.Add($"{run}, the finish needs {min.X:0}×{min.Y:0}, the screen leaves {width:0}×{height:0}");
+        }
+
+        if (at.Size.X < 8f || !Inside(card, safe))
+        {
+            problems.Add($"{run}, the finish at {at} is outside the safe area {safe}");
+        }
+    }
+
+    /// <summary>The summary card for a win of the farm, the way the level shows it once that run is finished.</summary>
+    private Control FinishOverlay(bool solo)
+    {
+        JourneyStop farm = _data.Journey.Stops[^1];
+        LevelLayout layout = _data.Levels[farm.LevelId];
+        PlaceSpec place = layout.PlaceOf(farm.PlaceId);
+        AreaEntryDef entry = _data.Areas.Areas.First(a => a.Id == farm.LevelId);
+        TierDef tier = entry.Tiers.First(t => t.Id == farm.TierId);
+        GameMode mode = _data.Config.Rules.FindMode(solo ? JourneyBook.Solo : JourneyBook.Teams)
+            ?? throw new InvalidOperationException("The circuit's mode is missing from the rules.");
+        ObjectiveChoice objective = _data.Config.Rules.Objectives.Find(solo ? farm.SoloObjective : farm.Objective)
+            ?? throw new InvalidOperationException("Eliminate is missing from the rules.");
+        int size = solo ? farm.SoloSize : farm.TeamSize;
+        var facts = new SummaryFacts
+        {
+            Over = true,
+            Outcome = RoundOutcome.Cleared,
+            YouAreOut = false,
+            Opponents = size,
+            OursLeft = solo ? 1 : 2,
+            OthersLeft = 0,
+            CircuitComplete = true,
+        };
+        PlayerStats you = PlayerStats.Pose(solo ? 18 : 22, solo ? 7 : 9, size, 1);
+        return RoundScreens.Summary(new RoundInfo(layout.ForPlace(place), tier, mode, size, objective), 214f, you, facts,
+            () => { }, () => { }, () => { }, new (string, Action)[] { ("Again", () => { }), ("Back", () => { }) });
+    }
+
     /// <summary>The open stop, Again on a cleared one, and a later stop with nothing that starts it.</summary>
-    private static void Expect(Control screen, List<string> problems, string openId, string? again, string lockedId)
+    private static void Expect(Control screen, List<string> problems, string openId, string? again, string? lockedId)
     {
         if (Find(screen, $"Open_{openId}") is null)
         {
@@ -1283,11 +1540,20 @@ public partial class MainMenu : Control
             problems.Add($"{again} was won and offers no Again");
         }
 
-        if (Find(screen, $"Stop_{lockedId}") is Control row &&
+        if (lockedId is not null && Find(screen, $"Stop_{lockedId}") is Control row &&
             row.FindChildren("*", nameof(Button), owned: false).Any(b => !b.IsQueuedForDeletion()))
         {
             problems.Add($"{lockedId} starts before it is open");
         }
+    }
+
+    /// <summary><paramref name="control"/>'s rectangle sits inside <paramref name="safe"/>.</summary>
+    private static bool Inside(Control control, Rect2 safe)
+    {
+        Rect2 r = control.GetGlobalRect();
+        const float slop = 1.5f;
+        return r.Size.X >= 2f && r.Size.Y >= 2f && r.Position.X >= safe.Position.X - slop && r.Position.Y >= safe.Position.Y - slop &&
+               r.End.X <= safe.End.X + slop && r.End.Y <= safe.End.Y + slop;
     }
 
     /// <summary>Start's rectangle outside the safe area, or null when it sits inside.</summary>

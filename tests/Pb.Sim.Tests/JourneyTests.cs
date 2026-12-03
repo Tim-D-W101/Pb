@@ -26,8 +26,45 @@ public class JourneyTests
         Assert.Equal(ObjectiveKind.Flag, book.Find("their_flag")!.Objective);
         Assert.Equal(ObjectiveKind.Eliminate, book.Find("their_flag")!.SoloObjective);
         Assert.Equal("whole", book.Find("their_flag")!.PlaceId);
-        Assert.Equal("hard", book.Find("farm")!.TierId);
-        Assert.Equal("farm", book.Find("farm")!.PlaceId);
+        JourneyStop farm = book.Stops[^1];
+        Assert.Equal("farm", farm.Id);
+        Assert.Equal("thornwick_woods", farm.LevelId);
+        Assert.Equal("farm", farm.PlaceId);
+        Assert.Equal("hard", farm.TierId);
+        Assert.Equal(ObjectiveKind.Eliminate, farm.Objective);
+        Assert.Equal(ObjectiveKind.Eliminate, farm.SoloObjective);
+        Assert.Equal(6, farm.SoloSize);
+        Assert.Equal(3, farm.TeamSize);
+    }
+
+    [Fact]
+    public void Winning_the_farm_finishes_that_run_and_not_the_other()
+    {
+        JourneyBook book = TestData.Data.Journey;
+        var save = new JourneySave();
+        for (int i = 0; i < book.Stops.Count - 1; i++)
+        {
+            book.Note(save, solo: true, book.Stops[i].Id, won: true);
+        }
+
+        Assert.Equal("farm", book.Open(save.Runs.Solo.Cleared)!.Id);
+        book.Note(save, solo: true, "farm", won: false);
+        Assert.Equal("farm", book.Open(save.Runs.Solo.Cleared)!.Id);
+
+        // The team run has not started, so a farm win there does not count and does not finish it.
+        book.Note(save, solo: false, "farm", won: true);
+        Assert.Equal("yard", book.Open(save.Runs.Teams.Cleared)!.Id);
+        Assert.Equal("farm", book.Open(save.Runs.Solo.Cleared)!.Id);
+
+        Assert.False(book.Finishes(save.Runs.Solo.Cleared, "farm"));
+        book.Note(save, solo: true, "farm", won: true);
+        Assert.Null(book.Open(save.Runs.Solo.Cleared));
+        Assert.True(book.Finishes(save.Runs.Solo.Cleared, "farm"));
+        Assert.False(book.Finishes(save.Runs.Solo.Cleared, "yard"));
+        Assert.Equal("yard", book.Open(save.Runs.Teams.Cleared)!.Id);
+        Assert.False(book.Finishes(save.Runs.Teams.Cleared, "farm"));
+        book.Note(save, solo: true, "farm", won: true);
+        Assert.Equal(book.Stops.Count, save.Runs.Solo.Cleared.Count);
     }
 
     [Fact]

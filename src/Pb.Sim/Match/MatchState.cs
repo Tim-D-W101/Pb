@@ -330,6 +330,17 @@ public sealed class PlayerStats
 
     public float Accuracy => Shots > 0 ? (float)Hits / Shots : 0f;
 
+    /// <summary>Numbers for a summary drawn with no round behind it: a picture of the card, or the menu's check of it.</summary>
+    public static PlayerStats Pose(int shots, int hits, int eliminations, int pickups)
+    {
+        var stats = new PlayerStats(0);
+        stats.Shots = shots;
+        stats.Hits = hits;
+        stats.Eliminations = eliminations;
+        stats.Pickups = pickups;
+        return stats;
+    }
+
     /// <summary>A joining copy: the numbers the server kept.</summary>
     internal void ApplyServer(int shots, int hits, int eliminations, int pickups, float timeIn, int outTick)
     {

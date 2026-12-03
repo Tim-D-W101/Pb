@@ -86,8 +86,10 @@ then the stops in order.
 
 Start stores the stop in `GameSession` the way the level list already stores an area, a place, a mode, a
 size, a tier and an objective, and adds the stop id. The briefing card is the one that already exists.
-On the summary, a circuit round offers Next when you won and Again when you lost. Back returns to the
-list. First person stays the default; third person stays the setting it already is.
+On the summary, a circuit round offers Next when you won and a stop is still to open, and Again when you
+lost. Winning the last stop, on either run, shows Circuit complete: that's the last stop, Again replays
+the farm, and Back returns to the list, which says the run is finished. The other run is not finished
+by it. First person stays the default; third person stays the setting it already is.
 
 On a phone the list scrolls inside the safe area, and Start stays on screen. The three layouts from the
 playthrough are the ones to check: the notch phone (1920 × 1080), the wide phone (2400 × 1080) and the
@@ -110,7 +112,9 @@ short phone (1600 × 720).
 Step 2 is the screen, the save written when a circuit round ends, and Next on a win
 (`docs/reports/circuit-screen.md`). Step 3 is both runs of stop 9: on your own it is eliminate on the
 whole rail yard, and with a side it is the flag. Clearing one run does not clear the other. The pictures
-are in `docs/reports/circuit-runs.md`. Free play stays open.
+are in `docs/reports/circuit-runs.md`. The farm is the last stop, eliminate on the hard tier, six
+opponents on your own and three a side. A win of it finishes that run: the summary says the circuit is
+complete, and there is no Next (`docs/reports/circuit-finish.md`). Free play stays open.
 
 ## Open questions
 
