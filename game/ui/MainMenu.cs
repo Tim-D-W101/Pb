@@ -17,7 +17,7 @@ namespace Pb.Game.Ui;
 /// <see cref="GameSession"/> and loads the level, where the briefing card takes over. <c>-- --smoke-test</c> builds
 /// every screen, checks every area offers all its places and the round choices (and that picking a mode offers its
 /// sizes, and a place its objectives), and quits; <c>-- --menu-tour</c> shows each screen in turn (for screenshots
-/// with <c>--write-movie</c>) and quits. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
+/// with <c>--write-movie</c>) and quits. <c>--menu-shots=DIR</c> with that saves the title at the window's own size. <c>-- --level=ID</c> (with <c>--place</c>, <c>--mode</c>, <c>--size</c>,
 /// <c>--tier</c> and the level's other options) skips the menu once and goes straight to the level: exported builds
 /// can't be told which scene to run, so that's how a build starts a round, or a scripted run, from the command line.
 /// <c>-- --menu-play</c> (with the level's options, say <c>--bot-match</c>) starts the round the level list offers by
@@ -113,7 +113,8 @@ public partial class MainMenu : Control
         // The compound behind the menu, where there's a screen to show it on (not in CI's headless runs, nor where the
         // graphics preset leaves it out: a phone's, which would keep the GPU busy in the menus): built a piece a frame
         // behind the plain backdrop, which then fades to a shade over it.
-        if (DisplayServer.GetName() != "headless" && !Args.Has("--smoke-test") && !(Args.Has("--level") && !_skippedToLevel) &&
+        if (DisplayServer.GetName() != "headless" && !Args.Has("--smoke-test") && !Args.Has("--menu-shots") &&
+            !(Args.Has("--level") && !_skippedToLevel) &&
             _view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics).MenuBackdrop)
         {
             var shade = new TextureRect
@@ -236,6 +237,19 @@ public partial class MainMenu : Control
         }
 
         // Frames, not seconds, so captures come out the same at any rendering speed.
+        // The title, before the tour leaves it. Movie Maker films at 1600×900; this is the window's own size.
+        if (_tourFrame == 12)
+        {
+            StepShots.Take(this, "--menu-shots", 1, "title");
+        }
+
+        // A title picture doesn't need the rest of the tour.
+        if (_tourFrame == 16 && Args.Has("--menu-shots") && !Args.Has("--write-movie"))
+        {
+            GetTree().QuitCleanly();
+            return;
+        }
+
         switch (_tourFrame++)
         {
             case 45:
@@ -400,8 +414,6 @@ public partial class MainMenu : Control
             GameSession.Notice = null;
         }
 
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 20) });
-        column.AddChild(UiKit.Body("Working title · Phase 4 build", 16, UiKit.Dim));
         return Screen(side ?? (Control)column, left: true);
     }
 
