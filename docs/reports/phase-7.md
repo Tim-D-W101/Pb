@@ -543,6 +543,64 @@ job, two runs that didn't happen to fail could leave the release with files from
 - The earlier pull requests of the stack still publish the old way, so pushes to two of them at once can still
   collide until they're merged.
 
+## M7.8 (C) — A shorter wait for a round on a phone
+
+**Branch:** `claude/eager-cannon-c05kkv-loading` (on M7.7)
+
+### Why
+
+Loading time is on the brief's list. A place takes 7 to 10 seconds to load on the machine here and, by Phase 6's rule
+of thumb for a phone's cores, perhaps three times that on a phone, behind a card that says LOADING. The `Load:` line
+every load prints says where the time goes, and one part of it was plain waste on a phone: scenery built and then
+hidden.
+
+### What was built
+
+- **What the graphics preset doesn't show isn't built.** The phone's preset (and Low) show neither the things lying on
+  the ground and the floors, with the puddles' ripples and the drips from the roofs, nor the old paint on the walls.
+  They were all built as the place loaded, and then hidden. Now they're left out.
+- **Pick a preset that shows them and they're built then**, once, in under a second (Settings, Video, or F12): the
+  same scenery as loading with that preset gives.
+- **An unseen puddle no longer splashes.** On a phone the puddles weren't drawn, but walking through where one would
+  be still splashed and rippled. No puddle, no splash.
+
+### How to run it
+
+```bash
+godot --headless --path game res://scenes/Level.tscn -- --level=thornwick_woods --preset=mobile --bot-match --time-limit=1   # the Load: line
+godot --headless --path game res://scenes/Level.tscn -- --bot-match --time-limit=8 --no-art --preset=mobile --preset-then=medium
+```
+
+### Checks
+
+Timed here, headless, with the art, on the mobile preset; the dressing is the step that changed. Run to run the other
+steps wander by half a second, so the whole load is given as it was seen.
+
+| Place | Dressing before | Dressing after | The whole load, before and after |
+|---|---|---|---|
+| Thornwick Woods (three loads each) | 4.1, 3.8, 3.7 s | 3.0, 3.2, 3.3 s | 10.0, 9.7, 9.1 s → 8.6, 8.9, 9.8 s |
+| The Cold Store (two each) | 3.7, 3.9 s | 2.8, 2.9 s | 8.4, 8.2 s → 7.1, 7.4 s |
+| Oxbarrow Works | 3.6, 3.6 s | 2.7, 2.5 s | 8.0, 7.8 s → 6.8, 6.6 s |
+| The Hospital Wing | 3.2, 3.4 s | 2.6, 2.6 s | 7.7, 7.8 s → 8.3, 7.1 s |
+| The Rail Yard | 3.4, 3.4 s | 2.5, 2.6 s | 7.9, 7.4 s → 8.3, 6.7 s |
+
+| Check | Result |
+|---|---|
+| Medium picked two seconds into a round begun on the mobile preset | Built then, in 868 ms: 770 things on the ground, 835 on the floors indoors and 2,137 old paint splats on Oxbarrow Works, the same counts as a round loaded on Medium. CI's smoke suite now runs this (`match-preset-change`) and fails if what the preset shows wasn't built. |
+| A round loaded on Medium, as before | The same dressing as ever: 770, 835 and 2,137 on Oxbarrow Works. The art match (5 v 5), the level's walk-through and the splat demo pass. |
+| The mobile preset's benchmark | Unmoved. Here, before and after: the drive 751 draw calls at the 95th percentile, the round 828 (the budget is 850; CI's machine plays that round out a little differently and has drawn 741 on every commit of this stack), and the game's own work 2.4 and 2.6 ms a frame. |
+
+### Known issues
+
+- **It's 0.7 to 1.0 s of 7 to 10**, a tenth of the wait, not a transformation. The rest is the place itself: its
+  meshes (2 to 3 s), the dressing that is shown (2.5 to 3 s: the weeds, creepers, markings, damp and graffiti), the
+  characters and bots (1.5 s), the bots' map (0.7 s) and reading the data (0.9 s).
+- **Still no sign of progress while it loads.** The card can't move while the place is built in one go; a bar that
+  fills would mean taking the loading apart into steps, which is a bigger change than belongs in a small one.
+- **Not timed on a phone.** The saving there should be the same share, so two or three seconds.
+- Reading the game's data again for every round (0.9 s here) could be saved by keeping what the menu already read.
+  Left alone for now: a round must not be able to change what the next one reads, and that needs checking first.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated

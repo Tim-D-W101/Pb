@@ -2148,3 +2148,17 @@ an upload whose file is there): three builds at once, twenty times, all succeed 
 a dead run's lock is taken down; a lock held throughout fails the run and leaves the release alone. `--old` runs the
 lines as they were: two builds at once failed or left a mixed release twenty times in twenty. CI's first job runs it.
 
+### 20.8 What a preset doesn't show isn't built (as built, M7.8)
+
+A place's dressing was all built as it loaded and then shown or hidden by the graphics preset
+(`LevelMain.ApplyGraphics`). The mobile preset and Low show neither the things lying on the ground and the floors
+(`GroundDetail`, `FloorDebris`, with the puddles' ripples and `RoofDrips` that go with them) nor the old paint
+(`OldPaint`): 0.7 to 1.1 s of a place's 7 to 10 s on the machine these were measured on, built to be hidden. Now each
+is built as the place loads only if the preset shows it. `LevelMain.DressWhatsShown`, called by `ApplyGraphics`, builds
+what's missing when a preset that shows it is picked later (Settings, or F12): the same builders, with the place's
+doors left out of the collision queries as they are during loading; the puddles join `PuddleRipples` by `AddWater`. It
+gives the same dressing as loading with that preset does (the builders are seeded by the place). Under a preset that
+doesn't draw the puddles, they're no longer there for the ripples, the footprints and the splash sounds either, which
+is as it should be: before, an unseen puddle splashed. `--preset-then=NAME` picks a preset two seconds into a run and
+fails it if what that preset shows wasn't built; CI's smoke suite runs a round from mobile to Medium.
+
