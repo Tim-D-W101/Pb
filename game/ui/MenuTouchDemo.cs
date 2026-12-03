@@ -85,6 +85,17 @@ public partial class MenuTouchDemo : Node
     private void Script()
     {
         Step("the title fits", () => { }, () => _title.Visible ? OffScreen(_title, strict: true) ?? TooWide(_title) : "no title screen");
+        // (Drawn, the title is then left alone for a moment: a still menu isn't drawn again on a phone.)
+        int drawn = 0;
+        Step("a still menu isn't drawn again", () => drawn = Engine.GetFramesDrawn(), () =>
+        {
+            int frames = Engine.GetFramesDrawn() - drawn;
+            GD.Print($"MENU TOUCH DEMO: the title stood still for 60 frames and was drawn {frames} times");
+            // (With a place drifting by behind the menu, on a preset that has one, every frame differs and is drawn.)
+            bool still = GetParent().GetNodeOrNull("Backdrop3D") is null;
+            return !Pb.Game.Core.IdleDrawing.Idle ? "the menus are drawn every frame"
+                : still && frames > 6 ? $"drawn {frames} times in 60 frames with nothing changing" : null;
+        }, frames: 60);
         Step("tap Play", () => TapButton(_title, "Play"), () => _levels.Visible ? null : "no level select");
         Step("the level select fits across", () => { }, () => TooWide(_levels));
         Step("tap a place", () => TapInView(Named(_levels, "Place_*_1")), () => Named(_levels, "Place_*_1") is Button { ButtonPressed: true } ? null : "the place isn't picked",

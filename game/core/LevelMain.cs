@@ -382,6 +382,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         _sun = GetNode<DirectionalLight3D>("Sun");
 
         _building = true;
+        // (A round is drawn every frame; a phone's menus aren't: IdleDrawing.)
+        IdleDrawing.Idle = false;
         // --paint-check (CI): each of the dressing's pictures painted on another core is painted again in place, and the
         // two must be the same to the byte.
         PaintAhead.NewLoad();
@@ -909,6 +911,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         _touch.AmmoRect = () => _hud.AmmoRect;
         _touch.View = ToggleView;
         _pause.Touching = () => _touch.Active;
+        _pause.BeforeStill = _touch.PutAway;
         _touch.Suspend = () => _pause.Open || _overlay is not null || _chat?.Typing == true || _player.AutoPilot is not null || _summaryShown;
         _touch.Out = () => _spectator is not null;
         AddChild(_touch);

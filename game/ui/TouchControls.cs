@@ -415,6 +415,16 @@ public partial class TouchControls : CanvasLayer
 
     public override void _Ready() => Layout();
 
+    /// <summary>
+    /// Off the screen at once, every finger let go: the pause menu takes a picture of the round without them. (They're
+    /// gone while it's up anyway, from their next frame; this is for the frame before.)
+    /// </summary>
+    public void PutAway()
+    {
+        ReleaseAll();
+        Visible = false;
+    }
+
     public override void _ExitTree() => Input.EmulateMouseFromTouch = true;
 
     public override void _Notification(int what)

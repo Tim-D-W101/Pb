@@ -53,6 +53,7 @@ public partial class LobbyMain : Control
     {
         SetAnchorsPreset(LayoutPreset.FullRect);
         Theme = UiKit.Theme;
+        IdleDrawing.Idle = true;
         Input.MouseMode = Input.MouseModeEnum.Visible;
         _session = NetSession.Current;
         if (_session is null)

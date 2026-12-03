@@ -61,6 +61,8 @@ public partial class MainMenu : Control
 
         SetAnchorsPreset(LayoutPreset.FullRect);
         Theme = UiKit.Theme;
+        // On a phone the menus are drawn again only when something on them changes.
+        IdleDrawing.Idle = true;
         _backdrop = UiKit.Backdrop();
         AddChild(_backdrop);
 
@@ -761,6 +763,12 @@ public partial class MainMenu : Control
     private async void SmokeTest()
     {
         var problems = new List<string>();
+        // (A phone's menus are drawn only when they change, IdleDrawing; a computer's every frame, as ever.)
+        if (IdleDrawing.Idle != TouchUi.Phone)
+        {
+            problems.Add(TouchUi.Phone ? "a phone's menus are drawn every frame" : "a computer's menus are drawn only when they change");
+        }
+
         IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         if (areas.Length != _data.Areas.Areas.Length)

@@ -19,6 +19,7 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.11 (C) | A loading bar: the place built a part at a time | #33 |
 | M7.12 (C) | A shorter first load: the dressing's pictures painted on other cores | #34 |
 | M7.13 (C) | A phone's round pauses when the app is left | #35 |
+| M7.14 (C) | A phone's still screens aren't drawn again | #36 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
 is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
@@ -900,6 +901,70 @@ godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=tho
   not count as leaving.
 - A round with others carries on while you're away, as before: you may come back out.
 
+## M7.14 (C) — A phone's still screens aren't drawn again
+
+**Branch:** `claude/eager-cannon-c05kkv-idle-drawing` (on M7.13)
+
+### Why
+
+Heat and battery are on the brief's list, and a phone spends a lot of its time on screens where nothing moves: the
+menu, the lobby, a round paused because a call came in (M7.13). The engine drew all of them again every frame all the
+same: the whole screen, 30 times a second, and for a paused round the whole place behind the menu.
+
+### What was built
+
+- **A menu nobody is touching isn't drawn again.** On a phone the menus and the lobby are drawn only when something on
+  them changes: a tap, a scroll, a list filling in.
+- **A paused round is a picture.** The screen as it stood is kept under the pause menu and nothing of the place is
+  drawn until Resume. (Asking the engine to draw only on changes wasn't enough here: a 3D view asks for the next frame
+  by itself, paused or not.)
+- **A round is drawn every frame, as before**, and so is everything on a computer.
+
+![The pause menu over the round as it stood: the same paused screen as before, now a picture](phase-7/c9-paused-still.jpg)
+
+A paused round on a phone-shaped screen. It looks as it did; what's behind the menu is now a picture of the round, and
+in the second this was up nothing was drawn (2400×1080, the phone's renderer on Mesa).
+
+### Measured
+
+Drawn on Mesa's OpenGL ES, the phone's preset:
+
+| Screen, left alone | Frames drawn, before | After |
+|---|---|---|
+| The title screen, 5 s | 304 | 0 |
+| A paused round, a second of the touch demo (10 frames at the run's rate) | 10 | 0 |
+
+### How to run it
+
+```bash
+xvfb-run -a -s "-screen 0 1600x720x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --resolution 1600x720 --fixed-fps 30 res://scenes/Main.tscn -- --menu-touch-demo --dpi=300
+#   "the title stood still for 60 frames and was drawn N times" (with the mobile preset saved: none)
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Drawn: the menu touch demo with the phone's preset | The title, left alone for 60 frames, is drawn 0 times; the taps and drags that follow all still do their jobs (14 steps). With a preset that has the place behind the menus, all 60 are drawn, as they should be. |
+| Drawn: the touch demo at 2400×1080 | A paused round stands a second and is drawn 0 times (10 before); the picture under the menu is the round without the touch buttons; Resume brings the live round back. All 64 steps pass. |
+| What keeps a paused round drawing | Found by switching things off one at a time while paused: every node of the level hidden, still drawn every frame; the 3D pass off, never. So the pass goes off and a picture stands in. |
+| Headless (CI) | Nothing is drawn headless, so the demos check the switches there: idle in the menus and while paused, not in a round; and the menu's own check fails a computer whose menus are idle. |
+| The whole headless smoke suite, `dotnet test` | Pass: 57 runs; 588 sim tests and 73 network tests. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **What it saves on a phone isn't measured:** there's no phone here to read a battery or a temperature from. What's
+  measured is that the frames aren't drawn.
+- **Settings changed from a paused round show when you resume:** the picture behind the pause menu is the round as it
+  stood. On a computer they still show at once.
+- **On a phone the pause menu comes up a frame later** than it did: the touch buttons go first, a frame is drawn
+  without them, and the picture is that frame. (Taken at once, the picture had the buttons in it, dimmed under the
+  menu, a pause button among them that did nothing.)
+- A phone on a preset with the place behind the menus (not the one it starts on) draws its menus every frame: the
+  camera there keeps moving.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -913,6 +978,7 @@ In short, in the order it would be noticed:
 - that the phone buzzes when you're hit, and how hard (M7.9);
 - that a call, the home button or the notifications pause your round, with the pause menu there when you're back
   (M7.13);
+- how much cooler and longer-lived the phone is in the menus and paused (M7.14);
 - how long a place takes to load on it, whether the bar's steps come evenly, and how much painting on its other
   cores saves (M7.11, M7.12). The log's `Load:` and `Level dressing:` lines have each part's time;
 - whether the frame rate holds, and if not, whether the view stepping down is what brings it back, and how the softer

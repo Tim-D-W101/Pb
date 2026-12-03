@@ -124,6 +124,9 @@ glow, sunbeams, reflections); the trees drawn less far and made simpler sooner; 
 screen's own resolution; and a cap of 30 frames a second, for a steady frame rate and a cooler phone. There's no 3D
 scene behind the menus.
 
+The game only draws when there's something new to draw. A menu you aren't touching isn't drawn again, and a paused
+round is kept as a still picture under the pause menu, so a phone left in the menus or paused does next to no work.
+
 If the phone can't keep up (the frame rate stays under the cap for a couple of seconds, in a busy place or once the
 phone has grown hot), the game draws the 3D view a little smaller and scales it up: a tenth at a time, down to 60 % of
 the screen's resolution. The picture gets a little softer and the frame rate comes back. When things are easy again it
