@@ -143,8 +143,10 @@
     "muzzle_m": [-0.349, 0.206, 0.0],
     "pistolGrip_m": [0.089, 0.150, 0.0],
     "foregrip_m": [-0.041, 0.146, 0.0],
-    "triggerWrist_m": [0.16, 0.10, 0.0],
-    "supportWrist_m": [-0.04, 0.03, 0.0],
+    // Wrists, in the model's own frame (barrel along −X, up +Y). The glove's bulk is about 10 cm along
+    // the hand from the wrist bone, so the wrist sits behind and below the grip the palm should meet.
+    "triggerWrist_m": [0.10, 0.06, 0.0],
+    "supportWrist_m": [0.05, 0.08, 0.0],
     // On opponents the barrel runs this far above the middle of the marker's hitbox, out to its front.
     "muzzleAbove_m": 0.04,
     // Size in first person, against its real 0.70 m: the grips as far apart as the coded marker's.
@@ -1187,12 +1189,12 @@
     "breathRest_hz": 0.25,
     "breathHard_hz": 0.65,
     "breathRecover_s": 12,
-    // Hit, a player brings the marker up over their head in the trigger hand (over outRaise_s) and puts
-    // the other hand up, open, outHandAbove_m over the top of the head and outHandOut_m to its side, and
-    // walks off like that, as at a real game.
+    // Hit, a player brings the marker up in the trigger hand (over outRaise_s) and puts the other hand
+    // up, open, outHandAbove_m over the top of the head and outHandOut_m out to its side, clear of the
+    // marker, and walks off like that, as at a real game.
     "outRaise_s": 0.45,
-    "outHandAbove_m": 0.2,
-    "outHandOut_m": 0.17,
+    "outHandAbove_m": 0.32,
+    "outHandOut_m": 0.38,
     // On a ladder: hands on the rungs and the balls of the feet on them, opposite hand and foot stepping up (or down)
     // two rungs at a time, each over ladderLimbMove_s and swung ladderLimbSwing_m out from the ladder on the way; the
     // hips ladderHipsIn_m in towards the rungs and ladderHipsDown_m down, the marker slung on the back (hitboxes.jsonc).
