@@ -558,6 +558,10 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
   counts on the level before it, so a profile from before a rule change keeps what it had. `LevelMain` adds each real
   round when it ends (not scripted runs or tours) and the summary names a level it opened. Level select is rebuilt each
   time it's shown, since what's open can change.
+- **The circuit** (`game/data/journey.jsonc`, `Pb.Sim/Match/Journey.cs`) is a second list, not the records. Ten stops,
+  and two runs kept apart (on your own, and with a side). The open stop is the first id missing from that run. A win of
+  it appends the id; a loss, a win of one already cleared, and a win of one that is not open yet leave the list. The
+  save is `user://journey.json` (`JourneySave`). The menu does not offer the circuit yet, and free play is unchanged.
 
 ### 15.2 Doors
 

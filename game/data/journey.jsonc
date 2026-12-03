@@ -1,0 +1,138 @@
+// The circuit (docs/journey.md). Free play is not this: every area, place, mode and difficulty stays
+// open, and nothing here locks it. Two runs are kept apart, on your own and with a side. The open stop
+// is the first id missing from that run. A win of it appends the id when the round ends; a loss does not,
+// and neither does winning a stop you have already cleared.
+//   id              the stop, and the id the save keeps
+//   name            the words on the list
+//   level, place    an area and one of its places
+//   objective       what you do with a side
+//   soloObjective   what you do on your own (flag is teams only, so that stop is last one standing)
+//   tier            the area's difficulty: the bots, the clock and the pods, never how many play
+//   solo            opponents when you play on your own (a size the solo mode offers)
+//   teams           players a side (a size the teams mode offers)
+{
+  "stops": [
+    {
+      // The open yard, three opponents. The first stop, and the shortest.
+      "id": "yard",
+      "name": "The yard",
+      "level": "oxbarrow_works",
+      "place": "yard",
+      "objective": "eliminate",
+      "soloObjective": "eliminate",
+      "tier": "easy",
+      "solo": 3,
+      "teams": 2
+    },
+    {
+      // The same site, still easy, one more opponent, under the warehouse roof.
+      "id": "warehouse",
+      "name": "The warehouse",
+      "level": "oxbarrow_works",
+      "place": "warehouse",
+      "objective": "eliminate",
+      "soloObjective": "eliminate",
+      "tier": "easy",
+      "solo": 4,
+      "teams": 2
+    },
+    {
+      // The case, in that same warehouse: the first objective that is not last one standing.
+      "id": "warehouse_case",
+      "name": "The case",
+      "level": "oxbarrow_works",
+      "place": "warehouse",
+      "objective": "retrieve",
+      "soloObjective": "retrieve",
+      "tier": "easy",
+      "solo": 4,
+      "teams": 2
+    },
+    {
+      // Off Oxbarrow, onto the rail yard, and up to the normal bots.
+      "id": "wagons",
+      "name": "The wagons",
+      "level": "rail_yard",
+      "place": "wagons",
+      "objective": "eliminate",
+      "soloObjective": "eliminate",
+      "tier": "normal",
+      "solo": 4,
+      "teams": 2
+    },
+    {
+      // The gantry over the engine shed: the first room to hold.
+      "id": "gantry",
+      "name": "The gantry",
+      "level": "rail_yard",
+      "place": "engine_shed",
+      "objective": "hold",
+      "soloObjective": "hold",
+      "tier": "normal",
+      "solo": 6,
+      "teams": 3
+    },
+    {
+      // Inside the cold store. The chambers, not the yard in front of it.
+      "id": "chambers",
+      "name": "The chambers",
+      "level": "cold_store",
+      "place": "store",
+      "objective": "eliminate",
+      "soloObjective": "eliminate",
+      "tier": "normal",
+      "solo": 6,
+      "teams": 3
+    },
+    {
+      // The case in the gatehouse, out through the depot gate. The docks, not the chambers.
+      "id": "docks_case",
+      "name": "The gatehouse case",
+      "level": "cold_store",
+      "place": "docks",
+      "objective": "retrieve",
+      "soloObjective": "retrieve",
+      "tier": "normal",
+      "solo": 6,
+      "teams": 3
+    },
+    {
+      // The hospital's wings, and a room to hold. The theatre is one of the rooms that place has.
+      "id": "theatre",
+      "name": "The theatre",
+      "level": "hospital_wing",
+      "place": "wings",
+      "objective": "hold",
+      "soloObjective": "hold",
+      "tier": "normal",
+      "solo": 6,
+      "teams": 3
+    },
+    {
+      // The whole rail yard. With a side it is their flag. On your own the flag is not played, so it is
+      // last one standing on the same ground. Escort is not on the circuit.
+      "id": "their_flag",
+      "name": "Their flag",
+      "level": "rail_yard",
+      "place": "whole",
+      "objective": "flag",
+      "soloObjective": "eliminate",
+      "tier": "normal",
+      "solo": 6,
+      "teams": 3
+    },
+    {
+      // The last stop: the hard bots, on the farm, where two buggies already stand at the south gate.
+      // A hold at Thornwick stays off; its room list names the rail yard's rooms.
+      "id": "farm",
+      "name": "The farm",
+      "level": "thornwick_woods",
+      "place": "farm",
+      "objective": "eliminate",
+      "soloObjective": "eliminate",
+      "tier": "hard",
+      "solo": 6,
+      "teams": 3
+    }
+  ]
+}

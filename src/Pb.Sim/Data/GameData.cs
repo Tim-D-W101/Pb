@@ -21,7 +21,7 @@ public sealed class GameData
     public const string DefaultSimFile = "sim.jsonc";
 
     private GameData(SimConfig config, RangeLayout range, StressSettings stress, KitCatalog kit, AreaListDef areas,
-        IReadOnlyDictionary<string, LevelLayout> levels, BotConfig bots)
+        IReadOnlyDictionary<string, LevelLayout> levels, BotConfig bots, JourneyBook journey)
     {
         Config = config;
         Bots = bots;
@@ -30,6 +30,7 @@ public sealed class GameData
         Kit = kit;
         Areas = areas;
         Levels = levels;
+        Journey = journey;
     }
 
     public SimConfig Config { get; }
@@ -48,6 +49,9 @@ public sealed class GameData
 
     /// <summary>Every area's level, built and validated at load (keyed by level id), the whole of it; <see cref="LevelLayout.ForPlace"/> gives a round in one of its places.</summary>
     public IReadOnlyDictionary<string, LevelLayout> Levels { get; }
+
+    /// <summary>The circuit: ten stops, checked against the areas, the places and the rules. The menu does not offer it yet.</summary>
+    public JourneyBook Journey { get; }
 
     public static GameData Load(IDataSource source, string simFile = DefaultSimFile)
     {
@@ -221,7 +225,8 @@ public sealed class GameData
             levels[entry.Id] = built;
         }
 
-        return new GameData(config, ToRange(range, files.Range, surfaces), ToStress(stress), kit, areas, levels, bots);
+        JourneyBook journey = JourneyBook.Load(source, areas, levels, config.Rules);
+        return new GameData(config, ToRange(range, files.Range, surfaces), ToStress(stress), kit, areas, levels, bots, journey);
     }
 
     public static ProjectileParams ToProjectile(ProjectileDef d) => new()

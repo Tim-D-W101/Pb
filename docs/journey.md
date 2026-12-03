@@ -2,8 +2,8 @@
 
 A way through the places that already exist, from the yard at Oxbarrow to the farm at Thornwick.
 Free play stays as it is: every area, place, mode and difficulty stays open, and nothing there is locked
-by playing something else. The circuit is a second way in from the title. It is not built yet. This is
-the design, and the first build is the data and the save, once this is agreed.
+by playing something else. The circuit is a second way in from the title. The data and the save book are
+in (`game/data/journey.jsonc`, `JourneyBook`). The menu does not offer it yet.
 
 Spec §9 (XP, a season, a mock store) is a different thing. The circuit gives no paint, no marker and no
 edge. It only remembers how far you got.
