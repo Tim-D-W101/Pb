@@ -498,14 +498,18 @@ public sealed class LookDef : IValidatable
 
 /// <summary>
 /// The touch screen's controls (Phase 6): sizes and places in millimetres on the screen, inside its safe area
-/// (<see cref="Pb.Game.Ui.TouchControls"/>), and how much bigger the interface is drawn on a phone.
+/// (<see cref="Pb.Game.Ui.TouchControls"/>), and how much bigger the interface is drawn on a phone. Since Phase 7 the
+/// buttons come in layouts (<see cref="TouchLayoutDef"/>): Minimal, a phone's first, and Classic, Phase 6's.
 /// </summary>
 public sealed class TouchDef : IValidatable
 {
     /// <summary>The ids a button can have, and what each does.</summary>
     public static readonly string[] ButtonIds = { "fire", "aim", "jump", "crouch", "reload", "use", "throttle", "brake", "handbrake" };
 
-    public static readonly string[] TopIds = { "pause", "scores", "chat" };
+    public static readonly string[] TopIds = { "pause", "scores", "chat", "more" };
+
+    /// <summary>What the cluster MORE opens can hold.</summary>
+    public static readonly string[] MoreIds = { "scores", "chat", "crouch", "reload" };
 
     public float UiUnit_mm { get; set; }
 
@@ -521,11 +525,19 @@ public sealed class TouchDef : IValidatable
 
     public TouchAimDef Aim { get; set; } = new();
 
-    public TouchButtonDef[] Buttons { get; set; } = System.Array.Empty<TouchButtonDef>();
+    public TouchTapFireDef TapFire { get; set; } = new();
 
-    public TouchButtonDef[] Driving { get; set; } = System.Array.Empty<TouchButtonDef>();
+    public TouchAutoFireDef AutoFire { get; set; } = new();
 
-    public TouchButtonDef[] Top { get; set; } = System.Array.Empty<TouchButtonDef>();
+    /// <summary>A layout's hint (how its gestures work) is shown as a round starts, for this many of your first rounds, this long.</summary>
+    public int HintRounds { get; set; }
+
+    public float Hint_s { get; set; }
+
+    /// <summary>The layout a new player starts on (one of <see cref="Layouts"/>' ids).</summary>
+    public string Layout { get; set; } = "";
+
+    public TouchLayoutDef[] Layouts { get; set; } = System.Array.Empty<TouchLayoutDef>();
 
     public float ButtonScale { get; set; }
 
@@ -535,6 +547,26 @@ public sealed class TouchDef : IValidatable
 
     public float[] OpacityRange { get; set; } = System.Array.Empty<float>();
 
+    /// <summary>The layout called <paramref name="id"/>, or the one a new player starts on (asked every frame: no garbage).</summary>
+    public TouchLayoutDef LayoutOf(string? id)
+    {
+        TouchLayoutDef? first = null;
+        foreach (TouchLayoutDef layout in Layouts)
+        {
+            if (layout.Id == id)
+            {
+                return layout;
+            }
+
+            if (layout.Id == Layout)
+            {
+                first = layout;
+            }
+        }
+
+        return first ?? Layouts[0];
+    }
+
     public void Validate(Validator v)
     {
         v.InRange(nameof(UiUnit_mm), UiUnit_mm, 0.03, 0.5);
@@ -543,9 +575,25 @@ public sealed class TouchDef : IValidatable
         Range(v, nameof(LookSpeedRange_degPerCm), LookSpeedRange_degPerCm, 0.5, 400, LookSpeed_degPerCm, nameof(LookSpeed_degPerCm));
         v.InRange(nameof(MaxStep_deg), MaxStep_deg, 1, 180);
         Aim.Validate(v.Scope(nameof(Aim)));
-        Group(v, nameof(Buttons), Buttons, ButtonIds, "fire", "aim", "jump", "crouch", "reload", "use");
-        Group(v, nameof(Driving), Driving, ButtonIds, "throttle", "brake", "handbrake", "fire", "use");
-        Group(v, nameof(Top), Top, TopIds, "pause", "scores", "chat");
+        TapFire.Validate(v.Scope(nameof(TapFire)));
+        AutoFire.Validate(v.Scope(nameof(AutoFire)));
+        v.InRange(nameof(HintRounds), HintRounds, 0, 100);
+        v.InRange(nameof(Hint_s), Hint_s, 1, 60);
+        for (int i = 0; i < Layouts.Length; i++)
+        {
+            Layouts[i].Validate(v.Item(nameof(Layouts), i));
+        }
+
+        if (Layouts.Select(l => l.Id).Distinct().Count() != Layouts.Length)
+        {
+            v.Error(nameof(Layouts), "each layout needs an id of its own");
+        }
+
+        if (Layouts.All(l => l.Id != Layout))
+        {
+            v.Error(nameof(Layout), $"'{Layout}' isn't one of the layouts ({string.Join(", ", Layouts.Select(l => l.Id))})");
+        }
+
         Range(v, nameof(ButtonScaleRange), ButtonScaleRange, 0.3, 3, ButtonScale, nameof(ButtonScale));
         Range(v, nameof(OpacityRange), OpacityRange, 0.05, 1, Opacity, nameof(Opacity));
     }
@@ -562,8 +610,86 @@ public sealed class TouchDef : IValidatable
             v.Error(valueProperty, $"needs to be inside {property} [{range[0]}, {range[1]}]");
         }
     }
+}
 
-    /// <summary>Each button valid, with an id from <paramref name="ids"/>, once each, and the ones needed all there.</summary>
+/// <summary>
+/// One way of laying the touch controls out (Phase 7; Settings, Controls picks one). <b>Minimal</b> keeps the round
+/// mostly the game: the stick shows only under your thumb, FIRE, AIM and JUMP are all that's always up, the rest shows
+/// when it's wanted (USE with something in reach, RELOAD once the loader's low) or sits behind MORE, the buttons are
+/// smaller and fade while they're left alone, and the HUD is drawn small along the top. <b>Classic</b> is Phase 6's.
+/// </summary>
+public sealed class TouchLayoutDef : IValidatable
+{
+    public string Id { get; set; } = "";
+
+    /// <summary>As Settings names it.</summary>
+    public string Name { get; set; } = "";
+
+    /// <summary>What a new player is told as their first rounds start: the gestures no button spells out ("": nothing).</summary>
+    public string Hint { get; set; } = "";
+
+    /// <summary>Whether a faint ring shows where the stick waits (else it shows only under your thumb).</summary>
+    public bool StickRing { get; set; }
+
+    /// <summary>At the wheel the stick is the pedals too (forward to go, back to brake and reverse), so no GAS or BRAKE.</summary>
+    public bool StickDrives { get; set; }
+
+    /// <summary>The buttons are drawn at this share of the settings' opacity.</summary>
+    public float OpacityScale { get; set; }
+
+    public TouchFadeDef Fade { get; set; } = new();
+
+    /// <summary>RELOAD shows only while the loader's low (hud.lowPaint) and a pod has paint; a tap on the ammo readout refills any time.</summary>
+    public bool ReloadWhenLow { get; set; }
+
+    /// <summary>The HUD drawn small: the gear readout a strip beside the top row, a thinner top bar, shorter prompts.</summary>
+    public bool CompactHud { get; set; }
+
+    /// <summary>
+    /// A finger put on JUMP and drawn down this far crouches you (up, or a tap, stands you again; a tap standing jumps,
+    /// as the finger lifts). 0: JUMP jumps at the touch and there's no swipe.
+    /// </summary>
+    public float CrouchSwipe_mm { get; set; }
+
+    public TouchButtonDef[] Buttons { get; set; } = System.Array.Empty<TouchButtonDef>();
+
+    public TouchButtonDef[] Driving { get; set; } = System.Array.Empty<TouchButtonDef>();
+
+    public TouchButtonDef[] Top { get; set; } = System.Array.Empty<TouchButtonDef>();
+
+    /// <summary>What MORE (in the top row) opens, placed from the top left like the top row; it closes after <see cref="MoreClose_s"/> left alone.</summary>
+    public TouchButtonDef[] More { get; set; } = System.Array.Empty<TouchButtonDef>();
+
+    public float MoreClose_s { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.NotEmpty(nameof(Id), Id);
+        v.NotEmpty(nameof(Name), Name);
+        v.InRange(nameof(OpacityScale), OpacityScale, 0.2, 1);
+        Fade.Validate(v.Scope(nameof(Fade)));
+        v.InRange(nameof(CrouchSwipe_mm), CrouchSwipe_mm, 0, 20);
+        v.InRange(nameof(MoreClose_s), MoreClose_s, 0.5, 60);
+        bool crouchElsewhere = CrouchSwipe_mm > 0f || More.Any(b => b.Id == "crouch");
+        Group(v, nameof(Buttons), Buttons, TouchDef.ButtonIds, crouchElsewhere ? new[] { "fire", "aim", "jump", "reload", "use" } : new[] { "fire", "aim", "jump", "crouch", "reload", "use" });
+        Group(v, nameof(Driving), Driving, TouchDef.ButtonIds, StickDrives ? new[] { "handbrake", "fire", "use" } : new[] { "throttle", "brake", "handbrake", "fire", "use" });
+        Group(v, nameof(Top), Top, TouchDef.TopIds, More.Length > 0 ? new[] { "pause", "more" } : new[] { "pause" });
+        Group(v, nameof(More), More, TouchDef.MoreIds);
+        foreach (string id in new[] { "scores", "chat" })
+        {
+            if (Top.Count(b => b.Id == id) + More.Count(b => b.Id == id) != 1)
+            {
+                v.Error(nameof(Top), $"needs one button '{id}', here or behind MORE");
+            }
+        }
+
+        if (More.Length == 0 && Top.Any(b => b.Id == "more"))
+        {
+            v.Error(nameof(More), "MORE is in the top row, with nothing for it to open");
+        }
+    }
+
+    /// <summary>Each button valid, with an id from <paramref name="ids"/>, at most once each, and the ones needed all there.</summary>
     private static void Group(Validator v, string property, TouchButtonDef[] buttons, string[] ids, params string[] needed)
     {
         for (int i = 0; i < buttons.Length; i++)
@@ -573,15 +699,69 @@ public sealed class TouchDef : IValidatable
             {
                 v.Item(property, i).Error(nameof(TouchButtonDef.Id), $"'{buttons[i].Id}' isn't one of {string.Join(", ", ids)}");
             }
+            else if (buttons.Count(b => b.Id == buttons[i].Id) != 1)
+            {
+                v.Item(property, i).Error(nameof(TouchButtonDef.Id), $"'{buttons[i].Id}' is there more than once");
+            }
         }
 
         foreach (string id in needed)
         {
-            if (buttons.Count(b => b.Id == id) != 1)
+            if (buttons.All(b => b.Id != id))
             {
-                v.Error(property, $"needs one button '{id}'");
+                v.Error(property, $"needs a button '{id}'");
             }
         }
+    }
+}
+
+/// <summary>How a layout's buttons fade while they're left alone: after <see cref="After_s"/> untouched, over <see cref="Over_s"/>, to <see cref="To"/> of their opacity.</summary>
+public sealed class TouchFadeDef : IValidatable
+{
+    public float After_s { get; set; }
+
+    public float Over_s { get; set; }
+
+    /// <summary>1: they don't fade.</summary>
+    public float To { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(After_s), After_s, 0, 120);
+        v.InRange(nameof(Over_s), Over_s, 0, 30);
+        v.InRange(nameof(To), To, 0.1, 1);
+    }
+}
+
+/// <summary>Tap to fire (Settings, off at first): a finger put down on the looking side and lifted this soon, having moved this little, fires a ball.</summary>
+public sealed class TouchTapFireDef : IValidatable
+{
+    public float Within_s { get; set; }
+
+    public float Slop_mm { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Within_s), Within_s, 0.05, 1);
+        v.InRange(nameof(Slop_mm), Slop_mm, 0.2, 10);
+    }
+}
+
+/// <summary>
+/// Auto-fire (Settings, off at first): while the crosshair's on an opponent you can see within <see cref="Range_m"/>, the
+/// trigger's pulled for you <see cref="Pulls_hz"/> times a second. The pulls are commands like a finger's: the marker's
+/// rate cap, its loader and its air rule them as ever.
+/// </summary>
+public sealed class TouchAutoFireDef : IValidatable
+{
+    public float Range_m { get; set; }
+
+    public float Pulls_hz { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Range_m), Range_m, 2, 150);
+        v.InRange(nameof(Pulls_hz), Pulls_hz, 1, 30);
     }
 }
 

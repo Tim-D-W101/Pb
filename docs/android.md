@@ -42,23 +42,44 @@ It starts on the main menu, in landscape, full screen, drawn big enough to tap. 
 longer than the screen scrolls when you drag it, and a text box (your name, an address) brings up the keyboard. The
 phone's **back** button goes back a screen, and on the title screen leaves the game.
 
-In a round, the controls are drawn over the view:
+In a round the screen is mostly the game. What's always there (the **Minimal** layout, the one a phone starts on):
 
-- **Moving:** put your left thumb down anywhere on the left of the screen and a stick appears under it; push it the way
-  you want to go. Push it out past its ring to sprint.
+- **Moving:** put your left thumb down anywhere on the left of the screen and a stick appears under it (there's nothing
+  drawn there until you do); push it the way you want to go. Push it out past its ring to sprint.
 - **Looking:** drag anywhere on the right that isn't a button. Dragging on **FIRE** while you hold it turns you too, so
   you can follow what you're shooting at.
-- **Buttons** by your right thumb: **FIRE**, **AIM** (a tap to aim, a tap to stop: the view closes in a little and
-  turns slower, for a careful shot), **JUMP**, **CROUCH** (a tap to go down, a tap to stand), **RELOAD** (refills the
-  loader from a pod), and a button that appears when there's something to use and says what: **GET IN**, **OPEN**,
-  **SHUT**, **CLIMB**.
-- **In a buggy:** the stick steers, **GAS** and **BRAKE** (held once you've stopped, it reverses), the **HANDBRAKE**,
-  **FIRE** to shoot from the wheel, and **GET OUT** once you've slowed down. In a passenger's seat you shoot as on foot.
-- **Along the top:** pause (**II**), **SCORES** (the scoreboard, while you hold it) and, playing with others, **CHAT**.
-  The back button pauses too.
+- **FIRE**, **AIM** and **JUMP** by your right thumb. **AIM** is a tap to aim and a tap to stop: the view closes in a
+  little and turns slower, for a careful shot.
+- **Crouching:** put a finger on **JUMP** and draw it down (the little arrow under the button). The button then says
+  **STAND**: tap it to get up. Drawn down while you sprint, you slide and end up crouched. A plain tap on JUMP jumps.
+- **Pause** (the two bars) and **···** in the top corner, with your paint and air beside them: the loader and how many
+  balls are in it, a bar for each pod, and the air.
 
-In **Settings, Controls** (at the top on a phone): how fast dragging turns you, how big the buttons are and how
-see-through, and **Left-handed**, which swaps the sides. The buttons keep clear of a notch or a camera hole.
+The rest comes up when it's wanted, and goes again:
+
+- **GET IN**, **OPEN**, **SHUT**, **CLIMB**: a button that appears when there's something to use and says what.
+- **RELOAD** appears when the loader is running low (the count turns amber). To refill before that, tap the paint and
+  air readout in the top corner.
+- **···** opens a row with **SCORES** (the scoreboard, while you hold it), **CROUCH**, **RELOAD** and, playing with
+  others, **CHAT**. Tap ··· again to shut it; left alone it shuts itself.
+- **In a buggy** the stick drives it: forward to go, sideways to steer, back to brake and then reverse. That leaves your
+  right thumb to look round and **FIRE** from the wheel, with a small **HANDBRAKE** beside it; **GET OUT** appears once
+  you've slowed down. In a passenger's seat you shoot as on foot.
+
+Buttons you haven't touched for a few seconds fade, out of the game's way; touch one and it's back. Your first three
+rounds start with a line saying how to crouch and reload. The phone's back button pauses too.
+
+In **Settings, Controls** (at the top on a phone):
+
+- **Layout**: **Minimal**, as above, or **Classic**: every button always on the screen (FIRE, AIM, JUMP, CROUCH, RELOAD;
+  GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES and CHAT along the top), a ring where the stick waits, and the
+  big paint and air panel.
+- how fast dragging turns you, how big the buttons are and how see-through, and **Left-handed**, which swaps the sides;
+- **Tap to fire**: a quick tap on the looking side fires a ball. **Auto-fire**: the game fires for you while your
+  crosshair is on an opponent you can see within 30 m. Both are off until you turn them on.
+
+The buttons keep clear of a notch or a camera hole. **Settings, Video** has **Show frame rate**, a small figure in the
+top corner.
 
 **Play with others** works over Wi-Fi as on a computer: it lists the games on your network, or you join one by its
 address (a game hosted on a computer, or a dedicated server).

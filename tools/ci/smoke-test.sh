@@ -35,10 +35,13 @@
 #   duel   (--duel-demo): you put an opponent out, then paint comes at you (past your head, breaking close by, on your
 #          mask); fails unless each shows its incoming-fire arc (drawn, it also looks for each on the screen)
 #   touch  (Phase 6, --touch-demo): a round on Thornwick Woods played by simulated fingers on a phone's screen (2400 x 1080
-#          at 400 dpi, a notch either side): tap Start, look by dragging, walk and sprint on the stick, jump, crouch, aim,
-#          fire, reload, get in a buggy, drive it (GAS and the stick), handbrake, fire from the wheel, brake, get out, the
-#          scores, pause by its button and the back button; then the same on a 16:9 phone with a notch on one side.
-#          Fails unless the sim did each, and every button sits inside the safe area, clear of the others
+#          at 400 dpi, a notch either side), in the Minimal layout (Phase 7): tap Start, look by dragging, walk and sprint on
+#          the stick, only FIRE, AIM and JUMP up, jump, crouch by a swipe down from JUMP, slide, aim, fire, reload by a tap on
+#          the ammo and by RELOAD once the loader's low, get in a buggy, drive it on the stick with the other thumb firing,
+#          handbrake, stop, get out, buttons fading when left alone, MORE (the scores, crouch), pause by its button and the
+#          back button, tap to fire and auto-fire; then the same on a 16:9 phone with a notch on one side and on a small one;
+#          and the Classic layout (Phase 6's buttons: CROUCH, RELOAD, GAS, BRAKE, SCORES). Fails unless the sim did each,
+#          and every button sits inside the safe area, clear of the others
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
 #          than the phone, its buttons can't be reached, or a tap or a drag (to scroll) doesn't do its job
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
@@ -111,6 +114,8 @@ run art-match res://scenes/Level.tscn -- --bot-match --time-limit=60 --mode=team
 fps=15 run art-match-15fps res://scenes/Level.tscn -- --bot-match --time-limit=60 --mode=teams --size=5 --seed=5 --max-pop=15
 run touch res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400 --safe-area=110,0,110,50
 run touch-16x9 res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
+run touch-small res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=300 --screen=1600x720
+run touch-classic res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400 --safe-area=110,0,110,50 --touch-layout=classic
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720

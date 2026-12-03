@@ -42,6 +42,7 @@ public partial class TouchDemo : Node, ISimEventListener
     private PauseMenu _pause = null!;
     private CanvasLayer _cards = null!;
     private Func<bool> _scoreboard = null!;
+    private Func<Rect2?> _ammo = null!;
     private readonly List<Step> _steps = new();
     private readonly List<string> _failed = new();
     private readonly List<string> _passed = new();
@@ -56,8 +57,9 @@ public partial class TouchDemo : Node, ISimEventListener
     private SVector3 _from;
     private int _vehicle = -1;
 
-    public void Start(SimWorld sim, PlayerController player, TouchControls touch, PauseMenu pause, CanvasLayer cards, Func<bool> scoreboard)
+    public void Start(SimWorld sim, PlayerController player, TouchControls touch, PauseMenu pause, CanvasLayer cards, Func<bool> scoreboard, Func<Rect2?> ammo)
     {
+        _ammo = ammo;
         _sim = sim;
         _player = player;
         _touch = touch;
@@ -122,6 +124,7 @@ public partial class TouchDemo : Node, ISimEventListener
             return;
         }
 
+        Shot(step.Name);
         step.End?.Invoke();
         string? problem = step.Check?.Invoke();
         if (problem is null)
@@ -147,6 +150,22 @@ public partial class TouchDemo : Node, ISimEventListener
         }
     }
 
+    /// <summary>
+    /// <c>--touch-shots=DIR</c> (drawn runs): the screen as each step ends, with the fingers still down, saved as
+    /// <c>DIR/NN-step-name.png</c> at the window's own size (Movie Maker films at the project's 1600 × 900, not a phone's shape).
+    /// </summary>
+    private void Shot(string step)
+    {
+        if (Args.Value("--touch-shots") is not { Length: > 0 } dir || DisplayServer.GetName() == "headless")
+        {
+            return;
+        }
+
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        string slug = new(step.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+        GetViewport().GetTexture().GetImage().SavePng($"{dir}/{_at:00}-{slug}.png");
+    }
+
     private void Finish()
     {
         foreach (int finger in _down.Keys.ToArray())
@@ -166,7 +185,81 @@ public partial class TouchDemo : Node, ISimEventListener
 
     private void Script()
     {
-        // The briefing card: Start, tapped (a tap is a click on the cards).
+        bool minimal = Layout.Id != "classic";
+        Briefing();
+        Looking();
+        Walking();
+        if (minimal)
+        {
+            Essentials();
+            JumpAndSwipe();
+        }
+        else
+        {
+            JumpAndCrouch();
+        }
+
+        AimAndFire();
+        if (minimal)
+        {
+            ReloadWhenLow();
+        }
+        else
+        {
+            _steps.Add(new Step
+            {
+                Name = "tap RELOAD",
+                Seconds = 0.6f,
+                Begin = () => TapButton("reload"),
+                Until = () => _player.State.Marker.Refill.Active,
+                Check = () => _player.State.Marker.Refill.Active ? null : "no refill started",
+            });
+        }
+
+        GetIn();
+        if (Layout.StickDrives)
+        {
+            DriveOnTheStick();
+        }
+        else
+        {
+            DriveOnThePedals();
+        }
+
+        _steps.Add(new Step
+        {
+            Name = "tap GET OUT",
+            Seconds = 1.5f,
+            Begin = () => TapButton("use"),
+            Until = () => _player.State.Vehicle < 0,
+            Check = () => _player.State.Vehicle < 0 ? null : "still in the buggy",
+        });
+        if (minimal)
+        {
+            Fading();
+            More();
+        }
+        else
+        {
+            _steps.Add(new Step
+            {
+                Name = "hold SCORES",
+                Seconds = 0.4f,
+                Begin = () => PutOn(1, "scores"),
+                End = () => Lift(1),
+                Check = () => _scoreboard() ? null : "no scoreboard",
+            });
+            _steps.Add(new Step { Name = "scores go", Seconds = 0.3f, Check = () => !_scoreboard() ? null : "the scoreboard stayed up" });
+        }
+
+        PauseAndBack();
+        TapToFire();
+        AutoFire();
+    }
+
+    /// <summary>The briefing card's Start, tapped (a tap is a click on the cards); then onto open track by the buggy.</summary>
+    private void Briefing()
+    {
         _steps.Add(new Step
         {
             Name = "tap Start on the briefing",
@@ -197,8 +290,11 @@ public partial class TouchDemo : Node, ISimEventListener
             Name = "buttons clear of each other and the notch",
             Check = () => _touch.Misplaced() is { Length: > 0 } wrong ? wrong : null,
         });
+    }
 
-        // Looking: a finger dragged 2 cm right turns you right by the look speed; dragged back, back again.
+    /// <summary>A finger dragged 2 cm right turns you right by the look speed; dragged back, back again.</summary>
+    private void Looking()
+    {
         float cm = 2f;
         _steps.Add(new Step
         {
@@ -228,8 +324,11 @@ public partial class TouchDemo : Node, ISimEventListener
             End = () => Lift(1),
             Check = () => Math.Abs(Mathf.RadToDeg(Mathf.AngleDifference(_player.Yaw, _yawBefore))) < 15f ? null : "didn't turn back",
         });
+    }
 
-        // The stick: pushed up, you walk forward; pushed out past its ring, you sprint.
+    /// <summary>The stick: pushed up, you walk forward; pushed out past its ring, you sprint.</summary>
+    private void Walking()
+    {
         _steps.Add(new Step
         {
             Name = "walk on the stick",
@@ -245,7 +344,8 @@ public partial class TouchDemo : Node, ISimEventListener
                 _walkSpeed = _player.State.HorizontalSpeed;
                 GD.Print($"TOUCH DEMO: walking at {_walkSpeed:0.0} m/s on the stick");
             },
-            Check = () => Flat(_player.State.Position - _from) > 1f && _walkSpeed > 1.5f && !_player.State.Sprinting ? null
+            Check = () => !_touch.StickDrawn ? "the stick isn't drawn under the thumb"
+                : Flat(_player.State.Position - _from) > 1f && _walkSpeed > 1.5f && !_player.State.Sprinting ? null
                 : $"went {Flat(_player.State.Position - _from):0.0} m at {_walkSpeed:0.0} m/s{(_player.State.Sprinting ? ", sprinting" : "")}",
         });
         _steps.Add(new Step
@@ -261,7 +361,117 @@ public partial class TouchDemo : Node, ISimEventListener
             Check = () => _player.State.Sprinting && _speedSeen > _walkSpeed + 0.3f ? null : $"sprinting {_player.State.Sprinting}, {_speedSeen:0.0} m/s",
         });
         _steps.Add(new Step { Name = "let go of the stick", Seconds = 0.6f, Begin = () => Lift(0), Check = () => _player.State.HorizontalSpeed < 1f ? null : "still moving" });
+    }
 
+    /// <summary>
+    /// Minimal: with nothing to use and a full loader, FIRE, AIM and JUMP are all that's up by the right thumb, pause and
+    /// MORE in the corner, and no stick until a thumb lands.
+    /// </summary>
+    private void Essentials()
+    {
+        _steps.Add(new Step
+        {
+            Name = "only the essentials are up",
+            Seconds = 0.2f,
+            Check = () =>
+            {
+                string[] up = { "fire", "aim", "jump", "pause", "more" }, away = { "reload", "use", "crouch", "scores", "chat" };
+                string? missing = up.FirstOrDefault(id => _touch.Button(id) is null), extra = away.FirstOrDefault(id => _touch.Button(id) is not null);
+                GD.Print($"TOUCH DEMO: {_touch.ButtonsUp} buttons up, the stick {(_touch.StickDrawn ? "drawn" : "away until a thumb lands")}");
+                return missing is not null ? $"{missing} isn't up" : extra is not null ? $"{extra} is up" : _touch.ButtonsUp != up.Length ? $"{_touch.ButtonsUp} buttons up"
+                    : _touch.StickDrawn ? "the stick is drawn with no thumb on it" : null;
+            },
+        });
+    }
+
+    /// <summary>
+    /// Minimal: a tap on JUMP jumps (as the finger lifts); a finger drawn down from it crouches, and a tap then stands you
+    /// up without a jump; drawn down while you sprint, you slide and end crouched.
+    /// </summary>
+    private void JumpAndSwipe()
+    {
+        float swipe = (Layout.CrouchSwipe_mm + 2.5f) * Settings.TouchButtonScale;
+        _steps.Add(new Step
+        {
+            Name = "tap JUMP",
+            Seconds = 0.8f,
+            Begin = () =>
+            {
+                _airborne = false;
+                TapButton("jump");
+            },
+            Check = () => _airborne ? null : "never left the ground",
+        });
+        _steps.Add(new Step
+        {
+            Name = "swipe down from JUMP to crouch",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                _airborne = false;
+                _jumpAt = _touch.Button("jump")?.At ?? Vector2.Zero;
+                PutOn(1, "jump");
+            },
+            During = share => DragTo(1, _jumpAt + new Vector2(0f, swipe * Mm * Math.Min(1f, share * 3f))),
+            End = () => Lift(1),
+            Check = () => _player.State.Stance != Stance.Crouching ? $"stance {_player.State.Stance}" : _airborne ? "it jumped as well"
+                : _touch.Button("jump") is { Label: "STAND" } ? null : "JUMP doesn't say STAND",
+        });
+        _steps.Add(new Step
+        {
+            Name = "tap STAND",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                _airborne = false;
+                TapButton("jump");
+            },
+            Check = () => _player.State.Stance != Stance.Standing ? $"stance {_player.State.Stance}" : _airborne ? "it jumped instead of standing" : null,
+        });
+        _steps.Add(new Step
+        {
+            Name = "sprint, then swipe down to slide",
+            Seconds = 2.6f,
+            Begin = () =>
+            {
+                _slid = false;
+                Put(0, _touch.StickPoint);
+                DragTo(0, _touch.StickPoint + new Vector2(0f, -_touch.StickReach * 1.7f));
+            },
+            During = share =>
+            {
+                _slid |= _player.State.Stance == Stance.Sliding;
+                // Once it's sprinting, a second finger draws down from JUMP.
+                if (share > 0.45f && !_down.ContainsKey(1) && !_swiped)
+                {
+                    _swiped = true;
+                    _jumpAt = _touch.Button("jump")?.At ?? Vector2.Zero;
+                    PutOn(1, "jump");
+                }
+                else if (_down.ContainsKey(1))
+                {
+                    DragTo(1, _jumpAt + new Vector2(0f, swipe * Mm * Math.Clamp((share - 0.45f) * 12f, 0f, 1f)));
+                    if (share > 0.6f)
+                    {
+                        Lift(1);
+                    }
+                }
+            },
+            End = () => Lift(0),
+            Check = () => !_slid ? "never slid" : _player.State.Stance != Stance.Crouching ? $"ended {_player.State.Stance}, not crouched" : null,
+        });
+        _steps.Add(new Step
+        {
+            Name = "tap STAND after the slide",
+            Seconds = 0.6f,
+            Begin = () => TapButton("jump"),
+            Check = () => _player.State.Stance == Stance.Standing ? null : $"stance {_player.State.Stance}",
+        });
+    }
+
+    /// <summary>Classic: JUMP jumps at the touch, and CROUCH is a tap down, a tap up.</summary>
+    private void JumpAndCrouch()
+    {
         _steps.Add(new Step
         {
             Name = "tap JUMP",
@@ -287,6 +497,10 @@ public partial class TouchDemo : Node, ISimEventListener
             Begin = () => TapButton("crouch"),
             Check = () => _player.State.Stance == Stance.Standing ? null : $"stance {_player.State.Stance}",
         });
+    }
+
+    private void AimAndFire()
+    {
         _steps.Add(new Step
         {
             Name = "tap AIM",
@@ -318,7 +532,50 @@ public partial class TouchDemo : Node, ISimEventListener
             },
             During = share => DragTo(1, _fireAt + new Vector2(4f * Mm * share, 0f)),
             End = () => Lift(1),
-            Check = () => _shots < 1 ? "no shots" : Math.Abs(Mathf.AngleDifference(_player.Yaw, _yawBefore)) < 1e-3f ? "dragging on FIRE didn't look" : null,
+            Check = () => _shots < 1 ? "no shots" : Math.Abs(Mathf.AngleDifference(_player.Yaw, _yawBefore)) < 1e-3f ? "dragging on FIRE didn't look"
+                : _touch.Solidity("fire") is not (null or >= 0.99f) ? "FIRE isn't solid while it's held" : null,
+        });
+    }
+
+    /// <summary>
+    /// Minimal: RELOAD keeps away while the loader's well filled, when a tap on the ammo readout refills all the same; it
+    /// comes up once the loader's low, and a tap on it refills.
+    /// </summary>
+    private void ReloadWhenLow()
+    {
+        _steps.Add(new Step
+        {
+            Name = "tap the ammo readout to refill",
+            Seconds = 0.8f,
+            Begin = () =>
+            {
+                LoaderAt(0.6f);
+                _reloadUp = _touch.Button("reload") is not null;
+                if (_ammo() is { } rect)
+                {
+                    Tap(8, rect.GetCenter());
+                }
+                else
+                {
+                    GD.Print("TOUCH DEMO: no ammo readout to tap");
+                }
+            },
+            Until = () => _player.State.Marker.Refill.Active,
+            Check = () => _reloadUp ? "RELOAD is up with the loader well filled" : _player.State.Marker.Refill.Active ? null : "no refill started",
+        });
+        _steps.Add(new Step
+        {
+            Name = "RELOAD comes up when the loader's low",
+            Seconds = 0.5f,
+            Begin = () =>
+            {
+                // A tap of FIRE stops the refill (a ball goes); then the loader's run down.
+                TapButton("fire");
+                GetTree().CreateTimer(0.25, processAlways: true).Timeout += () => LoaderAt(0.1f);
+            },
+            Check = () => _player.State.Marker.Refill.Active ? "the refill went on"
+                : _touch.Button("reload") is null ? "no RELOAD with the loader low"
+                : _touch.Solidity("reload") is < 0.99f ? "RELOAD came up already faded" : null,
         });
         _steps.Add(new Step
         {
@@ -328,8 +585,11 @@ public partial class TouchDemo : Node, ISimEventListener
             Until = () => _player.State.Marker.Refill.Active,
             Check = () => _player.State.Marker.Refill.Active ? null : "no refill started",
         });
+    }
 
-        // The buggy: USE says GET IN at its door, and in you go.
+    /// <summary>The buggy: USE says GET IN at its door, and in you go.</summary>
+    private void GetIn()
+    {
         _steps.Add(new Step
         {
             Name = "USE says GET IN",
@@ -350,6 +610,71 @@ public partial class TouchDemo : Node, ISimEventListener
             Name = "the wheel's buttons clear too",
             Check = () => _touch.Misplaced() is { Length: > 0 } wrong ? wrong : null,
         });
+    }
+
+    /// <summary>
+    /// Minimal: the stick is the pedals and the wheel, which leaves the other thumb to look round and fire: forward and to
+    /// one side drives and turns, FIRE fires as it drives on, HANDBRAKE goes on, and the stick drawn back stops it.
+    /// </summary>
+    private void DriveOnTheStick()
+    {
+        _steps.Add(new Step
+        {
+            Name = "drive on the stick",
+            Seconds = 2.5f,
+            Begin = () =>
+            {
+                _yawBefore = Ride?.Yaw ?? 0f;
+                _speedSeen = 0f;
+                Put(0, _touch.StickPoint);
+            },
+            During = share => DragTo(0, _touch.StickPoint + new Vector2(_touch.StickReach * 0.6f * Math.Min(1f, share * 4f), -_touch.StickReach * 0.9f * Math.Min(1f, share * 6f))),
+            Check = () =>
+            {
+                float turned = Math.Abs(Mathf.RadToDeg(Mathf.AngleDifference(Ride?.Yaw ?? 0f, _yawBefore)));
+                GD.Print($"TOUCH DEMO: driven up to {_speedSeen * 3.6f:0} km/h on the stick, turned {turned:0}°");
+                return _touch.Button("throttle") is not null ? "GAS is up though the stick drives" : _speedSeen > 3f && turned > 8f ? null : $"{_speedSeen:0.0} m/s, turned {turned:0}°";
+            },
+        });
+        _steps.Add(new Step
+        {
+            Name = "FIRE from the wheel, driving on",
+            Seconds = 0.9f,
+            Begin = () =>
+            {
+                _wheelShots = 0;
+                _speedSeen = 0f;
+                PutOn(1, "fire");
+            },
+            End = () => Lift(1),
+            Check = () => _wheelShots < 1 ? "no shots from the wheel" : MathF.Abs(Ride?.Speed ?? 0f) > 2f ? null : "it stopped while firing",
+        });
+        _steps.Add(new Step
+        {
+            Name = "HANDBRAKE",
+            Seconds = 0.5f,
+            Begin = () =>
+            {
+                _handbrakeSeen = false;
+                PutOn(1, "handbrake");
+            },
+            End = () => Lift(1),
+            Check = () => _handbrakeSeen ? null : "the handbrake never went on",
+        });
+        _steps.Add(new Step
+        {
+            Name = "stick back to stop",
+            Seconds = 6f,
+            During = share => DragTo(0, _touch.StickPoint + new Vector2(0f, _touch.StickReach * 0.95f)),
+            Until = () => Ride is { } ride && MathF.Abs(ride.Speed) <= ride.Params.ExitBelow * 0.5f,
+            End = () => Lift(0),
+            Check = () => Ride is { } ride && MathF.Abs(ride.Speed) <= ride.Params.ExitBelow ? null : $"still at {Ride?.Speed:0.0} m/s",
+        });
+    }
+
+    /// <summary>Classic: the stick steers, and GAS, BRAKE, HANDBRAKE and FIRE are buttons.</summary>
+    private void DriveOnThePedals()
+    {
         _steps.Add(new Step
         {
             Name = "GAS and steer",
@@ -407,16 +732,46 @@ public partial class TouchDemo : Node, ISimEventListener
             End = () => Lift(1),
             Check = () => Ride is { } ride && MathF.Abs(ride.Speed) <= ride.Params.ExitBelow ? null : $"still at {Ride?.Speed:0.0} m/s",
         });
+    }
+
+    /// <summary>Minimal: buttons left alone fade to the layout's share of their opacity, and a touch brings one back.</summary>
+    private void Fading()
+    {
         _steps.Add(new Step
         {
-            Name = "tap GET OUT",
-            Seconds = 1.5f,
-            Begin = () => TapButton("use"),
-            Until = () => _player.State.Vehicle < 0,
-            Check = () => _player.State.Vehicle < 0 ? null : "still in the buggy",
+            Name = "buttons left alone have faded",
+            Seconds = Layout.Fade.After_s + Layout.Fade.Over_s + 0.3f,
+            Check = () =>
+            {
+                float aim = _touch.Solidity("aim") ?? -1f, to = Layout.Fade.To;
+                GD.Print($"TOUCH DEMO: AIM, left alone, is drawn at {aim * 100f:0}% of its opacity (the layout fades to {to * 100f:0}%)");
+                return Math.Abs(aim - to) < 0.02f ? null : $"AIM at {aim:0.00}, not {to:0.00}";
+            },
         });
+        _steps.Add(new Step
+        {
+            Name = "a touch brings a button back",
+            Seconds = 0.3f,
+            Begin = () => TapButton("aim"),
+            End = () => TapButton("aim"),
+            Check = () => _touch.Solidity("aim") is >= 0.99f ? null : $"AIM at {_touch.Solidity("aim"):0.00} after a tap",
+        });
+    }
 
-        // The top row and the phone's back button.
+    /// <summary>
+    /// Minimal: MORE opens the scores (held), crouch, reload and (with others) the chat, clear of everything else; it
+    /// shuts at a second tap, and by itself once it's left alone.
+    /// </summary>
+    private void More()
+    {
+        _steps.Add(new Step
+        {
+            Name = "tap MORE",
+            Seconds = 0.4f,
+            Begin = () => TapButton("more"),
+            Check = () => !_touch.MoreOpen ? "MORE didn't open" : _touch.Button("scores") is null || _touch.Button("crouch") is null || _touch.Button("reload") is null ? "its buttons aren't all up"
+                : _touch.Misplaced() is { Length: > 0 } wrong ? wrong : null,
+        });
         _steps.Add(new Step
         {
             Name = "hold SCORES",
@@ -425,12 +780,40 @@ public partial class TouchDemo : Node, ISimEventListener
             End = () => Lift(1),
             Check = () => _scoreboard() ? null : "no scoreboard",
         });
+        _steps.Add(new Step { Name = "scores go", Seconds = 0.3f, Check = () => !_scoreboard() ? null : "the scoreboard stayed up" });
         _steps.Add(new Step
         {
-            Name = "scores go",
-            Seconds = 0.3f,
-            Check = () => !_scoreboard() ? null : "the scoreboard stayed up",
+            Name = "tap CROUCH in MORE",
+            Seconds = 0.5f,
+            Begin = () => TapButton("crouch"),
+            Check = () => _player.State.Stance == Stance.Crouching ? null : $"stance {_player.State.Stance}",
         });
+        _steps.Add(new Step
+        {
+            Name = "tap CROUCH again",
+            Seconds = 0.5f,
+            Begin = () => TapButton("crouch"),
+            Check = () => _player.State.Stance == Stance.Standing ? null : $"stance {_player.State.Stance}",
+        });
+        _steps.Add(new Step
+        {
+            Name = "tap MORE to shut it",
+            Seconds = 0.3f,
+            Begin = () => TapButton("more"),
+            Check = () => _touch.MoreOpen || _touch.Button("scores") is not null ? "MORE stayed open" : null,
+        });
+        _steps.Add(new Step
+        {
+            Name = "MORE shuts itself, left alone",
+            Seconds = Layout.MoreClose_s + 0.6f,
+            Begin = () => TapButton("more"),
+            Check = () => _touch.MoreOpen ? "MORE is still open" : null,
+        });
+    }
+
+    /// <summary>Pause by its button, the phone's back button, Resume, and left-handed.</summary>
+    private void PauseAndBack()
+    {
         _steps.Add(new Step
         {
             Name = "tap pause",
@@ -479,6 +862,136 @@ public partial class TouchDemo : Node, ISimEventListener
             Check = () => _leftFire >= 0f && _leftFire < TouchUi.Screen.X * 0.5f && _leftStick > TouchUi.Screen.X * 0.5f ? null
                 : $"FIRE at {_leftFire:0}, the stick at {_leftStick:0} of {TouchUi.Screen.X:0}",
         });
+    }
+
+    /// <summary>Tap to fire (Settings, off at first): a quick tap on the looking side fires a ball only once it's on.</summary>
+    private void TapToFire()
+    {
+        _steps.Add(new Step
+        {
+            Name = "a tap on the looking side fires nothing",
+            Seconds = 0.4f,
+            Begin = () =>
+            {
+                _shots = 0;
+                Tap(1, _touch.LookPoint);
+            },
+            Check = () => Settings.TouchTapFire ? "tap to fire is on from the start" : _shots == 0 ? null : $"{_shots} shots from a tap with tap to fire off",
+        });
+        _steps.Add(new Step
+        {
+            Name = "with tap to fire on, a tap fires",
+            Seconds = 0.4f,
+            Begin = () =>
+            {
+                _shots = 0;
+                Settings.TouchTapFire = true;
+                Tap(1, _touch.LookPoint);
+            },
+            End = () => Settings.TouchTapFire = false,
+            Check = () => _shots == 1 ? null : $"{_shots} shots from a tap",
+        });
+    }
+
+    /// <summary>
+    /// Auto-fire (Settings, off at first): facing an opponent in sight nothing fires by itself; once it's on, the trigger's
+    /// pulled while the crosshair's on them.
+    /// </summary>
+    private void AutoFire()
+    {
+        _steps.Add(new Step
+        {
+            Name = "crosshair on an opponent: nothing fires by itself",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                _faced = FaceAnOpponent();
+                _shots = 0;
+            },
+            Check = () => !_faced ? "no opponent to stand in front of" : Settings.TouchAutoFire ? "auto-fire is on from the start" : _shots == 0 ? null : $"{_shots} shots with auto-fire off",
+        });
+        _steps.Add(new Step
+        {
+            Name = "with auto-fire on, it fires",
+            Seconds = 0.8f,
+            Begin = () =>
+            {
+                _shots = 0;
+                Settings.TouchAutoFire = true;
+            },
+            End = () => Settings.TouchAutoFire = false,
+            Check = () =>
+            {
+                // It stops by itself once they're out (a ball at seven metres usually does that at once).
+                GD.Print($"TOUCH DEMO: auto-fire sent {_shots} ball{(_shots == 1 ? "" : "s")} with the crosshair on an opponent");
+                return _shots >= 1 ? null : "no shots with the crosshair on an opponent";
+            },
+        });
+        _steps.Add(new Step
+        {
+            Name = "looking away, it stops",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                // In front of one still in (the last may be out), then round and up, off them.
+                Settings.TouchAutoFire = false;
+                FaceAnOpponent();
+                Settings.TouchAutoFire = true;
+                _player.Turn(Mathf.DegToRad(70f), Mathf.DegToRad(25f));
+                // The balls already asked for are away within a tick or two; count from then.
+                GetTree().CreateTimer(0.2, processAlways: true).Timeout += () => _shots = 0;
+            },
+            End = () => Settings.TouchAutoFire = false,
+            Check = () => _shots == 0 ? null : $"{_shots} shots looking away",
+        });
+    }
+
+    private bool _reloadUp, _slid, _swiped, _faced;
+    private Vector2 _jumpAt;
+
+    private TouchLayoutDef Layout => _touch.LayoutInUse;
+
+    /// <summary>The loader at <paramref name="share"/> of full (the marker's own state put back with that count), to try RELOAD.</summary>
+    private void LoaderAt(float share)
+    {
+        Pb.Sim.Gear.Marker marker = _player.State.Marker;
+        Pb.Sim.Gear.MarkerState state = marker.Capture(_sim.Time);
+        state.Loader = (int)(marker.Paint.Params.Capacity * share);
+        marker.Restore(state, _sim.Time);
+    }
+
+    /// <summary>
+    /// Stands you a few metres from an opponent still in, with a clear line to them, the crosshair on their chest; false
+    /// if there's none to be found.
+    /// </summary>
+    private bool FaceAnOpponent()
+    {
+        PlayerState you = _player.State;
+        float eye = _sim.Config.Movement.StandEyeHeight;
+        foreach (PlayerState other in _sim.Players.Where(p => p.Alive && p.Team != you.Team).OrderBy(p => Flat(p.Position - you.Position)))
+        {
+            SVector3 chest = other.Position + new SVector3(0f, 1.15f, 0f);
+            for (int k = 0; k < 12; k++)
+            {
+                float angle = other.Yaw + k * MathF.Tau / 12f;
+                SVector3 at = other.Position + new SVector3(-MathF.Sin(angle), 0f, -MathF.Cos(angle)) * 7f;
+                at.Y = (_sim.Level?.GroundAt(at.X, at.Z) ?? at.Y) + 0.02f;
+                SVector3 from = at + new SVector3(0f, eye, 0f);
+                if (MathF.Abs(at.Y - other.Position.Y) > 0.6f || _sim.Collision.SweepSphere(from, chest, 0.05f, out _) ||
+                    _sim.Collision.SweepSphere(at + new SVector3(0f, 0.9f, 0f), at + new SVector3(0f, 1.0f, 0f), 0.35f, out _))
+                {
+                    continue;
+                }
+
+                SVector3 to = chest - from;
+                _player.Teleport(at, MathF.Atan2(-to.X, -to.Z));
+                _player.Turn(0f, MathF.Atan2(to.Y, Flat(to)) * (Settings.InvertY ? -1f : 1f));
+                GD.Print($"TOUCH DEMO: facing {other.Name} from {Flat(to):0.0} m");
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private float _leftFire, _leftStick;

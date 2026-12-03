@@ -57,8 +57,25 @@ public partial class Hud : CanvasLayer, ISimEventListener
     private Subtitles? _subtitles;
     private Label _prompt = null!;
 
-    /// <summary>Playing by touch (Phase 6): the prompts name the touch buttons, and where the gear panel's moved to (null: as on a computer).</summary>
-    private Vector2? _touchCorner;
+    /// <summary>
+    /// Playing by touch (Phase 6): the prompts name the touch buttons, the gear panel's moved out of the buttons' way,
+    /// and in a layout with a compact HUD (Phase 7) it's all drawn small (null: as on a computer).
+    /// </summary>
+    private TouchControls.HudPlace? _touchPlace;
+    private float _touchScale = -1f;
+
+    /// <summary>The HUD's drawn small: a phone's Minimal layout.</summary>
+    private bool Compact => _touchPlace is { Compact: true };
+
+    /// <summary>The frame rate, small in the top corner (Settings, Video): a phone has no F4 for the whole read-out.</summary>
+    private Label _fps = null!;
+    private ObjectiveHud? _objective;
+
+    /// <summary>
+    /// Where the ammo readout is drawn (interface pixels; null while it's hidden): by touch, in the Minimal layout, a tap
+    /// on it refills.
+    /// </summary>
+    public Rect2? AmmoRect => _gear is { } gear && gear.IsVisibleInTree() ? gear.GetGlobalRect() : null;
 
     /// <summary>What the prompt under the crosshair says now (empty when it's hidden).</summary>
     public string PromptText => _prompt.Visible ? _prompt.Text : "";
@@ -70,7 +87,11 @@ public partial class Hud : CanvasLayer, ISimEventListener
 
     private Label? _connection;
 
-    public bool ShowPerf { get; set; } = true;
+    /// <summary>
+    /// The developer's read-out (frame time, the sim's tick, balls, splats, draw calls), F4 on a computer. Not on a phone,
+    /// which has no key to put it away: Settings, Video has the frame rate alone there.
+    /// </summary>
+    public bool ShowPerf { get; set; } = !TouchUi.Phone;
 
     /// <summary>Where you're looking (the camera's yaw, which turns between ticks), for the incoming-fire arcs.</summary>
     public Func<float>? ViewYaw { get; set; }
@@ -142,6 +163,9 @@ public partial class Hud : CanvasLayer, ISimEventListener
         root.AddChild(_markers);
 
         _perf = MakeLabel(root, 18, Control.LayoutPreset.TopLeft, new Vector2(16, 12));
+        _fps = MakeLabel(root, 14, Control.LayoutPreset.TopRight, new Vector2(-10, 4), HorizontalAlignment.Right);
+        _fps.Modulate = new Color(1f, 1f, 1f, 0.8f);
+        _fps.Visible = false;
         _hits = MakeLabel(root, 18, Control.LayoutPreset.TopRight, new Vector2(-16, 12), HorizontalAlignment.Right);
         _arc = MakeLabel(root, 20, Control.LayoutPreset.CenterTop, new Vector2(0, 12), HorizontalAlignment.Center);
         _arc.Modulate = new Color(1f, 0.95f, 0.55f);
@@ -189,24 +213,75 @@ public partial class Hud : CanvasLayer, ISimEventListener
 
     /// <summary>
     /// Playing by touch (Phase 6), or not (null): the prompts name the touch buttons, and the gear panel moves from the
-    /// bottom right, where the buttons are, to <paramref name="corner"/> (under the touch controls' top row).
+    /// bottom right, where the buttons are, to <paramref name="place"/>: under the touch controls' top row, or, in a
+    /// layout with a compact HUD (Phase 7), drawn small beside that row and level with it, with the top bar thinner and
+    /// the lines of text nearer the edges.
     /// </summary>
-    public void TouchLayout(Vector2? corner)
+    public void TouchLayout(TouchControls.HudPlace? place)
     {
-        if (corner == _touchCorner)
+        float scale = _settings?.HudScale ?? 1f;
+        if (place == _touchPlace && Mathf.IsEqualApprox(scale, _touchScale))
         {
             return;
         }
 
-        _touchCorner = corner;
-        if (corner is { } at)
+        _touchPlace = place;
+        _touchScale = scale;
+        bool compact = Compact;
+        _gear.Compact = compact;
+        if (place is { } at)
         {
-            Place(_gear, Control.LayoutPreset.TopLeft, at, GearPanel.PanelSize);
+            // The place is in the screen's pixels; the HUD's laid out at its own scale.
+            Vector2 corner = at.Corner / scale;
+            Place(_gear, Control.LayoutPreset.TopLeft, compact ? corner - new Vector2(0f, GearPanel.CompactSize.Y * 0.5f) : corner, _gear.DrawnSize);
         }
         else
         {
             Place(_gear, Control.LayoutPreset.BottomRight, new Vector2(-GearPanel.PanelSize.X - 20f, -GearPanel.PanelSize.Y - 20f), GearPanel.PanelSize);
         }
+
+        LayOutLines();
+    }
+
+    /// <summary>
+    /// The top bar and the lines of text, as on a computer or (compact) for a phone's short screen: the top bar thinner,
+    /// the kill feed and the objective's line up under it, and the toast, the warning and the subtitles lower and
+    /// narrower, between the thumbs and clear of the crosshair.
+    /// </summary>
+    private void LayOutLines()
+    {
+        bool compact = Compact;
+        if (_topBar is not null)
+        {
+            _topBar.Compact = compact;
+        }
+
+        float under = compact && _topBar is not null ? _topBar.Bottom : 0f;
+        if (_feed is not null)
+        {
+            Place(_feed, Control.LayoutPreset.TopRight, compact ? new Vector2(-12f, under + 14f) : new Vector2(-24, 64), Vector2.Zero);
+        }
+
+        if (_subtitles is not null)
+        {
+            Place(_subtitles, Control.LayoutPreset.CenterBottom, compact ? new Vector2(-280f, -220f) : new Vector2(-450, -330), compact ? new Vector2(560f, 76f) : new Vector2(900, 80));
+        }
+
+        // The objective's line is centred under the top bar; on a narrow phone the gear strip reaches in under it, so there
+        // it goes below the strip.
+        float line = 58f;
+        if (compact)
+        {
+            Rect2 strip = _gear.GetRect();
+            bool narrow = strip.End.X > (GetNode<Control>("Root").Size.X * 0.5f) - 230f;
+            line = narrow ? Math.Max(under + 2f, strip.End.Y + 2f) : under + 2f;
+        }
+
+        _objective?.Under(line);
+        _linesEnd = _objective is null ? under : line + 28f;
+        Place(_toast, Control.LayoutPreset.CenterBottom, new Vector2(0, compact ? -104 : -170), Vector2.Zero);
+        Place(_warning, Control.LayoutPreset.CenterBottom, new Vector2(0, compact ? -134 : -210), Vector2.Zero);
+        _connection?.SetDeferred(Control.PropertyName.OffsetTop, compact ? under + 22f : 58f);
     }
 
     /// <summary>Switches to the match HUD: top bar (with <paramref name="clock"/>), kill feed, subtitles and pickup prompts.</summary>
@@ -231,6 +306,7 @@ public partial class Hud : CanvasLayer, ISimEventListener
         _subtitles.Configure(_hudDef.SubtitleTime_s);
         Place(_subtitles, Control.LayoutPreset.CenterBottom, new Vector2(-450, -330), new Vector2(900, 80));
         _subtitles.GrowVertical = Control.GrowDirection.Begin;
+        LayOutLines();
     }
 
     /// <summary>The objective's marker and status line, once the round (with an objective) has started.</summary>
@@ -244,6 +320,8 @@ public partial class Hud : CanvasLayer, ISimEventListener
         var hud = new ObjectiveHud { Name = "Objective" };
         GetNode<Control>("Root").AddChild(hud);
         hud.Initialize(_sim, _player, objective, view);
+        _objective = hud;
+        LayOutLines();
     }
 
     /// <summary>Playing with others: a warning that the connection's poor (null takes it away).</summary>
@@ -256,7 +334,8 @@ public partial class Hud : CanvasLayer, ISimEventListener
                 return;
             }
 
-            _connection = MakeLabel(GetNode<Control>("Root"), 20, Control.LayoutPreset.CenterTop, new Vector2(0, 58), HorizontalAlignment.Center);
+            _connection = MakeLabel(GetNode<Control>("Root"), 20, Control.LayoutPreset.CenterTop,
+                new Vector2(0, Compact && _topBar is not null ? _topBar.Bottom + 22f : 58), HorizontalAlignment.Center);
             _connection.Modulate = new Color(1f, 0.62f, 0.3f);
         }
 
@@ -341,6 +420,30 @@ public partial class Hud : CanvasLayer, ISimEventListener
         _help.Visible = false;
         _helpTimer = 0;
     }
+
+    /// <summary>
+    /// A hint for a new player, under the top bar for <paramref name="seconds"/> (Phase 7: how a touch layout's gestures
+    /// work, as your first few rounds start).
+    /// </summary>
+    public void Hint(string message, double seconds)
+    {
+        if (_hint is null)
+        {
+            _hint = MakeLabel(GetNode<Control>("Root"), 18, Control.LayoutPreset.CenterTop, new Vector2(0, 0), HorizontalAlignment.Center);
+            _hint.Modulate = new Color(1f, 0.93f, 0.72f);
+        }
+
+        Place(_hint, Control.LayoutPreset.CenterTop, new Vector2(0, Math.Max(_linesEnd, _topBar?.Bottom ?? 40f) + 16f), Vector2.Zero);
+        _hint.Text = message;
+        _hint.Visible = true;
+        _hintTimer = seconds;
+    }
+
+    private Label? _hint;
+    private double _hintTimer;
+
+    /// <summary>Where the lines under the top bar end (px from the top): the hint goes under them.</summary>
+    private float _linesEnd;
 
     public void Toast(string message, double seconds = 2.0)
     {
@@ -544,6 +647,14 @@ public partial class Hud : CanvasLayer, ISimEventListener
             _help.Visible = false;
         }
 
+        if (_hint is not null && _hintTimer > 0)
+        {
+            // Out over its last second.
+            _hintTimer -= delta;
+            _hint.Visible = _hintTimer > 0;
+            _hint.SelfModulate = new Color(1f, 1f, 1f, (float)Math.Clamp(_hintTimer, 0.0, 1.0));
+        }
+
         _arc.Text = _arcSummary();
         _uiTimer -= delta;
         if (_uiTimer > 0)
@@ -564,17 +675,26 @@ public partial class Hud : CanvasLayer, ISimEventListener
 
         // In a round there's no gear reset: you find pickups instead.
         bool round = _hudDef is not null;
-        _warning.Text = !m.Air.CanFire ? (round ? "TANK EMPTY - find an air tank" : "TANK EMPTY - F6 to reset gear")
-            : m.Paint.Loader == 0 ? (m.Paint.PodsRemaining > 0 ? "LOADER EMPTY - press R to refill"
-                : round ? "OUT OF PAINT - find a pod" : "OUT OF PAINT - F6 to reset gear")
+        // By touch there's no R: RELOAD comes up (or is up), and there's no F6 on a phone.
+        bool touch = _touchPlace is not null;
+        _warning.Text = !m.Air.CanFire ? (round ? "TANK EMPTY - find an air tank" : touch ? "TANK EMPTY" : "TANK EMPTY - F6 to reset gear")
+            : m.Paint.Loader == 0 ? (m.Paint.PodsRemaining > 0 ? (!touch ? "LOADER EMPTY - press R to refill" : m.Refill.Active ? string.Empty : "LOADER EMPTY - tap RELOAD")
+                : round ? "OUT OF PAINT - find a pod" : touch ? "OUT OF PAINT" : "OUT OF PAINT - F6 to reset gear")
             : m.Air.BelowRegulator ? "LOW AIR - velocity dropping"
-            : _player.Sprinting ? "sprinting (can't fire)"
+            // Compact, the stick's own ring says you're sprinting; the line would come and go with every dash.
+            : _player.Sprinting && !Compact ? "sprinting (can't fire)"
             : string.Empty;
     }
 
     private void UpdatePerfText()
     {
         _perf.Visible = ShowPerf;
+        _fps.Visible = _settings.ShowFps && !ShowPerf;
+        if (_fps.Visible)
+        {
+            _fps.Text = $"{Performance.GetMonitor(Performance.Monitor.TimeFps):0} fps";
+        }
+
         if (!ShowPerf)
         {
             return;
@@ -614,7 +734,10 @@ public partial class Hud : CanvasLayer, ISimEventListener
 
         // In a vehicle: how fast, how to drive it (or that you can fire from your seat), and how to get out when it's slow
         // enough; beside a free seat, how to get in.
-        bool touch = _touchCorner is not null;
+        // Compact (a phone's Minimal layout), the button that comes up says what it'll do (GET IN, OPEN, CLIMB), so the
+        // prompt keeps to what no button says: how fast the buggy's going.
+        bool touch = _touchPlace is not null;
+        bool brief = Compact;
         if (_sim.Vehicles.Of(_player) is { } vehicle)
         {
             Pb.Sim.Vehicles.VehicleParams kind = vehicle.Params;
@@ -622,14 +745,20 @@ public partial class Hud : CanvasLayer, ISimEventListener
             bool slow = MathF.Abs(vehicle.Speed) <= kind.ExitBelow;
             string gear = vehicle.Gear < 0 ? "R" : vehicle.Gear.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string speed = $"{MathF.Abs(vehicle.Speed) * 3.6f:0} km/h · {gear}";
+            _prompt.Visible = true;
+            _prompt.Modulate = new Color(0.95f, 0.92f, 0.8f);
+            if (brief)
+            {
+                _prompt.Text = speed;
+                return;
+            }
+
             // By touch the buttons say what they do, and a phone's screen is narrow: just how fast, and getting out.
             string how = !driving ? "you can fire from your seat"
                 : touch ? ""
                 : $"{InputSetup.KeyName("move_forward")} / {InputSetup.KeyName("move_back")} · go and brake · {InputSetup.KeyName("move_left")} / {InputSetup.KeyName("move_right")} · steer · {InputSetup.KeyName("jump")} · handbrake · fire one-handed";
             string exit = !slow ? "slow down to get out" : touch ? "GET OUT" : $"{InputSetup.KeyName("interact")} · get out";
-            _prompt.Visible = true;
             _prompt.Text = how.Length > 0 ? $"{kind.DisplayName} · {speed} · {how} · {exit}" : $"{kind.DisplayName} · {speed} · {exit}";
-            _prompt.Modulate = new Color(0.95f, 0.92f, 0.8f);
             return;
         }
 
@@ -638,6 +767,12 @@ public partial class Hud : CanvasLayer, ISimEventListener
         {
             Pb.Sim.Vehicles.VehicleState near = _sim.Vehicles[nearVehicle];
             bool drives = near.Params.Seats[nearSeat].Drives;
+            if (brief)
+            {
+                _prompt.Visible = false;
+                return;
+            }
+
             _prompt.Visible = true;
             _prompt.Text = $"{(touch ? "GET IN" : InputSetup.KeyName("interact"))} · get in the {near.Params.DisplayName.ToLowerInvariant()} ({(drives ? "drive" : "ride and fire")})";
             _prompt.Modulate = new Color(0.95f, 0.92f, 0.8f);
@@ -657,6 +792,12 @@ public partial class Hud : CanvasLayer, ISimEventListener
         int ladder = _sim.Ladders.FindGrab(_player.Position, _player.Yaw, _sim.Config.Movement.Climbing, out bool fromTop);
         if (ladder >= 0)
         {
+            if (brief)
+            {
+                _prompt.Visible = false;
+                return;
+            }
+
             _prompt.Visible = true;
             _prompt.Text = $"{(touch ? fromTop ? "CLIMB DOWN" : "CLIMB" : InputSetup.KeyName("interact"))} · {(fromTop ? "climb down the ladder" : "climb the ladder")}";
             _prompt.Modulate = new Color(0.95f, 0.92f, 0.8f);
@@ -668,6 +809,12 @@ public partial class Hud : CanvasLayer, ISimEventListener
         if (door >= 0)
         {
             bool shut = _sim.Doors.Target(door) < 0.5f;
+            if (brief)
+            {
+                _prompt.Visible = false;
+                return;
+            }
+
             _prompt.Visible = true;
             _prompt.Text = $"{(touch ? shut ? "OPEN" : "SHUT" : InputSetup.KeyName("interact"))} · {(shut ? "open the door (hold to ease it open)" : "shut the door")}";
             _prompt.Modulate = new Color(0.95f, 0.92f, 0.8f);

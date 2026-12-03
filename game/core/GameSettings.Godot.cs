@@ -47,6 +47,7 @@ public sealed partial class GameSettings
         TouchButtonScaleRange = view.Touch.ButtonScaleRange,
         TouchOpacity = view.Touch.Opacity,
         TouchOpacityRange = view.Touch.OpacityRange,
+        TouchLayouts = new[] { view.Touch.Layout }.Concat(view.Touch.Layouts.Select(l => l.Id)).Distinct().ToArray(),
         Vsync = view.Graphics.Vsync,
         FrameCap = mobile ? view.Graphics.FrameCapMobile : 0,
         GraphicsPresets = new[] { mobile ? view.Graphics.DefaultPresetMobile : view.Graphics.DefaultPreset }.Concat(view.Graphics.Presets.Select(p => p.Name))

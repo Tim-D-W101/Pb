@@ -80,6 +80,15 @@ presentation.jsonc `touch`) and the interface is drawn bigger by the screen's de
 `--screen=WxH`, 2400x1080 by default). `-- --touch-demo --level=thornwick_woods` plays a round by simulated fingers (the
 stick, looking, every button, a buggy driven and left, pause and the back button) and `-- --menu-touch-demo` (on the main
 scene) works the menus by taps and drags; both print SMOKE PASS or FAIL, and CI runs them at three phone shapes.
+The buttons come in layouts (Phase 7; `touch.layouts`, Settings, Controls): **minimal**, a phone's first (FIRE, AIM and JUMP
+always up, the rest when it's wanted or behind MORE, a swipe down from JUMP to crouch, the stick driving at the wheel,
+buttons fading when left alone, the HUD drawn small along the top), and **classic**, Phase 6's. `--touch-layout=ID` plays
+one whatever's saved (CI's touch demo runs both). Drawn, `--touch-shots=DIR` saves the screen at each of the demo's steps
+at the window's own size: Movie Maker films at the project's 1600x900 whatever `--resolution` says, so a phone-shaped
+picture comes from this (`xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_compatibility
+--rendering-driver opengl3_es --resolution 2400x1080 --fixed-fps 10 res://scenes/Level.tscn -- --touch-demo
+--level=thornwick_woods --preset=mobile --dpi=400 --touch-shots=/tmp/shots`). On a phone the developer's read-out (F4) starts
+off; Settings, Video has the frame rate alone.
 
 A phone draws with Godot's Compatibility renderer (OpenGL ES 3: project.godot's `.mobile` overrides, which also turn MSAA
 and occlusion culling off there; the desktop stays on Forward+) and starts on the `mobile` graphics preset (presentation.jsonc
