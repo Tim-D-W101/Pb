@@ -2173,3 +2173,13 @@ and is then put out itself, fails unless there was exactly one of each. Nothing 
 second it would be a drone. The Android export asks for the VIBRATE permission (`export_presets.cfg`; an ordinary
 permission, no prompt), and `tools/package/android-build.sh` fails the build if the APK lacks it.
 
+### 20.10 The fire mode by touch (as built, M7.10)
+
+A button id `mode` (`TouchDef.ButtonIds`, `TopIds`, `MoreIds`; a layout must place it once: behind MORE in Minimal, a
+small button among Classic's). A tap adds one tick of `InputButtons.ToggleFireMode`, which the sim takes as B's
+press; the button's label is the marker's own mode (`SEMI` or `RAMP`, `TouchControls.ModeLabel`), lit while ramping.
+The compact gear strip, which had no room for the panel's mode line, draws a small `RAMP` under the air while the mode
+is ramping (`RAMP ››` while the marker is at its full rate). With M7.4's held FIRE the mode now matters by touch: the
+pulls come at 7 a second, over the 5 that ramping needs, so after `ramping.afterShots` of them the marker fires at its
+cap. The touch demo taps MODE, holds FIRE for 1.6 s and counts more balls than pulls (16 for 11), then taps it back.
+

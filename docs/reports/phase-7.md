@@ -15,9 +15,10 @@ Each part below is its own pull request, stacked on the one before; the first is
 | M7.7 | CI: one build at a time on the test-build release | #29 |
 | M7.8 (C) | What a graphics preset doesn't show isn't built | #30 |
 | M7.9 (C) | A phone buzzes when you're hit | #31 |
+| M7.10 (C) | The fire mode by touch | #32 |
 
 They're listed in the order they stack (M7.3 was done out of turn, straight after A), each on the one above. Every one
-is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of #31's CI run.
+is a draft; none is merged. The newest APK with all of it is the **Pb-android** artifact of the last one's CI run.
 
 ## M7.1 (A) — The phone screen: far fewer controls in the way
 
@@ -658,6 +659,52 @@ godot --headless --path game res://scenes/Level.tscn -- --duel-demo --no-art    
   buzz at one level.
 - A phone with its own vibration turned off, or in a power-saving mode, won't buzz.
 
+## M7.10 (C) — The fire mode by touch
+
+**Branch:** `claude/eager-cannon-c05kkv-fire-mode` (on M7.9)
+
+### Why
+
+The marker has two fire modes, semi-automatic and ramping, and a computer changes between them with B. A phone had no
+way to. That mattered little while a held FIRE was one ball. Since M7.4 a held FIRE pulls the trigger seven times a
+second, which is exactly what ramping wants: a touch player in ramping mode fires half as fast again by holding the
+same button. So a phone needs the choice.
+
+### What was built
+
+- **A button for the fire mode**, saying the mode the marker is in: **SEMI** or **RAMP**. A tap changes it, as B does.
+  In Minimal it's behind ···; in Classic it's a small button above USE.
+- **In ramping mode a small RAMP shows by the air** in the phone's paint and air strip, brighter with two chevrons while
+  the marker is at its full rate. The strip had no room for the big panel's mode line.
+- Nothing about the modes themselves changes: after three pulls at five a second or faster the marker fires at its cap
+  of 10.5 a second, for as long as the pulls keep coming.
+
+![FIRE held with the marker in ramping mode: the row behind the three dots is open, its mode button lit and saying RAMP, and the strip by the air says RAMP with two chevrons](phase-7/c5-fire-mode.jpg)
+
+The row behind ··· with the mode button lit, FIRE held, and the strip's RAMP at the marker's full rate (2400×1080, the
+phone's renderer on Mesa).
+
+### How to run it
+
+```bash
+godot --path game res://scenes/Level.tscn -- --touch --dpi=200     # the three dots, then SEMI; hold FIRE
+godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `--touch-demo`, both layouts | A tap on the button puts the marker in ramping mode and the button says RAMP; a 1.6 s hold on FIRE then sends 16 balls for about 11 pulls of the trigger, the marker ramping; a second tap is semi again and the button says SEMI. The new button is clear of the others and of the notch at every phone shape tried. Minimal passes its 60 steps at three shapes, Classic its 46 at two. |
+| Drawn, as a phone draws it | The same demo at 2400×1080 on the Compatibility renderer (Mesa's OpenGL ES), the mobile preset: all 60 steps pass, and the picture above is its step "hold FIRE in ramping mode". |
+| A layout without the button | The data's check refuses a layout that doesn't place `mode` once, or puts it among the wheel's buttons. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Ramping empties the loader and the air half as fast again.** That's the marker's rule, the same on a computer.
+- Where Classic's small button sits (above USE) is a first guess, like the rest of that layout's places.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated
@@ -679,7 +726,6 @@ Things this phase found and left, for Tim to pick from:
 - **The numbers above, once they've been felt on a phone.** Each is a line of data.
 - **A sign of progress while a place loads**, and the rest of the wait (M7.8 took a tenth off it). It means taking the
   loading apart into steps.
-- **A button for the fire mode by touch** (semi or ramping); a computer has B.
 - **A host's say** over what a player may turn on in a game with others: third person, aim help, auto-fire.
 - **The gear locker** the spec has and no phase has built: the brief for third person expected its clothes to show.
 - **Publishing the test build only from one place.** Every pull request's CI run replaces the "latest test build"

@@ -41,7 +41,8 @@
 #          keeps firing, and with that turned off fires one ball), reload by a tap on
 #          the ammo and by RELOAD once the loader's low, get in a buggy, drive it on the stick with the other thumb firing,
 #          handbrake, stop, get out, buttons fading when left alone, MORE (the scores, crouch), pause by its button and the
-#          back button, aim help (a drag turns you slower on an opponent), tap to fire and auto-fire; then the same on a 16:9 phone with a notch on one side and on a small one;
+#          back button, the fire mode's button (ramping: more balls than pulls), aim help (a drag turns you slower on an
+#          opponent), tap to fire and auto-fire; then the same on a 16:9 phone with a notch on one side and on a small one;
 #          and the Classic layout (Phase 6's buttons: CROUCH, RELOAD, GAS, BRAKE, SCORES). Fails unless the sim did each,
 #          and every button sits inside the safe area, clear of the others
 #   third  (Phase 7, --third-person-demo): the third-person view with a scripted hand at the controls, on Thornwick Woods

@@ -578,12 +578,12 @@ public sealed class ThirdPersonDef : IValidatable
 public sealed class TouchDef : IValidatable
 {
     /// <summary>The ids a button can have, and what each does.</summary>
-    public static readonly string[] ButtonIds = { "fire", "aim", "jump", "crouch", "reload", "use", "throttle", "brake", "handbrake" };
+    public static readonly string[] ButtonIds = { "fire", "aim", "jump", "crouch", "reload", "use", "throttle", "brake", "handbrake", "mode" };
 
-    public static readonly string[] TopIds = { "pause", "scores", "chat", "more", "view" };
+    public static readonly string[] TopIds = { "pause", "scores", "chat", "more", "view", "mode" };
 
     /// <summary>What the cluster MORE opens can hold.</summary>
-    public static readonly string[] MoreIds = { "scores", "chat", "crouch", "reload", "view", "swap" };
+    public static readonly string[] MoreIds = { "scores", "chat", "crouch", "reload", "view", "swap", "mode" };
 
     public float UiUnit_mm { get; set; }
 
@@ -775,6 +775,17 @@ public sealed class TouchLayoutDef : IValidatable
         if (Top.Count(b => b.Id == "view") + More.Count(b => b.Id == "view") != 1)
         {
             v.Error(nameof(Top), "needs one button 'view', here or behind MORE");
+        }
+
+        // The fire mode's button (semi or ramping, as B does on a computer): somewhere on foot, once.
+        if (Buttons.Count(b => b.Id == "mode") + Top.Count(b => b.Id == "mode") + More.Count(b => b.Id == "mode") != 1)
+        {
+            v.Error(nameof(Buttons), "needs one button 'mode': among the buttons on foot, in the top row or behind MORE");
+        }
+
+        if (Driving.Any(b => b.Id == "mode"))
+        {
+            v.Error(nameof(Driving), "'mode' isn't a button for the wheel (the top row or MORE has it there too)");
         }
     }
 
