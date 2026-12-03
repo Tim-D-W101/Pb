@@ -215,8 +215,8 @@ public partial class CircuitScreen : Control
 
     /// <summary>
     /// A short screen ends the list through a stop's Again. A hair of the next row is covered. A button's worth is
-    /// given room from the margin and the gaps, and a frame later, so Again stays whole. What still can't fit is
-    /// covered, rather than left as half a button.
+    /// given room from the gaps, and a frame later, so Again stays whole. The margin stays, so Start remains clear of
+    /// a gesture bar. What still can't fit is covered, rather than left as half a button.
     /// </summary>
     private void KeepRowsWhole()
     {
@@ -291,27 +291,20 @@ public partial class CircuitScreen : Control
         return false;
     }
 
-    /// <summary>Shrinks the margin and the column's gaps, down to a floor, to make <paramref name="need"/> px. False when there's none left.</summary>
+    /// <summary>Tightens the column's gaps, down to a floor, to make <paramref name="need"/> px. False when they're already there. The margin is the safe area's, so it is left alone.</summary>
     private bool GiveRoom(float need)
     {
         int left = (int)Math.Ceiling(need);
-        int bottom = _margin.GetThemeConstant("margin_bottom");
-        int fromMargin = Math.Min(left, Math.Max(0, bottom - 8));
-        if (fromMargin > 0)
-        {
-            _margin.AddThemeConstantOverride("margin_bottom", bottom - fromMargin);
-            left -= fromMargin;
-        }
-
         int gaps = Math.Max(1, _column.GetChildCount() - 1);
         int separation = _column.GetThemeConstant("separation");
         int fromGaps = Math.Min(left, Math.Max(0, (separation - 4) * gaps));
-        if (fromGaps > 0)
+        if (fromGaps <= 0)
         {
-            _column.AddThemeConstantOverride("separation", separation - (fromGaps + gaps - 1) / gaps);
+            return false;
         }
 
-        return fromMargin > 0 || fromGaps > 0;
+        _column.AddThemeConstantOverride("separation", separation - (fromGaps + gaps - 1) / gaps);
+        return true;
     }
 
     /// <summary>Back to the spacing the screen was built with, so a run switch starts its own fit.</summary>
