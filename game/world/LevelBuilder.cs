@@ -81,8 +81,37 @@ public partial class LevelBuilder : Node3D
     public void Build(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null, WoodsDef? woods = null,
         TerrainViewDef? terrainView = null)
     {
+        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView))
+        {
+        }
+    }
+
+    /// <summary>The parts <see cref="BuildInParts"/> builds the level in, in their order.</summary>
+    public enum Part
+    {
+        /// <summary>The props (models, or shapes built in code) and the buildings' and walls' details.</summary>
+        Props,
+
+        /// <summary>The meshes of everything built in code, and the ground.</summary>
+        Shapes,
+
+        /// <summary>The horizon and the woods, the plain meshes, and what walking collides with.</summary>
+        Surroundings,
+    }
+
+    /// <summary>
+    /// <see cref="Build"/> a part at a time (Phase 7, the loading bar): each step says which part comes next and builds it
+    /// when asked for the step after, so whoever's building can draw a frame in between. The level is whole once it has
+    /// been run to its end.
+    /// </summary>
+    public IEnumerable<Part> BuildInParts(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null,
+        WoodsDef? woods = null, TerrainViewDef? terrainView = null)
+    {
         _terrainView = terrainView;
         var clock = new Pb.Game.Core.LoadClock();
+        clock.Wait();
+        yield return Part.Props;
+        clock.Resume();
         foreach (Node child in GetChildren())
         {
             child.QueueFree();
@@ -143,6 +172,9 @@ public partial class LevelBuilder : Node3D
         SceneryCount = Scenery.Build(level, id => materialIds.TryGetValue(id, out int index) ? index : -1, at => ChunkMesh(shapes, at.X, at.Z));
 
         clock.Lap("details");
+        clock.Wait();
+        yield return Part.Shapes;
+        clock.Resume();
         foreach (((int cx, int cz), ShapeMesh shape) in shapes)
         {
             var mesh = new ArrayMesh();
@@ -164,6 +196,9 @@ public partial class LevelBuilder : Node3D
         clock.Lap("shape meshes");
         BuildGround(level);
         clock.Lap("ground");
+        clock.Wait();
+        yield return Part.Surroundings;
+        clock.Resume();
         if (horizon is not null)
         {
             Pb.Sim.Collision.Aabb b = level.Bounds;

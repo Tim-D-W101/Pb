@@ -81,6 +81,7 @@ namespace Pb.Game.Core;
 ///   --touch-demo          a round played by simulated fingers through the touch controls (--level=thornwick_woods), in the
 ///                         touch layout in use; --touch-layout=ID plays another (minimal, classic); drawn, --touch-shots=DIR
 ///                         saves the screen at each of its steps, at the window's own size
+///   --load-shots=DIR      saves the screen as each part of the place is built (the loading card and its bar), drawn runs
 /// Scripted runs skip the briefing and the summary, and keep the bots passive until a script wakes
 /// them. In solo, bots play their spawn's behaviour; in free-for-all and teams, one dealt from the
 /// mode's chances. All play at the tier's difficulty; F3 shows what they're thinking.
@@ -174,6 +175,36 @@ public partial class LevelMain : Node3D, ISimEventListener
     private bool _ready;
 
     /// <summary>
+    /// The place being built (Phase 7): the card with its bar, up until it's whole; what the card says is loading (a
+    /// round started again says the same); and whether the building is still under way, the tree paused and nothing of
+    /// the place drawn meanwhile.
+    /// </summary>
+    private LoadingCard? _loading;
+    private LoadingCard.What? _loadingWhat;
+    private bool _building;
+
+    /// <summary>
+    /// The parts a place is built in, in their order: what the loading card says while each is built, and the share of
+    /// the whole wait it is, roughly (measured on every place with the phone's preset and with High: they only place the
+    /// bar, so near enough is enough). The shares add up to one.
+    /// </summary>
+    private enum LoadPart { Data, Grid, Props, Shapes, Surroundings, Ground, Paint, Markings, Walls, Players }
+
+    private static readonly (string Words, float Share)[] LoadParts =
+    {
+        ("Reading the data", 0.11f),
+        ("Mapping the ground for the bots", 0.07f),
+        ("Setting out the props", 0.09f),
+        ("Building the walls and the ground", 0.10f),
+        ("The woods and the horizon", 0.07f),
+        ("Weeds and worn paths", 0.08f),
+        ("Old paint and creepers", 0.09f),
+        ("Markings and run-off", 0.08f),
+        ("Damp, graffiti and litter", 0.11f),
+        ("Bringing everyone on", 0.20f),
+    };
+
+    /// <summary>
     /// The level couldn't start: its reason is on the screen, and a tap, a click, a key or the back button goes back to the
     /// menu (a phone has no console to show it on).
     /// </summary>
@@ -232,11 +263,11 @@ public partial class LevelMain : Node3D, ISimEventListener
     /// <summary>True once you've been eliminated and the spectator view is showing.</summary>
     public bool Spectating => _spectator is not null;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         try
         {
-            Setup();
+            await Setup();
         }
         catch (Exception ex)
         {
@@ -252,6 +283,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         GD.PushError($"{title}: {detail ?? message}");
         _failed = true;
         _ready = false;
+        EndBuilding();
         _touch?.QueueFree(); // taps work as clicks again, to go back
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = false;
@@ -266,7 +298,76 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
     }
 
-    private void Setup()
+    /// <summary>
+    /// The next part of the building: the loading card says which it is and how far the whole has got, and a frame is
+    /// drawn before it's built, so that's on the screen while it is. False if the level was left meanwhile: nothing more
+    /// is to be built.
+    /// </summary>
+    private async Task<bool> NextPart(LoadPart part, LoadClock clock)
+    {
+        float done = 0f;
+        for (int i = 0; i < (int)part; i++)
+        {
+            done += LoadParts[i].Share;
+        }
+
+        _loading?.Stage(done, LoadParts[(int)part].Words);
+        clock.Wait();
+        SceneTree tree = GetTree();
+        int drawn = Engine.GetFramesDrawn();
+        await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        // Started as the game's first scene, the first frame comes round before anything has been drawn: one more, so
+        // the card is up before the first part is built behind it.
+        if (IsInstanceValid(this) && IsInsideTree() && Engine.GetFramesDrawn() == drawn && DisplayServer.GetName() != "headless")
+        {
+            await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+        }
+
+        if (!IsInstanceValid(this) || !IsInsideTree())
+        {
+            return false;
+        }
+
+        // --load-shots=DIR: the screen as each part begins (the card with its bar there), as the demos' pictures are saved.
+        StepShots.Take(this, "--load-shots", (int)part, LoadParts[(int)part].Words);
+        clock.Resume();
+        return true;
+    }
+
+    /// <summary>What the loading card says first, for the menu's card to say the same before the level's takes its place.</summary>
+    public static string FirstLoadWords => LoadParts[0].Words;
+
+    /// <summary>The place is built (or couldn't be): the loading card comes down, the place is drawn and the level runs.</summary>
+    private void EndBuilding()
+    {
+        if (!_building)
+        {
+            return;
+        }
+
+        _building = false;
+        _loading?.QueueFree();
+        _loading = null;
+        GetTree().Paused = false;
+        GetViewport().Disable3D = false;
+        (_hud ?? GetNode<Hud>("Hud")).Visible = true;
+    }
+
+    /// <summary>The same round from its start: its loading card says what this one's did.</summary>
+    private void Restart()
+    {
+        LoadingCard.Next = _loadingWhat;
+        GetTree().ReloadCurrentScene();
+    }
+
+    /// <summary>
+    /// Builds the place and the round in it, a part at a time (Phase 7): between the parts a frame is drawn, so the
+    /// loading card's bar is seen to move where the screen used to stand still for the ten seconds or so it takes.
+    /// Meanwhile the tree is paused and the place isn't drawn: nothing in the level runs or is seen part-built, the
+    /// network isn't polled (as it wasn't while the whole was built in one go), and from the last part on everything
+    /// happens in one frame in the order it always did.
+    /// </summary>
+    private async Task Setup()
     {
         _hud = GetNode<Hud>("Hud");
         _driver = GetNode<SimDriver>("SimDriver");
@@ -278,11 +379,29 @@ public partial class LevelMain : Node3D, ISimEventListener
         _environment = GetNode<WorldEnvironment>("WorldEnvironment");
         _sun = GetNode<DirectionalLight3D>("Sun");
 
+        _building = true;
+        GetTree().Paused = true;
+        GetViewport().Disable3D = true;
+        _hud.Visible = false;
+        if (NetSession.Current is { } playing)
+        {
+            // Playing with others, what arrives waits for the round to be wired up, as it did while this blocked.
+            playing.InRound = true;
+        }
+
+        _loadingWhat = LoadingCard.Next;
+        LoadingCard.Next = null;
+        _loading = LoadingCard.Over(this, _loadingWhat ?? new LoadingCard.What("", "", null));
         var clock = new LoadClock();
         // The sim's, the network's and the game's own methods compiled while the level loads, rather than on their first
         // call mid-round (a bot's first flank, the first elimination: each was a stall of a few ms); on another thread,
         // alongside the rest of the load (M5.8).
         Task<(int Methods, double Milliseconds)> warming = Task.Run(CompileUpFront);
+        if (!await NextPart(LoadPart.Data, clock))
+        {
+            return;
+        }
+
         try
         {
             var source = new GodotDataSource();
@@ -324,6 +443,16 @@ public partial class LevelMain : Node3D, ISimEventListener
             }
 
             _round = new RoundInfo(_level, _tier, _mode, _size, _objective);
+            // What the card says is loading, now that the round is known: whoever started the level may not have said
+            // (started from the command line, or with others), and if they did it should have been this.
+            LoadingCard.What loading = LoadingCard.What.Of(_entry, area.PlaceOf(placeId), _round.Line);
+            if (_loadingWhat is { } told && (told.Name != loading.Name || told.Line != loading.Line) && Args.Has("--menu-play"))
+            {
+                GD.PushError($"The menu's loading card said \"{told.Name}: {told.Line}\", and the round is \"{loading.Name}: {loading.Line}\"");
+            }
+
+            _loadingWhat = loading;
+            _loading?.Say(loading);
         }
         catch (Exception ex) when (ex is DataException or InvalidOperationException)
         {
@@ -387,6 +516,11 @@ public partial class LevelMain : Node3D, ISimEventListener
             : repeatable && _net is null ? _data.Config.MatchSeed
             : (ulong)System.Random.Shared.NextInt64();
         clock.Lap("data");
+        if (!await NextPart(LoadPart.Grid, clock))
+        {
+            return;
+        }
+
         _sim = new SimWorld(_data.Config, seed);
         _sim.LoadLevel(_level);
         // Everything built once from the level as it stands (cover, starts, weeds, old paint, light) leaves the doors
@@ -459,7 +593,21 @@ public partial class LevelMain : Node3D, ISimEventListener
         GraphicsPresetDef preset = _view.Graphics.Effective(Args.Value("--preset") ?? (mobileBench ? _view.Graphics.DefaultPresetMobile : _settings.GraphicsPreset),
             mobileBench ? new GraphicsParts() : _settings.Graphics);
         clock.Lap("starts");
-        _world.Build(_level, new MaterialLibrary(_level.Materials), preset.AmbientProbes, _view.Horizon, _view.Woods, _view.TerrainView);
+        foreach (LevelBuilder.Part next in _world.BuildInParts(_level, new MaterialLibrary(_level.Materials), preset.AmbientProbes, _view.Horizon, _view.Woods,
+                     _view.TerrainView))
+        {
+            LoadPart part = next switch
+            {
+                LevelBuilder.Part.Props => LoadPart.Props,
+                LevelBuilder.Part.Shapes => LoadPart.Shapes,
+                _ => LoadPart.Surroundings,
+            };
+            if (!await NextPart(part, clock))
+            {
+                return;
+            }
+        }
+
         clock.Lap($"the world ({_world.BuildTimes})");
         _doors = new DoorViews { Name = "Doors" };
         AddChild(_doors);
@@ -471,6 +619,11 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(tracks);
         tracks.Build(_level, _world.Materials);
         clock.Lap("doors and vehicles");
+        if (!await NextPart(LoadPart.Ground, clock))
+        {
+            return;
+        }
+
         var dressWatch = Stopwatch.StartNew();
         // Each part of the dressing that took 50 ms or more, for the line below.
         var laps = new System.Text.StringBuilder();
@@ -483,6 +636,15 @@ public partial class LevelMain : Node3D, ISimEventListener
                 laps.Append(laps.Length > 0 ? ", " : "").Append(what).Append(' ').Append((now - lapAt).ToString("0")).Append(" ms");
             }
 
+            lapAt = now;
+        }
+
+        // A frame drawn between two parts of the dressing is no part's time, nor the dressing's.
+        double dressWaited = 0;
+        void Waited()
+        {
+            double now = dressWatch.Elapsed.TotalMilliseconds;
+            dressWaited += now - lapAt;
             lapAt = now;
         }
 
@@ -527,6 +689,12 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         _groundDressed = preset.GroundDetail;
         Lap("floor debris");
+        if (!await NextPart(LoadPart.Paint, clock))
+        {
+            return;
+        }
+
+        Waited();
         _oldPaint = new OldPaint { Name = "OldPaint" };
         AddChild(_oldPaint);
         if (preset.OldPaint)
@@ -540,6 +708,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(_creepers);
         _creepers.Build(_level, _sim.Collision, _view.Creepers);
         Lap("creepers");
+        if (!await NextPart(LoadPart.Markings, clock))
+        {
+            return;
+        }
+
+        Waited();
         var runOff = new RunOff { Name = "RunOff" };
         AddChild(runOff);
         runOff.Build(_level, _sim.Collision, _world.Drips, _view.RunOff);
@@ -548,6 +722,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(markings);
         markings.Build(_level, _view.Markings);
         Lap("markings");
+        if (!await NextPart(LoadPart.Walls, clock))
+        {
+            return;
+        }
+
+        Waited();
         _contact = new ContactShadows { Name = "ContactShadows" };
         AddChild(_contact);
         _contact.Build(_level, _view.ContactShadows);
@@ -595,8 +775,38 @@ public partial class LevelMain : Node3D, ISimEventListener
         _shafts.Build(_level, _sim.Collision, _view.Lighting, _view.Shafts, _view.Dust, _view.WindowLight);
         Lap("light");
         GD.Print($"Level dressing: {_weeds.TuftCount} weed tufts, {paths.Count} worn paths ({paths.Length_m:0} m), {cracks.Count} cracks ({cracks.Length_m:0} m), {_groundDetail.CardCount} things on the ground, {_floorDebris.Count} on the floors indoors, {fittings.Count} manholes and drains, {_oldPaint.SplatCount} old paint splats, {_creepers.PatchCount} creepers, {runOff.Count} run-off streaks, {markings.CardCount} marking cards, {_contact.Count} contact shadows, {cobwebs.Count} cobwebs, {hangings.Count} things on the walls, {damp.Count} damp patches, {graffiti.Count} graffiti, {bags.Count} bags on the wire, {boundary.Length_m:0} m of tape on {boundary.PostCount} posts round the place, {litter.Count} bits of litter blowing about, {tatters.Count} tatters under the roof holes, {_birds.Count} birds, {_shafts.BeamCount} sunbeams, {_shafts.LightCount} window and bounce lights " +
-                 $"in {dressWatch.Elapsed.TotalMilliseconds:0} ms ({laps})");
+                 $"in {dressWatch.Elapsed.TotalMilliseconds - dressWaited:0} ms ({laps})");
         clock.Lap("dressing");
+        if (!await NextPart(LoadPart.Players, clock))
+        {
+            return;
+        }
+
+        // The last part begins at the start of a physics step, so that what follows it is what always followed _Ready:
+        // the sim's first ticks, then everything's first _Process, in the same frame. (Begun where the other parts are,
+        // as a frame's processing starts, the level had one _Process ahead of the sim's first tick, and every pose was a
+        // frame out against the sim from then on. Begun at a frame's end, the characters were posed once before their
+        // first _Process, in a frame of their own.) And at the second step from here, not the first: a level that was
+        // the first thing the game did got one tick fewer than a frame's worth before its first frame, the engine's
+        // clock still settling, and which ticks a frame shows was set by that for the rest of the round. Every pose
+        // check was tuned on rounds begun so (one of the gait check's sits on its limit), so rounds still begin so.
+        clock.Wait();
+        for (int step = 0; step < 2; step++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (!IsInstanceValid(this) || !IsInsideTree())
+            {
+                return;
+            }
+        }
+
+        clock.Resume();
+        // The last part, in one frame: the card comes down and the level runs from here as it always has, with the
+        // light, the characters, the HUD, the sounds, the round and whatever plays it (you, a bot, a demo) set up in
+        // their old order before the next frame is drawn. (The characters are made here and not a frame sooner: one
+        // made while the tree is paused is posed once before its hands know where the marker is, and though nobody sees
+        // that frame, its hands then jump to the marker in its first frames as far as anything measuring them can tell.)
+        EndBuilding();
         Atmosphere.ApplyLighting(_environment, _sun, _view.Lighting);
         ApplyGraphics(preset);
 
@@ -610,6 +820,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || (!_scripted && !roundTour));
         }
+
+        clock.Lap("characters and bots");
         _botDebug = new BotDebugOverlay { Name = "BotDebug" };
         AddChild(_botDebug);
         _botDebug.Initialize(_squad);
@@ -671,7 +883,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         _pause = new PauseMenu { Name = "Pause" };
         AddChild(_pause);
         _pause.Build(_settings, _view, s => ApplyGraphics(_view.Graphics.Effective(s.GraphicsPreset, s.Graphics)),
-            restart: _net is null ? () => GetTree().ReloadCurrentScene() : null, hudChanged: _ => _hud.ApplySettings(),
+            restart: _net is null ? Restart : null, hudChanged: _ => _hud.ApplySettings(),
             quit: _net is null ? null : LeaveGame);
         _touch = new TouchControls { Name = "Touch" };
         _touch.Build(_view.Touch, _settings, _player, _sim, _view.Hud.LowPaint, pause: OpenPause, chat: _chat is null ? null : () => OpenChat(teamOnly: false));
@@ -763,7 +975,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             GD.PushWarning($"Compiling up front stopped ({ex.InnerException?.GetType().Name}: {ex.InnerException?.Message}); methods compile as they're called");
         }
-        clock.Lap("characters, bots and the rest");
+        clock.Lap("the rest");
         GD.Print(clock.Line);
         // --preset-then=NAME: two seconds in, that graphics preset instead, as picking it in Settings would do (CI: what
         // the first preset left unbuilt because it didn't show it must be built then).
@@ -1115,6 +1327,24 @@ public partial class LevelMain : Node3D, ISimEventListener
             ?? throw new InvalidOperationException($"The host's round has an objective this copy doesn't know ({setup.Objective}).");
         TierDef tier = entry.Tiers.FirstOrDefault(t => t.Id == setup.TierId) ?? entry.Tiers[0];
         return (entry, tier, mode, setup.Size, objective);
+    }
+
+    /// <summary>
+    /// What the loading card says for the round a host sent, for whoever starts the level on a joining copy to say (the
+    /// lobby, or the round before); null if the round can't be read here, which the level then says itself.
+    /// </summary>
+    public static LoadingCard.What? LoadingFor(GameData data, RoundSetupMessage setup)
+    {
+        try
+        {
+            (AreaEntryDef entry, TierDef tier, GameMode mode, int size, ObjectiveChoice objective) = JoinedRound(data, setup);
+            LevelLayout area = data.Levels[entry.Id];
+            return LoadingCard.What.Of(entry, area.PlaceOf(setup.PlaceId), new RoundInfo(area, tier, mode, size, objective).Line);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Hosting: the round the lobby chose.</summary>
@@ -1725,8 +1955,9 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         StopNetwork();
-        if (_net.Round is { YourPlayerId: >= 0 })
+        if (_net.Round is { YourPlayerId: >= 0 } next)
         {
+            LoadingCard.Next = LoadingFor(_data, next);
             GetTree().ReloadCurrentScene();
         }
         else
@@ -1820,6 +2051,8 @@ public partial class LevelMain : Node3D, ISimEventListener
 
     public override void _ExitTree()
     {
+        // (Left while the place was still being built: the tree isn't left paused, nor the next scene undrawn.)
+        EndBuilding();
         StopNetwork();
         GcModes.Restore(_latencyBefore);
     }
@@ -2377,7 +2610,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         ShowOverlay(RoundScreens.Summary(_round, _match, _match.StatsFor(you.Id)!, facts,
-            retry: () => GetTree().ReloadCurrentScene(),
+            retry: Restart,
             levelSelect: BackToLevelSelect,
             mainMenu: () => GetTree().ChangeSceneToFile(GameSession.MainScene),
             actions, note));
@@ -2725,7 +2958,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else if (e.IsActionPressed("reload_data"))
         {
-            GetTree().ReloadCurrentScene();
+            Restart();
         }
     }
 

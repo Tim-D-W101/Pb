@@ -201,9 +201,10 @@ public partial class LobbyMain : Control
             }
         }
 
-        if (_session.Client is not null && _session.RoundWaiting && _session.Round is { YourPlayerId: >= 0 })
+        if (_session.Client is not null && _session.RoundWaiting && _session.Round is { YourPlayerId: >= 0 } sent)
         {
             // The host has started a round you're in.
+            LoadingCard.Next = LevelMain.LoadingFor(_data, sent);
             Go(GameSession.LevelScene);
             return;
         }
@@ -572,6 +573,7 @@ public partial class LobbyMain : Control
     {
         ChosenRound round = RoundChoices.Resolve(_data, _session!.LobbyView!.Choices);
         GD.Print($"NET building the round: {round.Where} · {round.How}");
+        LoadingCard.Next = LoadingCard.What.Of(round.Entry, round.Place, round.How);
         Go(GameSession.LevelScene);
     }
 

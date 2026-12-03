@@ -127,8 +127,12 @@ Picked after A and B, each its own small pull request with a note of why. Found 
 
 - **The wait for a round (M7.8, done in part).** A place takes 7 to 10 seconds to load on a computer, perhaps three
   times that on a phone. Nearly a second of it built scenery the phone's preset never shows; that's no longer built.
-  The rest of the wait is the place itself (its meshes, the bots' map of it, the dressing that is shown), and a bar
-  that fills while it loads would need the loading taken apart into steps: not done here.
+  The rest of the wait is the place itself (its meshes, the bots' map of it, the dressing that is shown).
+
+- **A still screen while a place loads (M7.11, done).** For those seven to ten seconds, more on a phone, nothing on the
+  screen moved: the menu's card, or the round just ended, with no sign the game hadn't stopped. Now the place is built
+  a part at a time and a bar on the loading card fills as it goes, with the place's picture and a word on what's being
+  built.
 
 - **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
   it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
