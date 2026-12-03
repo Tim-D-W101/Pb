@@ -1,4 +1,5 @@
 using System.Numerics;
+using Pb.Sim.Collision;
 using Pb.Sim.Core;
 using Pb.Sim.Data;
 using Pb.Sim.Events;
@@ -63,6 +64,12 @@ public sealed class FlagRules
     public required float CaptureRadius { get; init; }
 
     public required bool CarrierCanSprint { get; init; }
+
+    /// <summary>The flag stands this far from the start its base is dealt from, where there's floor and room (m; 0: on the start).</summary>
+    public float BaseStandOff { get; init; }
+
+    /// <summary>The room a flag's base needs all round it (m).</summary>
+    public float BaseClearance { get; init; }
 
     public required bool ReturnOnTouch { get; init; }
 
@@ -230,11 +237,12 @@ public sealed class ObjectiveState
     }
 
     /// <summary>
-    /// With everyone at their starts: capture the flag's bases (each side's start nearest the middle of its starts) and
-    /// the VIP (from the seed: the attacking side's bots first, a person only when there's no bot), who's then unarmed and
-    /// slower, and the ways out that count for them. The same on every copy of the round: the roster and the seed are.
+    /// With everyone at their starts: capture the flag's bases (by each side's start nearest the middle of its starts, on
+    /// clear floor beside it) and the VIP (from the seed: the attacking side's bots first, a person only when there's no
+    /// bot), who's then unarmed and slower, and the ways out that count for them. The same on every copy of the round:
+    /// the roster, the seed and the level are.
     /// </summary>
-    internal void SetUp(IReadOnlyList<PlayerState> players, MatchSetup setup, ulong seed)
+    internal void SetUp(IReadOnlyList<PlayerState> players, MatchSetup setup, ulong seed, CollisionWorld? world, float eyeHeight)
     {
         if (Kind == ObjectiveKind.Flag)
         {
@@ -243,8 +251,8 @@ public sealed class ObjectiveState
             {
                 PlayerState[] side = players.Where(p => p.Present && p.Team == team).ToArray();
                 Vector3 middle = side.Aggregate(Vector3.Zero, (sum, p) => sum + p.Position) / side.Length;
-                Vector3 home = side.MinBy(p => Vector3.DistanceSquared(p.Position, middle))!.Position;
-                flags.Add(new FlagState(team, home));
+                PlayerState start = side.MinBy(p => Vector3.DistanceSquared(p.Position, middle))!;
+                flags.Add(new FlagState(team, BaseBeside(start.Position, start.Yaw, middle, players, world, eyeHeight)));
             }
 
             Flags = flags.ToArray();
@@ -271,6 +279,77 @@ public sealed class ObjectiveState
             CountingExits = ExitsFarFrom(Level, vip.Position, MathF.Max(_rules.Escort.MinExitDistance, _rules.Escort.FarShare * farthest));
             MakeVip(vip);
         }
+    }
+
+    /// <summary>A flag's base is looked for on this many sides of the start it's dealt from.</summary>
+    private const int BaseSides = 8;
+
+    /// <summary>
+    /// The order they're tried in, in eighths of a turn to the left of the way the start faces (to the right, if that's
+    /// the side the rest of its team is on): beside, the other side, behind on each, straight behind, in front on each,
+    /// straight in front.
+    /// </summary>
+    private static readonly int[] BaseOrder = { 2, -2, 3, -3, 4, 1, -1, 0 };
+
+    /// <summary>... at the full stand-off, then at this many shorter ones in equal steps, never nearer than the room it needs.</summary>
+    private const int BaseRings = 3;
+
+    /// <summary>The floor under a base may be this far above or below the start's (a kerb, a slope).</summary>
+    private const float BaseStep = 0.3f;
+
+    /// <summary>The walk from the start to the base is clear for a body this far round (m), and where nowhere has the room the rules ask, the base has this much.</summary>
+    private const float BaseWalk = 0.25f;
+
+    /// <summary>
+    /// Where a flag stands: the rules' stand-off from <paramref name="start"/> (someone is standing on the start itself,
+    /// often against a wagon or a wall), on the first side with floor under it, room all round it, nobody on it and a
+    /// clear walk from the start. Beside whoever stands there first (they face <paramref name="yaw"/>), on the side
+    /// <paramref name="middle"/> is, then their other side, then behind them, and in front of them last: a flag two
+    /// metres in front of your eyes is all you'd see of the start. Nearer than the stand-off, then with only a body's
+    /// room, if that's all there is. The start itself if nowhere has even that.
+    /// </summary>
+    private Vector3 BaseBeside(Vector3 start, float yaw, Vector3 middle, IReadOnlyList<PlayerState> players, CollisionWorld? world, float eyeHeight)
+    {
+        FlagRules r = _rules.Flag;
+        if (world is null || r.BaseStandOff <= 0f)
+        {
+            return start;
+        }
+
+        // Angles here run from +Z towards +X; yaw 0 faces −Z, and more yaw turns left, as more of this angle does.
+        float facing = yaw + MathF.PI;
+        float left = facing + MathF.PI * 0.5f;
+        int near = MathF.Sin(left) * (middle.X - start.X) + MathF.Cos(left) * (middle.Z - start.Z) >= 0f ? 1 : -1;
+        // The full stand-off on every side before a shorter one on any, and all of those with the room it's meant to
+        // have before any with only a body's (a corridor's width, a room's corner, a landing).
+        float walk = MathF.Min(r.BaseClearance, BaseWalk);
+        for (int k = 0; k < BaseSides * BaseRings * 2; k++)
+        {
+            int side = k % BaseSides;
+            int ring = k / BaseSides % BaseRings;
+            float room = k < BaseSides * BaseRings ? r.BaseClearance : walk;
+            float reach = r.BaseStandOff * (1f - (float)ring / BaseRings);
+            float angle = facing + BaseOrder[side] * near * (MathF.Tau / BaseSides);
+            Vector3 at = start + new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * reach;
+            if (reach < room + walk || !StandingRoom.At(world, at, room, eyeHeight, BaseStep, out Vector3 floor) ||
+                !StandingRoom.Between(world, start, floor, walk, eyeHeight, BaseStep))
+            {
+                continue;
+            }
+
+            bool taken = false;
+            foreach (PlayerState p in players)
+            {
+                taken |= p.Present && Flat(p.Position - floor) < room + walk && MathF.Abs(p.Position.Y - floor.Y) < eyeHeight;
+            }
+
+            if (!taken)
+            {
+                return floor;
+            }
+        }
+
+        return start;
     }
 
     /// <summary>The VIP's lot: no marker to fire, a slower pace, no sprinting.</summary>

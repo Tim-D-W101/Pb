@@ -33,6 +33,9 @@
 #          fps. Every bot match also fails if your bot was put out by a ball and the hit moment didn't play.
 #   splat  (--splat-demo): shots at a wall at a glance and square on; fails unless they break on it, the glancing ones
 #          streak and a splat is placed for each (drawn, it also looks for them on the screen)
+#   objective-flag, objective-escort (--objective-demo): their flag on the Rail Yard and your VIP in the Hospital Wing,
+#          looked at from close by; fails if there's nowhere to stand with a clear view of them (a flag in a wagon's bed,
+#          a VIP nose to a wall)
 #   duel   (--duel-demo): you put an opponent out, then paint comes at you (past your head, breaking close by, on your
 #          mask); fails unless each shows its incoming-fire arc (drawn, it also looks for each on the screen)
 #   touch  (Phase 6, --touch-demo): a round on Thornwick Woods played by simulated fingers on a phone's screen (2400 x 1080
@@ -127,6 +130,8 @@ run match-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art 
 run match-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort
 run match-rail-yard-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=flag --level=rail_yard
 run match-hospital-wing-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort --level=hospital_wing
+run objective-flag res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=flag --level=rail_yard
+run objective-escort res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=escort --level=hospital_wing
 run level-thornwick-woods res://scenes/Level.tscn -- "--smoke-test=$level_ticks" --level=thornwick_woods
 run match-thornwick-woods res://scenes/Level.tscn -- --bot-match --time-limit=180 --no-art --mode=teams --size=4 --level=thornwick_woods --min-drives=1
 run match-thornwick-woods-flag res://scenes/Level.tscn -- --bot-match --time-limit=240 --no-art --mode=teams --size=4 --objective=flag --level=thornwick_woods --seed=7 --min-drives=1

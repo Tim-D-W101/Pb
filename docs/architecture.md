@@ -476,7 +476,7 @@ The Godot project sits in `game/` rather than at the repo root for two reasons: 
 - **Pickups** (`PickupSet`) are part of the sim, so bots and remote players take them by the same rules.
 - **Random starts (as built).** `SimWorld` takes a match seed per round: the host deals a new one each round, and tests and scripted runs keep the data's. `SpawnPlanner` uses the seed to deal the starts:
   - your entry point;
-  - opponents at a mix of the level's opponent spawns and cover points inside its spawn area, a fair distance from you, out of your sight and spread out;
+  - opponents at a mix of the level's opponent spawns and cover points inside its spawn area, a fair distance from you, out of your sight and spread out. A start dealt from a cover point stands `coverStandOff_m` further out from the cover's face than the point itself (the point is a body's width from the wall, for hiding behind it), on the bots' grid, with a clear walk back to the point; half of that, then a quarter, if that's all the room there is;
   - in free-for-all, everyone further apart and out of each other's sight where the level allows;
   - in teams, your teammates near you and the other team grouped on the far side, out of sight of your whole team;
   - a random role for each (`rules.jsonc` → `spawning`, or the mode's `roles`).
@@ -1428,9 +1428,13 @@ fall back to the last team standing. Both are played by two teams only: `Objecti
 `PlayableIn(mode)` filters the menu, the lobby and `--objective`.
 
 - **Capture the flag.**
-  - *Bases.* Each side's flag stands at its base: the start nearest the middle of that side's starts (so somewhere
-    they can all reach). It's worked out in `ObjectiveState.SetUp` once everyone is at their start, so every copy of a
-    networked round works out the same bases from the roster, without being sent them.
+  - *Bases.* Each side's flag stands at its base, dealt from the start nearest the middle of that side's starts (so
+    somewhere they can all reach). It doesn't stand on that start, where someone is standing, often against a wagon or
+    a wall: `baseStandOff_m` out from it, beside whoever starts there (on the side the rest of that side is), then
+    behind them, and in front of them last, on floor with `baseClearance_m` of room all round and a clear walk from the
+    start. Nearer, then with only a body's room, if that's all there is; on the start itself if nowhere has even that.
+    It's worked out in `ObjectiveState.SetUp` once everyone is at their start, so every copy of a networked round works
+    out the same bases from the roster and the level, without being sent them.
   - *Taking it.* Anyone of the other side walking within `pickupRadius_m` takes it, one flag at a time. It moves with
     the carrier, who can't sprint.
   - *Dropping and returning.* Hit, the carrier drops it where they fell. Its own side touching it there sends it home

@@ -255,7 +255,7 @@ public sealed class SimWorld
         Vehicles.Reset(_players);
 
         // Capture the flag's bases and the VIP come from where everyone starts (and the seed).
-        objective?.SetUp(_players, setup, MatchSeed);
+        objective?.SetUp(_players, setup, MatchSeed, Level is null ? null : Collision, Config.Movement.StandEyeHeight);
         Match = new MatchState(setup, Config.Rules, mode, attackers, heroTeam, objective);
         foreach (PlayerState p in _players)
         {

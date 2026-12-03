@@ -20,7 +20,8 @@ namespace Pb.Game.Core;
 /// marker on it). Hold: the marker on the room from outside, then inside it, its outline on the floor and the hold clock
 /// running. Capture the flag: their flag from where you start, then close to it at their base; then you take it and turn
 /// for home. VIP escort: your VIP from where you start, then close by them (the marker over their head), then the way out
-/// they're making for. Prints what it does and quits.
+/// they're making for. Prints what it does and quits: SMOKE PASS, or SMOKE FAIL if there was nowhere to stand for the
+/// close look (CI runs the flag and the escort headless).
 /// </summary>
 public sealed class ObjectiveDemo : ICommandSource
 {
@@ -78,7 +79,22 @@ public sealed class ObjectiveDemo : ICommandSource
                 ObjectiveKind.Escort => (_sim.FindPlayer(objective.Vip)?.EyePosition ?? objective.CasePosition) - new SVector3(0f, 0.6f, 0f),
                 _ => objective.CasePosition,
             };
-            SVector3 spot = objective.Kind == ObjectiveKind.Hold ? Inside(objective.Room!) : Near(target with { Y = target.Y - (objective.Kind == ObjectiveKind.Flag ? 1.2f : 0f) }, 4.5f);
+            // What it stands on: the flag's base, the VIP's feet, the case's floor.
+            SVector3 feet = objective.Kind switch
+            {
+                ObjectiveKind.Flag => objective.TheirFlag(state.Team)!.Position,
+                ObjectiveKind.Escort => _sim.FindPlayer(objective.Vip)?.Position ?? objective.CasePosition,
+                _ => target,
+            };
+            SVector3? clear = objective.Kind == ObjectiveKind.Hold ? Inside(objective.Room!) : Near(feet, target);
+            if (clear is not { } spot)
+            {
+                // Their flag in a wagon's bed, your VIP nose to a wall: nowhere to stand and look at it is a fault of the start.
+                GD.PrintErr($"SMOKE FAIL objective demo: nowhere within {CloseUp[0]:0.0} m of {feet} to stand with a clear view of it");
+                _host.GetTree().QuitCleanly(1);
+                return new InputCommand { Tick = tick };
+            }
+
             _player.Teleport(spot, YawTo(spot, target));
             _look = target;
             GD.Print($"OBJECTIVE DEMO t={t}: at {spot}, looking at {target}");
@@ -118,6 +134,7 @@ public sealed class ObjectiveDemo : ICommandSource
         if (t >= EndAt)
         {
             GD.Print($"OBJECTIVE DEMO done: carrier={objective.Carrier}, held={objective.Held:0.0} s, status={objective.Status}");
+            GD.Print("SMOKE PASS objective demo");
             _host.GetTree().QuitCleanly();
         }
 
@@ -128,21 +145,30 @@ public sealed class ObjectiveDemo : ICommandSource
     private static SVector3 Middle(Pb.Sim.Collision.Aabb box) =>
         new((box.Min.X + box.Max.X) * 0.5f, MathF.Max(box.Min.Y, 0f) + 1f, (box.Min.Z + box.Max.Z) * 0.5f);
 
-    /// <summary>Somewhere walkable about <paramref name="distance"/> from <paramref name="target"/> with a clear view of it.</summary>
-    private SVector3 Near(SVector3 target, float distance)
+    /// <summary>How far off the close-up stands, the furthest first (m).</summary>
+    private static readonly float[] CloseUp = { 4.5f, 3.5f, 2.5f };
+
+    /// <summary>
+    /// Somewhere walkable a few metres from <paramref name="feet"/>, on its floor, with nothing of the level between
+    /// eye height there and <paramref name="target"/>. Null: there's nowhere.
+    /// </summary>
+    private SVector3? Near(SVector3 feet, SVector3 target)
     {
-        for (int k = 0; k < 16; k++)
+        foreach (float distance in CloseUp)
         {
-            float a = k * MathF.Tau / 16f;
-            var at = target + new SVector3(MathF.Sin(a) * distance, 0f, MathF.Cos(a) * distance);
-            if (_grid.TrySnap(at, out SVector3 spot) && MathF.Abs(spot.Y - target.Y) < 0.5f &&
-                !_sim.Collision.SweepSphere(spot + new SVector3(0f, 1.6f, 0f), target + new SVector3(0f, 0.2f, 0f), 0f, out _))
+            for (int k = 0; k < 16; k++)
             {
-                return spot;
+                float a = k * MathF.Tau / 16f;
+                var at = feet + new SVector3(MathF.Sin(a) * distance, 0f, MathF.Cos(a) * distance);
+                if (_grid.TrySnap(at, out SVector3 spot) && MathF.Abs(spot.Y - feet.Y) < 0.5f &&
+                    !_sim.Collision.SweepSphere(spot + new SVector3(0f, 1.6f, 0f), target + new SVector3(0f, 0.2f, 0f), 0f, out _))
+                {
+                    return spot;
+                }
             }
         }
 
-        return target;
+        return null;
     }
 
     /// <summary>A walkable spot in the room near its edge, looking across it.</summary>

@@ -75,13 +75,19 @@ public class FlagEscortTests
     }
 
     [Fact]
-    public void Each_sides_flag_stands_at_the_start_nearest_the_middle_of_its_starts()
+    public void Each_sides_flag_stands_beside_the_start_nearest_the_middle_of_its_starts()
     {
         (SimWorld sim, PlayerState[] ours, PlayerState[] theirs) = Round(ObjectiveKind.Flag);
         ObjectiveState o = sim.Match!.Objective!;
         Assert.Equal(2, o.Flags.Count);
-        Assert.Equal(ours[0].Position, o.FlagOf(0)!.Home); // (−52, −20) is nearest the middle of the three
-        Assert.Equal(theirs[0].Position, o.FlagOf(1)!.Home);
+        // (−52, −20) is nearest the middle of the three: the flag stands the rules' stand-off from it, beside it (it
+        // faces −Z) on the side the other two are on, with nobody standing on it.
+        Vector3 home = o.FlagOf(0)!.Home;
+        Assert.Equal(FlagRules.BaseStandOff, Vector3.Distance(ours[0].Position, home), 2);
+        Assert.Equal(ours[0].Position.X + FlagRules.BaseStandOff, home.X, 2);
+        Assert.Equal(ours[0].Position.Z, home.Z, 2);
+        Assert.Equal(FlagRules.BaseStandOff, Vector3.Distance(theirs[0].Position, o.FlagOf(1)!.Home), 2);
+        Assert.All(sim.Players, p => Assert.All(o.Flags, f => Assert.True(Vector3.Distance(p.Position, f.Home) >= FlagRules.BaseClearance)));
         Assert.All(o.Flags, f => Assert.True(f.AtHome && f.Carrier < 0 && f.Position == f.Home));
         Assert.Same(o.FlagOf(1), o.TheirFlag(0));
         Assert.Same(o.FlagOf(0), o.TheirFlag(1));
