@@ -342,6 +342,55 @@ godot --path game res://scenes/Level.tscn -- --mode=teams --size=4 --objective=f
 - The round tour (`--round-tour`) and the menus' own smoke test still don't start a flag or escort round as a person
   does; the bot matches' card is the check.
 
+## M7.4 (C) — A held FIRE keeps firing
+
+**Branch:** `claude/eager-cannon-c05kkv-hold-fire` (on M7.2)
+
+### Why
+
+The marker starts in semi-automatic: one ball for each pull of the trigger. On a computer that's a click a ball, and
+a mouse button clicks fast. On a phone a held FIRE was one pull, so every ball needed its own tap on the glass, with
+the same thumb that's turning you to follow the target. It was the first thing noted for part C while building the
+touch layout, and it's the firing itself.
+
+### What was built
+
+- **Hold FIRE and it keeps firing.** While the button is held the game pulls the trigger for you, seven times a second
+  (the first pull as your thumb lands, so a tap is still exactly one ball). Dragging on FIRE still turns you, so you can
+  follow a target while you fire.
+- **They're ordinary pulls.** Seven a second is under the marker's cap of 10.5; the loader, the air, a refill and a
+  sprint stop the marker as ever, and a server sees nothing unusual. In ramping mode the pulls are fast enough to ramp.
+- **Settings, Controls, Hold FIRE to keep firing**, on at first (and for settings saved before it). Off, a held FIRE
+  is one ball, as it was.
+- From a buggy's wheel and a passenger's seat it's the same button.
+
+A second's hold in the touch demo, as a phone draws it: FIRE lit under the thumb, the balls on their way.
+
+![FIRE held on a phone-shaped screen, balls in the air towards the crosshair](phase-7/c2-hold-fire.jpg)
+
+### How to run it
+
+```bash
+godot --path game res://scenes/Level.tscn -- --touch --dpi=200     # hold FIRE
+godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `--touch-demo`, both layouts | A finger held on FIRE for a second sends 7 balls (the trigger pulled 7 times a second; the demo asks for most of the pulls and no more than them). With the setting turned off, a held touch sends exactly 1. Minimal passes its 53 steps at three phone shapes, and started in third person; Classic its 39. |
+| `--menu-touch-demo` | Finds **Hold FIRE to keep firing** among the touch settings; passes at the phone sizes. |
+| `dotnet test` | The settings test now holds the new setting to on unless it was saved off; 579 sim tests pass. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Not felt under a thumb.** Whether seven a second is the right rate is for Tim's phone; it's one number in the data
+  (`presentation.jsonc` → `touch.holdFire.pulls_hz`).
+- A computer's mouse button is unchanged: one click, one ball.
+- There's still no button for the fire mode (semi or ramping) by touch.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated

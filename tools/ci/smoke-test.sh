@@ -37,7 +37,8 @@
 #          mask); fails unless each shows its incoming-fire arc (drawn, it also looks for each on the screen)
 #   touch  (Phase 6, --touch-demo): a round on Thornwick Woods played by simulated fingers on a phone's screen (2400 x 1080
 #          at 400 dpi, a notch either side), in the Minimal layout (Phase 7): tap Start, look by dragging, walk and sprint on
-#          the stick, only FIRE, AIM and JUMP up, jump, crouch by a swipe down from JUMP, slide, aim, fire, reload by a tap on
+#          the stick, only FIRE, AIM and JUMP up, jump, crouch by a swipe down from JUMP, slide, aim, fire (a held FIRE
+#          keeps firing, and with that turned off fires one ball), reload by a tap on
 #          the ammo and by RELOAD once the loader's low, get in a buggy, drive it on the stick with the other thumb firing,
 #          handbrake, stop, get out, buttons fading when left alone, MORE (the scores, crouch), pause by its button and the
 #          back button, tap to fire and auto-fire; then the same on a 16:9 phone with a notch on one side and on a small one;

@@ -95,6 +95,7 @@ public partial class MenuTouchDemo : Node
         Step("tap Settings", () => TapButton(_title, "Settings"), () => _settings.Visible ? TooWide(_settings) : "no settings");
         Step("the touch screen's settings", () => { },
             () => !HasLabel(_settings, "TOUCH SCREEN") ? "no touch settings" : !HasLabel(_settings, "Layout") ? "no choice of layout"
+                : !HasLabel(_settings, "Hold FIRE to keep firing") ? "no hold FIRE to keep firing"
                 : !HasLabel(_settings, "Tap to fire") || !HasLabel(_settings, "Auto-fire") ? "no tap to fire or auto-fire"
                 : HasLabel(_settings, "Mouse sensitivity") ? "the mouse's settings are there" : null);
         Step("tap the Video tab", () => TapTab(1), () => Tabs is { CurrentTab: 1 } ? HasLabel(_settings, "Window") ? "a window mode on a phone" : null : "still on the first tab");

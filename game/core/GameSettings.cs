@@ -87,6 +87,12 @@ public sealed partial class GameSettings
     /// <summary>The trigger's pulled for you while your crosshair's on an opponent in sight.</summary>
     public bool TouchAutoFire { get; set; }
 
+    /// <summary>
+    /// A held FIRE keeps firing (the trigger pulled again and again), where otherwise it's one pull: on unless it's
+    /// turned off, and so for settings saved before there was the choice.
+    /// </summary>
+    public bool TouchHoldFire { get; set; } = true;
+
     // ---- Video
 
     public string WindowMode { get; set; } = "windowed";

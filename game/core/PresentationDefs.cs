@@ -603,6 +603,8 @@ public sealed class TouchDef : IValidatable
 
     public TouchAutoFireDef AutoFire { get; set; } = new();
 
+    public TouchHoldFireDef HoldFire { get; set; } = new();
+
     /// <summary>A layout's hint (how its gestures work) is shown as a round starts, for this many of your first rounds, this long.</summary>
     public int HintRounds { get; set; }
 
@@ -651,6 +653,7 @@ public sealed class TouchDef : IValidatable
         Aim.Validate(v.Scope(nameof(Aim)));
         TapFire.Validate(v.Scope(nameof(TapFire)));
         AutoFire.Validate(v.Scope(nameof(AutoFire)));
+        HoldFire.Validate(v.Scope(nameof(HoldFire)));
         v.InRange(nameof(HintRounds), HintRounds, 0, 100);
         v.InRange(nameof(Hint_s), Hint_s, 1, 60);
         for (int i = 0; i < Layouts.Length; i++)
@@ -843,6 +846,17 @@ public sealed class TouchAutoFireDef : IValidatable
         v.InRange(nameof(Range_m), Range_m, 2, 150);
         v.InRange(nameof(Pulls_hz), Pulls_hz, 1, 30);
     }
+}
+
+/// <summary>
+/// Holding FIRE by touch (Phase 7; Settings, Controls, on at first): the trigger pulled <see cref="Pulls_hz"/> times a
+/// second for as long as the button's held. Pulls like a finger's, so the marker's own rules hold.
+/// </summary>
+public sealed class TouchHoldFireDef : IValidatable
+{
+    public float Pulls_hz { get; set; }
+
+    public void Validate(Validator v) => v.InRange(nameof(Pulls_hz), Pulls_hz, 1, 30);
 }
 
 public sealed class TouchStickDef : IValidatable

@@ -523,6 +523,45 @@ public partial class TouchDemo : Node, ISimEventListener
             Check = () => _shots < 1 ? "no shots" : Math.Abs(Mathf.AngleDifference(_player.Yaw, _yawBefore)) < 1e-3f ? "dragging on FIRE didn't look"
                 : _touch.Solidity("fire") is not (null or >= 0.99f) ? "FIRE isn't solid while it's held" : null,
         });
+
+        // A held FIRE keeps firing (Settings, on at first): the trigger pulled at the data's rate, so a second's hold is
+        // most of that many balls (the first as the finger lands). Turned off, a hold is one pull: one ball.
+        _steps.Add(new Step
+        {
+            Name = "hold FIRE: it keeps firing",
+            Seconds = 1.0f,
+            Begin = () =>
+            {
+                _shots = 0;
+                PutOn(1, "fire");
+            },
+            End = () => Lift(1),
+            Check = () =>
+            {
+                int most = Mathf.CeilToInt(_touch.Def.HoldFire.Pulls_hz) + 1;
+                GD.Print($"TOUCH DEMO: a second's hold on FIRE sent {_shots} balls (the trigger's pulled {_touch.Def.HoldFire.Pulls_hz:0.#} times a second)");
+                return !Settings.TouchHoldFire ? "holding FIRE doesn't keep firing from the start"
+                    : _shots < _touch.Def.HoldFire.Pulls_hz * 0.7f ? $"only {_shots} balls from a second's hold"
+                    : _shots > most ? $"{_shots} balls from a second's hold, more than the trigger's pulls" : null;
+            },
+        });
+        _steps.Add(new Step
+        {
+            Name = "with hold to fire off, a held FIRE is one ball",
+            Seconds = 0.8f,
+            Begin = () =>
+            {
+                Settings.TouchHoldFire = false;
+                _shots = 0;
+                PutOn(1, "fire");
+            },
+            End = () =>
+            {
+                Lift(1);
+                Settings.TouchHoldFire = true;
+            },
+            Check = () => _shots == 1 ? null : $"{_shots} balls from one held touch",
+        });
     }
 
     /// <summary>

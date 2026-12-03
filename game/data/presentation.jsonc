@@ -189,6 +189,11 @@
     // range_m (beyond it a ball has dropped too far to land where the crosshair is), the trigger's pulled for you
     // pulls_hz times a second. They're pulls like a finger's: the marker's rate cap, loader and air still rule.
     "autoFire": { "range_m": 30, "pulls_hz": 7 },
+    // Holding FIRE (Settings, Controls; on at first): a held FIRE pulls the trigger again and again, pulls_hz times a
+    // second, the first pull as the finger lands. The marker starts in semi-automatic, one ball a pull, and glass is
+    // slower to tap than a mouse button is to click: without this every ball needs its own tap. They're pulls like a
+    // finger's, so the marker's rate cap, loader and air rule as ever (and in ramping mode they're fast enough to ramp).
+    "holdFire": { "pulls_hz": 7 },
     // The layouts (Phase 7; Settings, Controls picks one, and a new player starts on "layout"). In each: places are
     // millimetres to a button's middle (the buttons and the wheel's from the bottom right, x left and y up; the top
     // row and what MORE opens from the top left, x right and y down), and sizes are across.

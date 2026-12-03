@@ -108,9 +108,10 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   is a bot match or a demo, which skips the card. It's a fix of a few lines to two whole modes, on a computer and a
   phone alike, so it didn't wait behind the camera.
 
-- **Holding FIRE fires one ball.** The marker starts in semi-automatic, one ball a pull, and on a touch screen a held
-  button is one pull: to keep firing you must tap FIRE several times a second (a mouse button is easier to click fast
-  than glass is to tap). A phone has no button for the fire mode either.
+- **Holding FIRE fires one ball (M7.4, done).** The marker starts in semi-automatic, one ball a pull, and on a touch
+  screen a held button is one pull: to keep firing you must tap FIRE several times a second (a mouse button is easier
+  to click fast than glass is to tap). Now a held FIRE pulls the trigger for you, seven times a second, unless you turn
+  that off in Settings. A phone still has no button for the fire mode.
 
 ## What can't be tested here
 

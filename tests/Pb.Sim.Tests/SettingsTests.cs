@@ -160,6 +160,9 @@ public class SettingsTests
         Assert.False(s.TouchTapFire);
         Assert.False(s.TouchAutoFire);
         Assert.False(s.ShowFps);
+        // A held FIRE keeps firing unless that's turned off (which is then kept).
+        Assert.True(s.TouchHoldFire);
+        Assert.False(GameSettings.FromJson("""{ "touchHoldFire": false }""", Defaults, out _).TouchHoldFire);
         // And the view is first person until third's chosen (which is then kept).
         Assert.False(s.ThirdPerson);
         Assert.True(GameSettings.FromJson("""{ "thirdPerson": true }""", Defaults, out _).ThirdPerson);
