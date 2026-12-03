@@ -696,6 +696,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         _hud.ShotMarkColor = Color.FromHtml(_view.ThirdPerson.BlockedColor);
         _hud.ShotMark = () => _spectator is null && _player.ShotMark is { } at && !_player.Camera.IsPositionBehind(at) ? _player.Camera.UnprojectPosition(at) : null;
         _hud.ChaseView = () => _player.ThirdShare > 0.5f;
+        // A phone's buzz (Phase 7) when your ball puts someone out; the one for when you're hit is with the hit's moment.
+        _hud.Landed = () => Haptics.Landed(_view.Touch.Haptics, _settings);
         _flybys = new FlybyWatch { Name = "Flybys" };
         AddChild(_flybys);
         _flybys.Initialize(_sim, state, _view.Feedback, _driver);
@@ -1941,6 +1943,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         Color paint = TeamColor(shooter?.Team ?? (victim.Team == 0 ? 1 : 0));
         float angle = _lastHitTravel is { } travel ? IncomingFire.ScreenAngle(IncomingFire.BearingOf(-travel), _player.Yaw) : float.NaN;
         _hitMoment.Start(paint, angle, detail, _settings.HitEffect);
+        Haptics.Hit(_view.Touch.Haptics, _settings);
         foreach (OpponentPawn pawn in _pawns)
         {
             pawn.RefreshCall(); // the others' calls of "HIT!" go while yours is up: it's drawn once

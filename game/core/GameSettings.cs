@@ -99,6 +99,12 @@ public sealed partial class GameSettings
     /// </summary>
     public bool TouchAimHelp { get; set; } = true;
 
+    /// <summary>
+    /// A phone buzzes when you're hit and when your ball puts someone out: on unless it's turned off, and so for
+    /// settings saved before there was the choice.
+    /// </summary>
+    public bool Vibration { get; set; } = true;
+
     // ---- Video
 
     public string WindowMode { get; set; } = "windowed";

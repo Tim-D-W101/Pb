@@ -307,9 +307,17 @@ public sealed class DuelDemo : ICommandSource
             }
         }
 
+        // The phone's buzzes (asked for on a computer too, and counted): one as your ball put the target out, one as you
+        // were hit.
+        if (Haptics.LandedAsked != 1 || Haptics.HitAsked != 1)
+        {
+            _problems.Add($"{Haptics.LandedAsked} buzzes asked for your hit and {Haptics.HitAsked} for theirs, not one of each");
+        }
+
         bool ok = _problems.Count == 0;
         GD.Print($"SMOKE {(ok ? "PASS" : "FAIL")}: duel demo: arcs added {string.Join(", ", System.Linq.Enumerable.Select(new[] { 0, 1, 2, 3 }, k => $"{(IncomingKind)k} {added[k]}"))}; " +
-                 string.Join("; ", _arcs) + $"; HIT! drawn at most {_mostHits} at once" + (ok ? "" : ": " + string.Join("; ", _problems)));
+                 string.Join("; ", _arcs) + $"; HIT! drawn at most {_mostHits} at once; buzzes asked: {Haptics.LandedAsked} for your hit, {Haptics.HitAsked} for theirs" +
+                 (ok ? "" : ": " + string.Join("; ", _problems)));
         _host.GetTree().QuitCleanly(ok ? 0 : 1);
     }
 }

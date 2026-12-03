@@ -102,6 +102,9 @@ public partial class Hud : CanvasLayer, ISimEventListener
     /// </summary>
     public Func<Vector2?>? ShotMark { get; set; }
 
+    /// <summary>Your ball has put an opponent out (whether or not hit markers are shown): the phone's buzz, say.</summary>
+    public Action? Landed { get; set; }
+
     public Color ShotMarkColor { get; set; } = new(1f, 0.35f, 0.3f);
 
     /// <summary>Whether the shot's mark is up now (for the third-person demo).</summary>
@@ -644,6 +647,11 @@ public partial class Hud : CanvasLayer, ISimEventListener
         string part = SpectatorView.PartName((Pb.Sim.Collision.HitboxPart)e.Extra);
         string distance = shooter is null ? "" : $" · {System.Numerics.Vector3.Distance(shooter.EyePosition, victim.EyePosition):0} m";
         _feed!.Add(shooter?.Name ?? "Stray ball", shooter is null ? Colors.White : Of(shooter), victim.Name, Of(victim), part + distance);
+        if (shooter == _player && victim != _player && victim.Team != shooter.Team)
+        {
+            Landed?.Invoke();
+        }
+
         if (shooter == _player && _settings.HitMarker && victim != _player)
         {
             if (victim.Team == shooter.Team)

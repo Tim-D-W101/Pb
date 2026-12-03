@@ -1,6 +1,7 @@
 # Phase 7 — A cleaner phone screen, a third-person camera, and steady improvements: plan
 
-> **Status: in progress (started 2026-11-30).** Tim's brief for this phase (below) says what to build and in what order,
+> **Status: built (2026-11-30), as nine draft pull requests, #23 to #31, none merged; the [report](reports/phase-7.md)
+> lists them.** Tim's brief for this phase (below) says what to build and in what order,
 > so it's taken as the go-ahead, with the defaults chosen here; each part lands as its own draft pull request, stacked on
 > the one before (the first on Phase 6's last, #22), with its own part of the [report](reports/phase-7.md). Technical
 > design: [architecture.md §20](architecture.md#20-phase-7-a-cleaner-phone-screen-a-third-person-camera-and-steady-improvements).
@@ -127,6 +128,10 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   times that on a phone. Nearly a second of it built scenery the phone's preset never shows; that's no longer built.
   The rest of the wait is the place itself (its meshes, the bots' map of it, the dressing that is shown), and a bar
   that fills while it loads would need the loading taken apart into steps: not done here.
+
+- **A hit you can't feel (M7.9, done).** On a phone your eyes are on a small screen and your thumbs are over part of
+  it. The hit's moment is a flash and a word; a phone can also buzz, which reaches you whatever you're looking at. So:
+  a buzz when you're put out, and a short light one when your ball puts someone else out.
 
 ## What can't be tested here
 

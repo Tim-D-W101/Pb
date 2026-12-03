@@ -68,7 +68,8 @@ The rest comes up when it's wanted, and goes again:
   you've slowed down. In a passenger's seat you shoot as on foot.
 
 Buttons you haven't touched for a few seconds fade, out of the game's way; touch one and it's back. Your first three
-rounds start with a line saying how to crouch and reload. The phone's back button pauses too.
+rounds start with a line saying how to crouch and reload. The phone's back button pauses too. The phone buzzes when a
+ball puts you out, and gives a shorter, lighter buzz when yours puts someone else out.
 
 **Third person.** **VIEW** (behind ···) moves the camera out behind you and over your shoulder, so you see yourself
 with the marker in your hands; tap it again to go back into your own eyes. The game remembers which you left it in, and
@@ -88,6 +89,8 @@ In **Settings, Controls** (at the top on a phone):
   GAS, BRAKE, HANDBRAKE and FIRE in a buggy; pause, SCORES, VIEW and CHAT along the top), a ring where the stick waits,
   and the big paint and air panel.
 - how fast dragging turns you, how big the buttons are and how see-through, and **Left-handed**, which swaps the sides;
+- **Vibration**, on at first: the buzz when you're hit and the short one when your ball puts someone out. (If the
+  phone's own vibration is turned off, or it's in a power-saving mode, there's none either way.)
 - **Aim help**, on at first: dragging turns you half as fast while your crosshair is on an opponent you can see, or
   just beside one, within 40 m. It only slows your own drag: nothing pulls the crosshair, and the ball goes where
   you've aimed it.

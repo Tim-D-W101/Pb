@@ -176,6 +176,9 @@ public class SettingsTests
         // And aim help is on unless it's turned off.
         Assert.True(s.TouchAimHelp);
         Assert.False(GameSettings.FromJson("""{ "touchAimHelp": false }""", Defaults, out _).TouchAimHelp);
+        // And so is a phone's vibration.
+        Assert.True(s.Vibration);
+        Assert.False(GameSettings.FromJson("""{ "vibration": false }""", Defaults, out _).Vibration);
         // And the view is first person until third's chosen (which is then kept).
         Assert.False(s.ThirdPerson);
         Assert.True(GameSettings.FromJson("""{ "thirdPerson": true }""", Defaults, out _).ThirdPerson);
