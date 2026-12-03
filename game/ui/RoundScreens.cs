@@ -59,6 +59,11 @@ public sealed record SummaryFacts
 
     /// <summary>The objective's row in the numbers: "Case" or "Held", and how it ended.</summary>
     public (string Name, string Value)? ObjectiveRow { get; init; }
+
+    /// <summary>
+    /// The circuit run has no stop left to open: this win was the last one. The headline says the circuit is complete.
+    /// </summary>
+    public bool CircuitComplete { get; init; }
 }
 
 /// <summary>Builds the round's overlays: the briefing card before it starts and the summary after it ends.</summary>
@@ -302,13 +307,23 @@ public static class RoundScreens
         };
     }
 
+    /// <summary>Said under the round's own result when this win finished a circuit run.</summary>
+    public const string CompleteTitle = "CIRCUIT COMPLETE";
+
     /// <summary>The summary: how the round went from your side, your numbers, and what next.</summary>
-    /// <param name="actions">Playing with others: these buttons instead of Retry, Level select and Main menu.</param>
+    /// <param name="actions">Playing with others, or a circuit round: these buttons instead of Retry, Level select and Main menu.</param>
     /// <param name="note">Playing with others: a line under the numbers (what happens next).</param>
-    public static Control Summary(RoundInfo round, MatchState match, PlayerStats you, SummaryFacts facts, Action retry, Action levelSelect,
+    public static Control Summary(RoundInfo round, float elapsed, PlayerStats you, SummaryFacts facts, Action retry, Action levelSelect,
         Action mainMenu, IReadOnlyList<(string Text, Action Act)>? actions = null, string? note = null)
     {
         (string title, Color colour, string line) = Verdict(round.Mode, facts.Outcome, facts);
+        if (facts.CircuitComplete)
+        {
+            // The round still says how it was won. The headline is the run, which has nowhere left to go.
+            title = CompleteTitle;
+            colour = UiKit.Good;
+            line = line.Length == 0 ? "That's the last stop." : $"{line} That's the last stop.";
+        }
 
         // A phone's screen is about 480 of the interface's pixels tall once the interface is drawn big enough to tap, so
         // the desktop's 56-point headline and eight rows don't fit: the buttons sat below the fold. The phone's card is
@@ -317,6 +332,7 @@ public static class RoundScreens
         float textWidth = phone ? Math.Max(240f, TouchUi.CardWidth(660f) - TouchUi.PanelPadding) : 580f;
         VBoxContainer column = UiKit.Column(phone ? 6 : 12);
         Label where = UiKit.Body($"{round.Where} · {round.Line}", phone ? 16 : 20, UiKit.Dim, wrap: phone);
+        where.Name = "Where";
         if (phone)
         {
             where.CustomMinimumSize = new Vector2(textWidth, 0);
@@ -330,8 +346,10 @@ public static class RoundScreens
             heading.CustomMinimumSize = new Vector2(textWidth, 0);
         }
 
+        heading.Name = "Verdict";
         column.AddChild(heading);
         Label said = UiKit.Body(line, phone ? 16 : 20, UiKit.Text, wrap: true);
+        said.Name = "VerdictLine";
         said.CustomMinimumSize = new Vector2(textWidth, 0);
         column.AddChild(said);
 
@@ -343,7 +361,7 @@ public static class RoundScreens
             rows.Add(("Placing", $"{ModeText.Ordinal(facts.Placing)} of {facts.Players}"));
         }
 
-        rows.Add(("Time", Clock(match.Elapsed)));
+        rows.Add(("Time", Clock(elapsed)));
         if (facts.ObjectiveRow is { } objectiveRow)
         {
             rows.Add(objectiveRow);
@@ -380,6 +398,7 @@ public static class RoundScreens
                 b.ClipText = true;
             }
 
+            b.Name = text;
             first ??= b;
             buttons.AddChild(b);
         }

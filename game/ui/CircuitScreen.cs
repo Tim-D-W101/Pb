@@ -11,7 +11,8 @@ namespace Pb.Game.Ui;
 /// <summary>
 /// The circuit: the two runs, then the ten stops. A cleared stop offers Again. The open stop's Start is pinned
 /// under the list, inside the safe area, so it stays on screen while the list scrolls. A later stop shows its
-/// place and what you would do there, and does not start. Free play is a different screen.
+/// place, what you would do there and the difficulty, and does not start. A run with nothing left to open says
+/// the circuit is complete. Free play is a different screen.
 /// </summary>
 public partial class CircuitScreen : Control
 {
@@ -118,8 +119,9 @@ public partial class CircuitScreen : Control
     }
 
     /// <summary>
-    /// Scrolls <paramref name="stopId"/> to the top of the list. When the list ends before that would fill the
-    /// page, the scroll stops on a row, so a row is not left cut in half. Start stays pinned.
+    /// Scrolls <paramref name="stopId"/> to the top of the list. The last rows can't sit at the top: the scroll
+    /// stops at the end, so that stop stays whole, and only moves up to a row's start when the stop is still
+    /// fully on screen. Start stays pinned.
     /// </summary>
     public void Reveal(string stopId)
     {
@@ -137,7 +139,8 @@ public partial class CircuitScreen : Control
         float want = Math.Min(row.Position.Y, max);
         if (want >= max - 1f)
         {
-            float aligned = 0f;
+            // The row the top edge would cut. Snapping up to its start is only worth it when the stop still fits.
+            float aligned = max;
             foreach (Node child in _list.GetChildren())
             {
                 if (child is Control line && line.Position.Y <= max + 1f)
@@ -146,7 +149,10 @@ public partial class CircuitScreen : Control
                 }
             }
 
-            want = aligned;
+            if (aligned + scroll.Size.Y >= row.Position.Y + row.Size.Y - 1f)
+            {
+                want = aligned;
+            }
         }
 
         scroll.ScrollVertical = (int)Math.Round(want);
@@ -253,10 +259,18 @@ public partial class CircuitScreen : Control
         }
         else
         {
-            Label done = UiKit.Body("You've cleared every stop on this run.", TouchUi.Phone ? 16 : 18, UiKit.Good, wrap: true);
+            Label done = UiKit.Title("Circuit complete", TouchUi.Phone ? 22 : 26, UiKit.Good);
             done.Name = "Cleared";
+            done.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            done.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             PassTouches(done);
             _pinned.AddChild(done);
+            Label rest = UiKit.Body("That's every stop on this run. The other run is where you left it.",
+                TouchUi.Phone ? 16 : 18, UiKit.Text, wrap: true);
+            rest.Name = "ClearedLine";
+            rest.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            PassTouches(rest);
+            _pinned.AddChild(rest);
         }
     }
 
@@ -297,7 +311,32 @@ public partial class CircuitScreen : Control
         string what = _data.Config.Rules.Objectives.Find(kind)?.DisplayName ?? kind.ToString();
         PlaceSpec place = _data.Levels[stop.LevelId].PlaceOf(stop.PlaceId);
         int size = _solo ? stop.SoloSize : stop.TeamSize;
-        return $"{place.DisplayName} · {what} · {ModeText.Size(mode, size)}";
+        string tier = TierName(stop);
+        return $"{place.DisplayName} · {what} · {ModeText.Size(mode, size)} · {tier}";
+    }
+
+    /// <summary>The difficulty's name on the list, so the last stop reads as the hard one.</summary>
+    private string TierName(JourneyStop stop)
+    {
+        foreach (AreaEntryDef area in _data.Areas.Areas)
+        {
+            if (area.Id != stop.LevelId)
+            {
+                continue;
+            }
+
+            foreach (TierDef tier in area.Tiers)
+            {
+                if (tier.Id == stop.TierId)
+                {
+                    return tier.DisplayName;
+                }
+            }
+
+            break;
+        }
+
+        return stop.TierId;
     }
 
     private static bool Won(IReadOnlyList<string> cleared, string id)

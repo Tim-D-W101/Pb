@@ -2658,13 +2658,27 @@ public partial class LevelMain : Node3D, ISimEventListener
             note = SummaryNote(over);
             _summaryLobby = session.LobbyVersion;
         }
-        else if (GameSession.StopId is not null)
+        else if (GameSession.StopId is { } stop)
         {
-            // Next only on a win, and only when the run still has a stop open. A loss (and the last stop) offers Again.
-            actions = CircuitActions(over, outcome);
+            // Next only on a win that still has a stop to open. The win of the last stop says the run is finished.
+            // A loss, and a replay of an earlier stop, offer Again.
+            JourneyStop? next = null;
+            if (over && outcome.IsWin())
+            {
+                JourneySave save = JourneyProgress.Load();
+                _data.Journey.Clean(save);
+                IReadOnlyList<string> cleared = GameSession.JourneySolo ? save.Runs.Solo.Cleared : save.Runs.Teams.Cleared;
+                next = _data.Journey.Open(cleared);
+                if (_data.Journey.Finishes(cleared, stop))
+                {
+                    facts = facts with { CircuitComplete = true };
+                }
+            }
+
+            actions = CircuitActions(next);
         }
 
-        ShowOverlay(RoundScreens.Summary(_round, _match, _match.StatsFor(you.Id)!, facts,
+        ShowOverlay(RoundScreens.Summary(_round, _match.Elapsed, _match.StatsFor(you.Id)!, facts,
             retry: Restart,
             levelSelect: BackToLevelSelect,
             mainMenu: () => GetTree().ChangeSceneToFile(GameSession.MainScene),
@@ -2731,11 +2745,11 @@ public partial class LevelMain : Node3D, ISimEventListener
         };
     }
 
-    /// <summary>Next when the run has a stop still to open, otherwise Again, and Back to the list either way.</summary>
-    private (string, Action)[] CircuitActions(bool over, RoundOutcome outcome)
+    /// <summary>Next when <paramref name="next"/> is the stop this win opened, otherwise Again, and Back to the list either way.</summary>
+    private (string, Action)[] CircuitActions(JourneyStop? next)
     {
         var actions = new List<(string, Action)>();
-        if (over && outcome.IsWin() && NextOpen() is { } next)
+        if (next is not null)
         {
             actions.Add(("Next", () => GoToStop(next)));
         }
@@ -2746,15 +2760,6 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         actions.Add(("Back", BackToCircuit));
         return actions.ToArray();
-    }
-
-    /// <summary>The open stop of this run, after the round's win has already been written.</summary>
-    private JourneyStop? NextOpen()
-    {
-        JourneySave save = JourneyProgress.Load();
-        _data.Journey.Clean(save);
-        IReadOnlyList<string> cleared = GameSession.JourneySolo ? save.Runs.Solo.Cleared : save.Runs.Teams.Cleared;
-        return _data.Journey.Open(cleared);
     }
 
     private void GoToStop(JourneyStop stop)
