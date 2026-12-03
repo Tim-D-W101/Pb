@@ -117,6 +117,41 @@ public partial class CircuitScreen : Control
         }
     }
 
+    /// <summary>
+    /// Scrolls <paramref name="stopId"/> to the top of the list. When the list ends before that would fill the
+    /// page, the scroll stops on a row, so a row is not left cut in half. Start stays pinned.
+    /// </summary>
+    public void Reveal(string stopId)
+    {
+        if (_list?.GetParent() is not ScrollContainer scroll)
+        {
+            return;
+        }
+
+        if (scroll.FindChild($"Stop_{stopId}", recursive: true, owned: false) is not Control row)
+        {
+            return;
+        }
+
+        float max = Math.Max(0f, _list.Size.Y - scroll.Size.Y);
+        float want = Math.Min(row.Position.Y, max);
+        if (want >= max - 1f)
+        {
+            float aligned = 0f;
+            foreach (Node child in _list.GetChildren())
+            {
+                if (child is Control line && line.Position.Y <= max + 1f)
+                {
+                    aligned = line.Position.Y;
+                }
+            }
+
+            want = aligned;
+        }
+
+        scroll.ScrollVertical = (int)Math.Round(want);
+    }
+
     /// <summary>The other run. The list and Start change; the header stays.</summary>
     public void ShowRun(bool solo)
     {

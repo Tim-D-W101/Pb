@@ -107,9 +107,10 @@ short phone (1600 × 720).
 3. **The two runs, and the flag's stand-in.** On your own, stop 9 is eliminate on the whole yard. With a
    side, it is the flag.
 
-Step 2 is the screen, the save written when a circuit round ends, and Next on a win. The phone layouts
-are the pictures in `docs/reports/circuit-screen.md`. Step 3 is the two runs of stop 9: eliminate on your
-own, the flag with a side.
+Step 2 is the screen, the save written when a circuit round ends, and Next on a win
+(`docs/reports/circuit-screen.md`). Step 3 is both runs of stop 9: on your own it is eliminate on the
+whole rail yard, and with a side it is the flag. Clearing one run does not clear the other. The pictures
+are in `docs/reports/circuit-runs.md`. Free play stays open.
 
 ## Open questions
 

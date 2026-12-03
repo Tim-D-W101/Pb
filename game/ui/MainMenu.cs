@@ -180,6 +180,8 @@ public partial class MainMenu : Control
         else if (Args.Has("--circuit-shots"))
         {
             ShowCircuit();
+            // A picture of one run, optionally with the first N stops already won, so a later stop is the open one.
+            PoseCircuitShot();
             _circuitFrame = 0;
         }
         else if (Args.Has("--menu-touch-demo"))
@@ -256,7 +258,14 @@ public partial class MainMenu : Control
         if (_circuitFrame >= 0)
         {
             // The list, at the window's own size. Movie Maker films at 1600×900.
-            if (_circuitFrame == 8)
+            // Laid out by now, so a named stop can be scrolled up. Start stays pinned.
+            // Twice: the list's height settles after the first scroll, and the second lands on the stop.
+            if (_circuitFrame is 8 or 14 && _circuit is CircuitScreen posed && Args.Value("--circuit-at") is { Length: > 0 } at)
+            {
+                posed.Reveal(at);
+            }
+
+            if (_circuitFrame == 16)
             {
                 StepShots.Take(this, "--circuit-shots", 1, "list");
                 if (!Args.Has("--write-movie"))
@@ -734,6 +743,37 @@ public partial class MainMenu : Control
         Open(_circuit);
     }
 
+    /// <summary>
+    /// <c>--circuit-run=teams</c> shows the other run. <c>--circuit-cleared=N</c> wins the first N stops of that run
+    /// in memory only, so the picture is of a later open stop. Nothing is written to the save.
+    /// </summary>
+    private void PoseCircuitShot()
+    {
+        if (_circuit is not CircuitScreen screen)
+        {
+            return;
+        }
+
+        bool solo = Args.Value("--circuit-run") != "teams";
+        if (!int.TryParse(Args.Value("--circuit-cleared"), out int won) || won <= 0)
+        {
+            if (!solo)
+            {
+                screen.ShowRun(false);
+            }
+
+            return;
+        }
+
+        var save = new JourneySave();
+        for (int i = 0; i < won && i < _data.Journey.Stops.Count; i++)
+        {
+            _data.Journey.Note(save, solo, _data.Journey.Stops[i].Id, true);
+        }
+
+        screen.Build(_data, save, solo, StartCircuit, () => Open(_title));
+    }
+
     private void StartCircuit(JourneyStop stop, bool solo)
     {
         CircuitLaunch.Round round = CircuitLaunch.Apply(_data, stop, solo);
@@ -1076,6 +1116,129 @@ public partial class MainMenu : Control
         {
             problems.Add(teams);
         }
+
+        // Stop 9: eliminate on your own, the flag with a side, on the whole rail yard. Clearing one run
+        // does not clear the other. Free play's Start is still there.
+        await CheckFlagStop(book, screen, problems);
+        if (Find(_levels, "Start_*") is null)
+        {
+            problems.Add("free play has no Start");
+        }
+    }
+
+    /// <summary>Their flag, once the stops before it are won: the round each run would start, and the words on the list.</summary>
+    private async System.Threading.Tasks.Task CheckFlagStop(JourneyBook book, CircuitScreen screen, List<string> problems)
+    {
+        int at = -1;
+        for (int i = 0; i < book.Stops.Count; i++)
+        {
+            if (book.Stops[i].Id == "their_flag")
+            {
+                at = i;
+                break;
+            }
+        }
+
+        if (at < 1 || at + 1 >= book.Stops.Count)
+        {
+            problems.Add("their flag is not a stop with one before it and one after it");
+            return;
+        }
+
+        JourneyStop flag = book.Stops[at];
+        if (flag.SoloObjective != ObjectiveKind.Eliminate || flag.Objective != ObjectiveKind.Flag)
+        {
+            problems.Add($"their flag is {flag.SoloObjective} on your own and {flag.Objective} with a side");
+            return;
+        }
+
+        string eliminate = _data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)?.DisplayName ?? "Eliminate";
+        string capture = _data.Config.Rules.Objectives.Find(ObjectiveKind.Flag)?.DisplayName ?? "Capture the flag";
+        JourneySave Cleared(bool solo)
+        {
+            var save = new JourneySave();
+            for (int i = 0; i < at; i++)
+            {
+                book.Note(save, solo, book.Stops[i].Id, true);
+            }
+
+            return save;
+        }
+
+        JourneySave soloCleared = Cleared(true);
+        if (soloCleared.Runs.Teams.Cleared.Count != 0)
+        {
+            problems.Add("clearing the solo run wrote the team run");
+        }
+
+        void Show(JourneySave save, bool solo)
+        {
+            screen.Build(_data, save, solo, (_, _) => { }, () => Open(_title));
+            Open(_circuit);
+        }
+
+        Show(soloCleared, true);
+        await Frames();
+        Expect(screen, problems, flag.Id, again: book.Stops[at - 1].Id, lockedId: book.Stops[at + 1].Id);
+        string? soloLine = Find(screen, $"What_{flag.Id}") is Label soloLabel ? soloLabel.Text : null;
+        if (soloLine is null || !soloLine.Contains(eliminate, StringComparison.Ordinal) || soloLine.Contains(capture, StringComparison.Ordinal))
+        {
+            problems.Add($"on your own, their flag reads \"{soloLine}\"");
+        }
+
+        if (StartInSafeArea(screen) is { } soloOff)
+        {
+            problems.Add(soloOff);
+        }
+
+        (string? Level, string? Place, string? Mode, int? Size, string? Tier, string? Objective, string? Stop, bool Solo, string? Return) keep =
+            (GameSession.LevelId, GameSession.PlaceId, GameSession.ModeId, GameSession.Size, GameSession.TierId,
+                GameSession.ObjectiveId, GameSession.StopId, GameSession.JourneySolo, GameSession.ReturnTo);
+        CircuitLaunch.Round soloRound = CircuitLaunch.Apply(_data, flag, true);
+        if (soloRound.Entry.Id != flag.LevelId || soloRound.Place.Id != flag.PlaceId || soloRound.Mode.Id != JourneyBook.Solo ||
+            soloRound.Size != flag.SoloSize || soloRound.Tier.Id != flag.TierId || soloRound.Objective.Kind != ObjectiveKind.Eliminate ||
+            GameSession.StopId != flag.Id || !GameSession.JourneySolo)
+        {
+            problems.Add($"on your own, their flag starts as {soloRound.Mode.Id} {soloRound.Objective.Kind} {soloRound.Entry.Id}/{soloRound.Place.Id} size {soloRound.Size}");
+        }
+
+        JourneySave teamsCleared = Cleared(false);
+        if (teamsCleared.Runs.Solo.Cleared.Count != 0)
+        {
+            problems.Add("clearing the team run wrote the solo run");
+        }
+
+        Show(teamsCleared, false);
+        await Frames();
+        Expect(screen, problems, flag.Id, again: book.Stops[at - 1].Id, lockedId: book.Stops[at + 1].Id);
+        string? teamsLine = Find(screen, $"What_{flag.Id}") is Label teamsLabel ? teamsLabel.Text : null;
+        if (teamsLine is null || !teamsLine.Contains(capture, StringComparison.Ordinal))
+        {
+            problems.Add($"with a side, their flag reads \"{teamsLine}\"");
+        }
+
+        if (StartInSafeArea(screen) is { } teamsOff)
+        {
+            problems.Add(teamsOff);
+        }
+
+        CircuitLaunch.Round teamsRound = CircuitLaunch.Apply(_data, flag, false);
+        if (teamsRound.Entry.Id != flag.LevelId || teamsRound.Place.Id != flag.PlaceId || teamsRound.Mode.Id != JourneyBook.Teams ||
+            teamsRound.Size != flag.TeamSize || teamsRound.Tier.Id != flag.TierId || teamsRound.Objective.Kind != ObjectiveKind.Flag ||
+            GameSession.StopId != flag.Id || GameSession.JourneySolo)
+        {
+            problems.Add($"with a side, their flag starts as {teamsRound.Mode.Id} {teamsRound.Objective.Kind} {teamsRound.Entry.Id}/{teamsRound.Place.Id} size {teamsRound.Size}");
+        }
+
+        GameSession.LevelId = keep.Level;
+        GameSession.PlaceId = keep.Place;
+        GameSession.ModeId = keep.Mode;
+        GameSession.Size = keep.Size;
+        GameSession.TierId = keep.Tier;
+        GameSession.ObjectiveId = keep.Objective;
+        GameSession.StopId = keep.Stop;
+        GameSession.JourneySolo = keep.Solo;
+        GameSession.ReturnTo = keep.Return;
     }
 
     private async System.Threading.Tasks.Task Frames()
