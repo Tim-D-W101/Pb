@@ -118,6 +118,11 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   the look near a target; this one does it the plain way, with no pull: while the crosshair is on an opponent you can
   see, or just beside one, the same drag turns you half as far. A setting, on at first.
 
+- **A phone that can't keep up judders (M7.6, done).** The phone's preset is held to a budget counted on a
+  computer; what a given phone makes of it nobody here can measure, and a phone that has grown hot slows itself down
+  mid-round. So the game now watches its own frame rate, and while it can't be held draws the 3D view a step smaller
+  (down to 60 %), trying sharper again when it can. On at first on a phone; a setting.
+
 ## What can't be tested here
 
 As in Phase 6: there's no phone, no Android emulator and no GPU. Touches are simulated (the same events a phone sends),

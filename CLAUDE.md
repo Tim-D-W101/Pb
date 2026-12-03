@@ -112,6 +112,12 @@ phone draws without one: `xvfb-run ... godot --path game --rendering-method gl_c
 renderer, the GPU, the 3D view's scale and how it's scaled up). Only `game/core/GcModes.cs` sets the collector's modes:
 Android's runtime (Mono) throws at any but its own, and a sim test holds every other file to that. If the level can't
 start, it says why on the screen and goes back to the menu at a tap (headless, the run fails).
+The automatic render scale (Phase 7; `RenderScaleGovernor`, plain C# and tested; `AutoRenderScale` drives it; presentation.jsonc
+`graphics.autoScale`) draws the 3D view a step smaller while frames come slower than the frame cap wants, and tries sharper
+again when they don't: Settings, Video, on at first on a phone. Scripted runs draw at the scale they're given unless
+`--auto-scale` asks; to watch it, play a drawn round in real time (no `--fixed-fps`) on Mesa, which is always slow:
+`xvfb-run ... godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es res://scenes/Level.tscn --
+--bot-match --time-limit=40 --level=thornwick_woods --preset=mobile --auto-scale` prints a `RENDER:` line at each change.
 `--mobile-bench` on a Thornwick Woods run measures the mobile preset against `graphics.mobileBudget` as the run quits: drawn
 (`--rendering-method gl_compatibility --rendering-driver opengl3_es`) it counts draw calls and triangles, headless it times
 the game's own work a frame (`--bench-hide=NAME,...` hides nodes to see what they cost). `tools/ci/mobile-bench.sh godot`

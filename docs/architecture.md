@@ -2106,3 +2106,29 @@ and a pad's stick are untouched. The touch demo makes the same half-millimetre d
 (it must turn the data's share of the full amount, within 12 %), off them (all of it) and on them with the setting off
 (all of it).
 
+### 20.6 The automatic render scale (as built, M7.6)
+
+- **`RenderScaleGovernor`** (`game/core`, plain C#, tested by `dotnet test`): fed each drawn frame's real length and
+  the length a frame should have, it holds the scale to draw the 3D view at. The frame's length is smoothed over
+  `smooth_s`; a stall counts as four frames at most. Over `slow` × the target for `dropAfter_s`: a `step` down, to
+  `least` at the lowest. At `fine` × the target or under for `raiseAfter_s`: a step up, to the player's own render
+  scale at most. Between the two, nothing. Each change starts the measuring afresh.
+- **Going down has to pay.** At `least`, still slow, and with frames less than `gain` shorter than they were when it
+  first gave ground from the player's scale, the size of the picture isn't what's slow (a phone held back by its
+  processor): the scale goes back to the player's and is left there for `raiseAfterMost_s`. It's judged only at the
+  bottom, because with v-sync frames come in whole refreshes: one step may shorten nothing where three bring a frame
+  back under a refresh.
+- **Going up is a try.** Held at a frame cap, frames are the cap's length with or without room to spare, so there's
+  no measuring the room (the Compatibility renderer has no dependable GPU timer on a phone either). A step up that turns
+  slow before it has stood as long as the wait it took multiplies the next wait by `raiseBackoff`, to
+  `raiseAfterMost_s`: a phone that holds 30 at 90 % and not at 100 % spends two seconds trying 100 % after 20 s, 40 s,
+  80 s, 160 s and then every five minutes. A try that holds puts the wait back.
+- **`AutoRenderScale`** (a node `LevelMain.ApplyGraphics` keeps while the setting is on) times frames with
+  `Time.GetTicksUsec` (a fixed frame rate or a film makes `delta` up), takes the target from `Engine.MaxFps` or else
+  the screen's refresh rate, and sets `Viewport.Scaling3DScale` through `Atmosphere.ApplyRenderScale` (bilinear on a
+  phone, as a chosen scale is). It rests while the tree is paused and for `settle_s` after a place loads, and prints a
+  `RENDER:` line at each change. The 2D (the HUD, the touch controls, the menus) isn't scaled.
+- **`GameSettings.AutoRenderScale`** is null until chosen and then takes the device's default
+  (`graphics.autoScaleMobile` on a phone, off on a computer), so a phone that saved its settings before gets it. Scripted
+  runs (the demos, CI, the pictures, the mobile bench) draw at the scale they're given unless `--auto-scale` asks.
+

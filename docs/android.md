@@ -113,9 +113,18 @@ glow, sunbeams, reflections); the trees drawn less far and made simpler sooner; 
 screen's own resolution; and a cap of 30 frames a second, for a steady frame rate and a cooler phone. There's no 3D
 scene behind the menus.
 
-**Settings, Video** changes any of it. A fast phone can lift the **Frame cap** to 60. If a phone stutters or gets hot,
-keep the frame cap at 30 and set **Weeds** to **None** first. A lower **Render scale** comes last: it draws the view
-smaller and scales it up, so it looks softer, and it hasn't been tried on a phone yet.
+If the phone can't keep up (the frame rate stays under the cap for a couple of seconds, in a busy place or once the
+phone has grown hot), the game draws the 3D view a little smaller and scales it up: a tenth at a time, down to 60 % of
+the screen's resolution. The picture gets a little softer and the frame rate comes back. When things are easy again it
+tries a step sharper, and goes on up to full resolution if that holds. The menus and the HUD stay sharp throughout.
+It's **Settings, Video, Lower it when frames drop**, on at first.
+
+**Settings, Video** changes any of the rest. A fast phone can lift the **Frame cap** to 60. If a phone still stutters
+or gets hot, keep the frame cap at 30 and set **Weeds** to **None**. A lower **Render scale** sets the most the view
+is ever drawn at.
+
+A 3D view drawn smaller than the screen hasn't been seen on a real phone yet. If the picture goes wrong when the game
+lowers it (it shouldn't: it's the plainest kind of scaling), turn **Lower it when frames drop** off and say so.
 
 ## If something goes wrong
 

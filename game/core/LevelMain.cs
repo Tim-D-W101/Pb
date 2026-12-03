@@ -125,6 +125,7 @@ public partial class LevelMain : Node3D, ISimEventListener
     private LevelSmokeTest? _smoke;
     private SpectatorView? _spectator;
     private HitMoment _hitMoment = null!;
+    private AutoRenderScale? _autoScale;
 
     /// <summary>Whether your own HIT! is up (the others' calls of it over their heads wait).</summary>
     private bool HitWordsUp() => _hitMoment is { Words: true };
@@ -2695,6 +2696,26 @@ public partial class LevelMain : Node3D, ISimEventListener
         Atmosphere.ApplyPreset(_environment, _sun, GetViewport(), preset);
         float scale = RenderScale();
         Atmosphere.ApplyRenderScale(GetViewport(), scale, _view.Graphics);
+        // The automatic render scale (Phase 7; Settings, Video, on at first on a phone): from the scale just set, down
+        // when frames come slow. Scripted runs draw at the scale they're given (their pictures and counts depend on it)
+        // unless --auto-scale asks; headless there's nothing drawn to scale.
+        bool auto = (Args.Has("--auto-scale") || (_settings.AutoRenderScale == true && !_scripted)) && DisplayServer.GetName() != "headless";
+        if (auto && _autoScale is null)
+        {
+            _autoScale = new AutoRenderScale { Name = "AutoRenderScale" };
+            AddChild(_autoScale);
+            _autoScale.Start(_view.Graphics, scale);
+        }
+        else if (!auto && _autoScale is not null)
+        {
+            _autoScale.QueueFree();
+            _autoScale = null;
+        }
+        else
+        {
+            _autoScale?.Reset(scale);
+        }
+
         _world.ViewScale(preset.ViewScale);
         _weeds.ApplyPreset(preset);
         GD.Print(RenderInfo.Line(GetViewport()) + $"; preset {preset.Name}");

@@ -440,6 +440,72 @@ godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=tho
 - **With others:** it's a help a player on a computer doesn't have, though a mild one (a mouse needs it less). It can
   be turned off, but a host can't yet forbid it.
 
+## M7.6 (C) — The automatic render scale
+
+**Branch:** `claude/eager-cannon-c05kkv-auto-scale` (on M7.5)
+
+### Why
+
+A phone's frame rate is the one thing about this game nobody here can measure. The phone's preset is held to a budget
+counted on a computer; what Tim's phone, or a slower one, makes of it is a guess, and a phone that has grown hot slows
+itself down halfway through a round. Until now the only answer was to go into Settings and pick a lower render scale
+by hand. A game that's juddering should ease off by itself.
+
+### What was built
+
+- **While the frame rate can't be held, the 3D view is drawn a little smaller** and scaled up: a tenth less each time
+  frames have run more than 15 % long for two seconds, down to 60 % of the screen's resolution. The picture gets
+  softer and the frames come back. The HUD, the touch controls and the menus stay sharp.
+- **When things are easy again it tries a step sharper**, after 20 seconds of frames on time, and goes on up to the
+  render scale chosen in Settings. If a step up brings the slow frames back, it steps down again and waits twice as
+  long before the next try (40 s, 80 s … to five minutes), so it doesn't see-saw.
+- **Smaller has to pay.** If the view is at 60 % and frames are still slow and less than a tenth shorter than they
+  were at full size, the picture's size isn't what's slow (a phone held back by its processor): it goes back to full
+  sharpness and leaves it there for five minutes.
+- **A stall isn't a slow spell.** One long frame (a hitch, the game put in the background) counts as a few frames, and
+  nothing is judged in the first four seconds in a place.
+- **Settings, Video, Lower it when frames drop**: on at first on a phone (and for a phone's settings saved before
+  it), off on a computer.
+- The demos, CI, the pictures and the mobile benchmark draw at the scale they're given, so nothing measured before
+  moves.
+
+What the softer picture looks like: the same view on Thornwick Woods as a phone draws it, the middle of the screen at
+its real size. Left at 100 %, right at 60 %, the lowest it goes.
+
+![The same view at 100 % and at 60 % render scale: the right-hand one a little softer, its edges rougher](phase-7/c4-scale-100-60.jpg)
+
+### How to run it
+
+```bash
+dotnet test --filter RenderScaleGovernor
+# Watching it: a drawn round in real time on Mesa's software OpenGL ES, which is always far too slow.
+xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_compatibility --rendering-driver opengl3_es \
+  --resolution 2400x1080 res://scenes/Level.tscn -- --bot-match --time-limit=40 --mode=teams --size=4 \
+  --level=thornwick_woods --preset=mobile --auto-scale
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| A drawn round in real time, with it on | A 4 v 4 round on Thornwick Woods, the mobile preset at 2400 × 1080 on the software renderer (hundreds of milliseconds a frame: no phone is this slow, which is the point). The view went 100 → 90 → 80 → 70 → 60 % in the round's first seconds and stayed there; frames took about 445 ms at 90 %, 429 at 80 %, 382 at 70 % and 302 at 60 %, a third shorter. The round played to its end. |
+| The same before "smaller has to pay" judged by the frames' real length | It went down to 60 % and then back to 100 %: every frame was so far over that the gain didn't show in the capped average it compared. That's the fault the run found; the test below holds it. |
+| `dotnet test`, the governor (9 tests) | On target, nothing changes (nor a little over). Slow: a step every two seconds, to 60 % and no lower. A five-second stall changes nothing. Fine again: back up, 20 s a step, to the chosen scale and no higher. A phone that holds 30 at 90 % and not at 100 %: tries 100 % after 20, 40, 80, 160 and then every 300 s. A try that holds puts the wait back; a new scale from Settings starts it again. A phone held back by its processor: down to 60 %, back to 100 %, left alone five minutes. Smaller helping but not enough: stays small. Frames of 800 ms against 300: still told apart. |
+| `dotnet test`, settings | On at first on a phone and for a phone's older settings; off on a computer; a choice is kept. 588 sim tests pass in all. |
+| The other runs | The touch demo, the menus' touch demo and the level's smoke test pass with it built in (scripted runs don't start it). |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Not seen on a phone.** Whether a phone's GPU is what holds it back (when this helps) or its processor (when it
+  goes back up after ten seconds of trying), and how the softer picture looks on a real screen, need Tim's phone. The
+  `RENDER:` lines in the log say what it did.
+- **A 3D view drawn smaller than the screen hasn't been seen on a real phone at all** (Phase 6 left a phone at full
+  resolution for that reason, after an engine bug with one kind of scaling; this uses the plain kind). If the picture
+  goes wrong when it steps down, turning the setting off stops it.
+- It can't tell a phone with room to spare from one without except by trying a sharper step, so now and then it will
+  spend two seconds finding out.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated

@@ -1443,6 +1443,12 @@ public sealed class GraphicsDef : IValidatable
     /// <summary>On a phone or tablet: the frame cap it starts with (one of <see cref="GameSettings.FrameCaps"/>; 0: none).</summary>
     public int FrameCapMobile { get; set; }
 
+    /// <summary>The automatic render scale's numbers (Phase 7; <see cref="RenderScaleGovernor"/>).</summary>
+    public AutoScaleDef AutoScale { get; set; } = new();
+
+    /// <summary>On a phone or tablet: whether the automatic render scale starts on (a computer's starts off).</summary>
+    public bool AutoScaleMobile { get; set; }
+
     /// <summary>What <c>--mobile-bench</c> holds the mobile preset to.</summary>
     public MobileBudgetDef MobileBudget { get; set; } = new();
 
@@ -1574,6 +1580,66 @@ public sealed class GraphicsDef : IValidatable
         }
 
         MobileBudget.Validate(v.Scope(nameof(MobileBudget)));
+        AutoScale.Validate(v.Scope(nameof(AutoScale)));
+    }
+}
+
+/// <summary>
+/// The automatic render scale (Phase 7): how slow frames must be, and for how long, before the 3D view is drawn a step
+/// smaller; how long they must be fine before a step bigger is tried; and how the tries thin out when they don't hold.
+/// See <see cref="RenderScaleGovernor"/>.
+/// </summary>
+public sealed class AutoScaleDef : IValidatable
+{
+    /// <summary>The smallest share of the screen's resolution it goes down to.</summary>
+    public float Least { get; set; }
+
+    public float Step { get; set; }
+
+    /// <summary>Frames are slow over this many times the target frame length, fine at <see cref="Fine"/> times it or under.</summary>
+    public float Slow { get; set; }
+
+    public float Fine { get; set; }
+
+    public float DropAfter_s { get; set; }
+
+    public float RaiseAfter_s { get; set; }
+
+    public float RaiseBackoff { get; set; }
+
+    public float RaiseAfterMost_s { get; set; }
+
+    public float Smooth_s { get; set; }
+
+    /// <summary>Nothing is judged for this long after a place loads.</summary>
+    public float Settle_s { get; set; }
+
+    /// <summary>
+    /// At its least, still slow, and frames less than this share shorter than they were at the player's scale: the size
+    /// isn't what's slow, and the scale goes back up for <see cref="RaiseAfterMost_s"/>.
+    /// </summary>
+    public float Gain { get; set; }
+
+    public RenderScaleGovernor.Rules Rules => new(Least, Step, Slow, Fine, DropAfter_s, RaiseAfter_s, RaiseBackoff, RaiseAfterMost_s, Smooth_s, Gain);
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Least), Least, 0.25, 1);
+        v.InRange(nameof(Step), Step, 0.02, 0.5);
+        v.InRange(nameof(Slow), Slow, 1.01, 3);
+        v.InRange(nameof(Fine), Fine, 1, 2);
+        if (Fine >= Slow)
+        {
+            v.Error(nameof(Fine), "must be under slow, or a frame could be fine and slow at once");
+        }
+
+        v.InRange(nameof(DropAfter_s), DropAfter_s, 0.2, 60);
+        v.InRange(nameof(RaiseAfter_s), RaiseAfter_s, 1, 600);
+        v.InRange(nameof(RaiseBackoff), RaiseBackoff, 1, 10);
+        v.InRange(nameof(RaiseAfterMost_s), RaiseAfterMost_s, RaiseAfter_s, 3600);
+        v.InRange(nameof(Smooth_s), Smooth_s, 0.05, 10);
+        v.InRange(nameof(Settle_s), Settle_s, 0, 60);
+        v.InRange(nameof(Gain), Gain, 0, 0.9);
     }
 }
 

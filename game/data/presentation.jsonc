@@ -332,6 +332,21 @@
     // smaller view is scaled up plainly there, never with FSR: on some phones that left the view a single grey).
     "defaultPresetMobile": "mobile",
     "renderScaleMobile": 1.0,
+    // The automatic render scale (Phase 7; Settings, Video; on at first on a phone, off on a computer). While frames
+    // come slower than `slow` times a frame's target length (the frame cap's, or the screen's refresh) for dropAfter_s,
+    // the 3D view is drawn a `step` smaller, down to `least` of the screen's resolution; while they're within `fine`
+    // times it for raiseAfter_s, a step bigger again, up to the scale chosen in Settings. Held at a frame cap there's no
+    // telling a phone with room to spare from one without, except by trying: a step up that turns slow again multiplies
+    // the wait before the next try by raiseBackoff (to at most raiseAfterMost_s). The frame's length is smoothed over
+    // smooth_s, and nothing is judged in the first settle_s after a place loads (it's still compiling its shaders).
+    // And smaller has to pay: at `least`, still slow and with frames less than `gain` shorter than they were at the
+    // chosen scale, it isn't the picture's size that's slow (a phone held back by its processor): back to the chosen
+    // scale, and left there for raiseAfterMost_s.
+    "autoScale": {
+      "least": 0.6, "step": 0.1, "slow": 1.15, "fine": 1.05, "dropAfter_s": 2, "raiseAfter_s": 20, "raiseBackoff": 2,
+      "raiseAfterMost_s": 300, "smooth_s": 0.5, "settle_s": 4, "gain": 0.1
+    },
+    "autoScaleMobile": true,
     // ...and capped at 30 frames a second: steady (a phone that can't hold 60 swings between 60 and 30, which judders)
     // and cooler. Settings, Video lifts it (one of the frame caps offered, 0 for none).
     "frameCapMobile": 30,
