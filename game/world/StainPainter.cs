@@ -60,7 +60,7 @@ public sealed class StainPainter
     public static int Cell(GroundDetailKind kind, int variant) => (int)kind * 2 + (variant & 1);
 
     /// <summary>Paints every cell and returns the colour and surface atlases.</summary>
-    public (ImageTexture Albedo, ImageTexture Surface) Paint()
+    public Pixels[] Paint()
     {
         foreach (GroundDetailKind kind in Enum.GetValues<GroundDetailKind>())
         {
@@ -85,11 +85,7 @@ public sealed class StainPainter
             }
         }
 
-        Image albedo = Image.CreateFromData(_size, _size, false, Image.Format.Rgba8, _albedo);
-        albedo.GenerateMipmaps();
-        Image surface = Image.CreateFromData(_size, _size, false, Image.Format.Rgba8, _surface);
-        surface.GenerateMipmaps();
-        return (ImageTexture.CreateFromImage(albedo), ImageTexture.CreateFromImage(surface));
+        return new[] { new Pixels(_size, _size, Image.Format.Rgba8, _albedo), new Pixels(_size, _size, Image.Format.Rgba8, _surface) };
     }
 
     // ---------------------------------------------------------------- kinds

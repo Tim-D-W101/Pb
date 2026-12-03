@@ -23,6 +23,20 @@ public partial class FloorDebris : Node3D
 
     private static readonly Dictionary<uint, ImageTexture> Atlases = new();
 
+    private static uint Seed(LevelLayout level) => (uint)LevelBuilder.StableHash(level.Id) ^ 0xDEB815u;
+
+    private static string Picture(uint seed) => $"debris {seed:x}";
+
+    /// <summary>Begins painting <paramref name="level"/>'s debris on another core, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly(LevelLayout level)
+    {
+        uint seed = Seed(level);
+        if (!Atlases.ContainsKey(seed))
+        {
+            PaintAhead.Begin(Picture(seed), () => new DebrisPainter(seed).Paint());
+        }
+    }
+
     public int Count { get; private set; }
 
     public void Build(LevelLayout level, CollisionWorld world, FloorDebrisDef def)
@@ -32,7 +46,7 @@ public partial class FloorDebris : Node3D
             child.QueueFree();
         }
 
-        uint seed = (uint)LevelBuilder.StableHash(level.Id) ^ 0xDEB815u;
+        uint seed = Seed(level);
         var placer = new Placer(level, world, new Random((int)(seed & 0x7fffffff)));
         var cards = new List<Card>();
         foreach (FloorDebrisKindDef kind in def.Kinds)
@@ -48,7 +62,7 @@ public partial class FloorDebris : Node3D
 
         if (!Atlases.TryGetValue(seed, out ImageTexture? atlas))
         {
-            atlas = new DebrisPainter(seed).Paint();
+            atlas = PaintAhead.Take(Picture(seed), () => new DebrisPainter(seed).Paint()).ToTexture();
             Atlases[seed] = atlas;
         }
 

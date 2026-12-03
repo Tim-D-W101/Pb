@@ -24,6 +24,20 @@ public partial class GroundDetail : Node3D
 
     private static readonly Dictionary<uint, (ImageTexture Albedo, ImageTexture Surface)> Atlases = new();
 
+    private static uint Seed(LevelLayout level) => (uint)LevelBuilder.StableHash(level.Id) ^ 0x57A1Bu;
+
+    private static string Picture(uint seed) => $"stains {seed:x}";
+
+    /// <summary>Begins painting <paramref name="level"/>'s stains and puddles on another core, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly(LevelLayout level)
+    {
+        uint seed = Seed(level);
+        if (!Atlases.ContainsKey(seed))
+        {
+            PaintAhead.Begin(Picture(seed), () => new StainPainter(seed).Paint());
+        }
+    }
+
     public int CardCount { get; private set; }
 
     /// <summary>The puddles' water, for <see cref="PuddleRipples"/>: its surface's middle, the puddle's turn, and its half-sizes (m).</summary>
@@ -41,7 +55,7 @@ public partial class GroundDetail : Node3D
             child.QueueFree();
         }
 
-        uint seed = (uint)LevelBuilder.StableHash(level.Id) ^ 0x57A1Bu;
+        uint seed = Seed(level);
         var placer = new Placer(level, new GroundSurvey(level, world), new Random((int)(seed & 0x7fffffff)));
         var cards = new List<Card>();
         foreach (GroundDetailKindDef kind in def.Kinds)
@@ -68,7 +82,8 @@ public partial class GroundDetail : Node3D
         // Painted once per level and kept, so a retry doesn't paint it again.
         if (!Atlases.TryGetValue(seed, out (ImageTexture Albedo, ImageTexture Surface) atlas))
         {
-            atlas = new StainPainter(seed).Paint();
+            Pixels[] painted = PaintAhead.Take(Picture(seed), () => new StainPainter(seed).Paint());
+            atlas = (painted[0].ToTexture(), painted[1].ToTexture());
             Atlases[seed] = atlas;
         }
 

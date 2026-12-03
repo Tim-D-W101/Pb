@@ -28,7 +28,7 @@ public sealed class DampPainter
     }
 
     /// <summary>The rising damp band (sRGB, colour and alpha), with its top at v = 0 and the floor at v = 1.</summary>
-    public ImageTexture Band()
+    public Pixels Band()
     {
         var rgba = new byte[BandWidth * BandHeight * 4];
         // Dark, so the stain darkens any wall it's on; the salt light, so it shows on any wall too.
@@ -79,9 +79,7 @@ public sealed class DampPainter
             }
         }
 
-        Image image = Image.CreateFromData(BandWidth, BandHeight, false, Image.Format.Rgba8, rgba);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(BandWidth, BandHeight, Image.Format.Rgba8, rgba);
     }
 
     /// <summary>
@@ -89,7 +87,7 @@ public sealed class DampPainter
     /// rain splashes up the foot of an outside wall, rising to a soft, wavering top at v ≈ 0.15–0.3,
     /// streaked where water has run down it, specked with splashes and darkest at the ground (v = 1).
     /// </summary>
-    public ImageTexture Splash()
+    public Pixels Splash()
     {
         const int width = SplashWidth, height = SplashHeight;
         var alpha = new float[width * height];
@@ -144,13 +142,11 @@ public sealed class DampPainter
             }
         }
 
-        Image image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, rgba);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(width, height, Image.Format.Rgba8, rgba);
     }
 
     /// <summary>The atlas: mould in cells 0 and 1 (spreading from the top-left corner), water stains in 2 and 3.</summary>
-    public ImageTexture Atlas()
+    public Pixels Atlas()
     {
         const int size = CellPx * 2;
         var rgba = new byte[size * size * 4];
@@ -158,9 +154,7 @@ public sealed class DampPainter
         Mould(rgba, size, CellPx, 0, new Random(_seed + 2), new Color("#22231a"));
         Stain(rgba, size, 0, CellPx, new Random(_seed + 3), 1f);
         Stain(rgba, size, CellPx, CellPx, new Random(_seed + 4), 0.7f);
-        Image image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, rgba);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(size, size, Image.Format.Rgba8, rgba);
     }
 
     /// <summary>Black mould: a haze and thousands of specks, thickest in the corner and thinning out.</summary>

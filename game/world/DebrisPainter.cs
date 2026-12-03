@@ -39,7 +39,7 @@ public sealed class DebrisPainter
     /// <summary>The atlas cell for a kind's variant.</summary>
     public static int Cell(DebrisKind kind, int variant) => (int)kind * Variants + (variant & 1);
 
-    public ImageTexture Paint()
+    public Pixels Paint()
     {
         Array.Fill(_shade, 1f);
         foreach (DebrisKind kind in Enum.GetValues<DebrisKind>())
@@ -77,9 +77,7 @@ public sealed class DebrisPainter
             bytes[i * 2 + 1] = (byte)(Math.Clamp(_cover[i], 0f, 1f) * 255f);
         }
 
-        Image image = Image.CreateFromData(width, height, false, Image.Format.La8, bytes);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(width, height, Image.Format.La8, bytes);
     }
 
     /// <summary>A sheet lying flat (fold, ruled lines, a curled corner) or crumpled into a ball beside a torn half sheet.</summary>

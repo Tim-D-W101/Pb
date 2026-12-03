@@ -58,7 +58,7 @@ public sealed class HangingPainter
         return new Color((float)r.Position.X / Width, (float)r.Position.Y / Height, (float)r.End.X / Width, (float)r.End.Y / Height);
     }
 
-    public ImageTexture Paint()
+    public Pixels Paint()
     {
         foreach (HangingKind kind in Enum.GetValues<HangingKind>())
         {
@@ -92,9 +92,7 @@ public sealed class HangingPainter
             }
         }
 
-        Image image = Image.CreateFromData(Width, Height, false, Image.Format.Rgba8, _rgba);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(Width, Height, Image.Format.Rgba8, _rgba);
     }
 
     /// <summary>The kind's rectangle in pixels, inset from its cell's edges, in its own proportions.</summary>

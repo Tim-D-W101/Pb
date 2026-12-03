@@ -36,7 +36,7 @@ public sealed class SplatPainter
     /// <summary>The cell for a variant (0–7) on a wall or on the ground.</summary>
     public static int Cell(int variant, bool wall) => (wall ? 0 : Variants) + Math.Clamp(variant, 0, Variants - 1);
 
-    public ImageTexture Paint()
+    public Pixels Paint()
     {
         for (int cell = 0; cell < Columns * Columns; cell++)
         {
@@ -70,9 +70,7 @@ public sealed class SplatPainter
             Store(cell);
         }
 
-        Image image = Image.CreateFromData(_size, _size, false, Image.Format.Rgba8, _pixels);
-        image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return new Pixels(_size, _size, Image.Format.Rgba8, _pixels);
     }
 
     // ---------------------------------------------------------------- shapes

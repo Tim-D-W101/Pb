@@ -24,6 +24,29 @@ public partial class Damp : Node3D
 
     private static ImageTexture? _band, _splash, _atlas;
 
+    private const int PainterSeed = 0xDA4B;
+
+    private const string BandPicture = "rising damp", SplashPicture = "splash-back", AtlasPicture = "mould and stains";
+
+    /// <summary>Begins painting the damp's three pictures on other cores, ahead of <see cref="Build"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly()
+    {
+        if (_band is null)
+        {
+            PaintAhead.Begin(BandPicture, () => new DampPainter(PainterSeed).Band());
+        }
+
+        if (_splash is null)
+        {
+            PaintAhead.Begin(SplashPicture, () => new DampPainter(PainterSeed).Splash());
+        }
+
+        if (_atlas is null)
+        {
+            PaintAhead.Begin(AtlasPicture, () => new DampPainter(PainterSeed).Atlas());
+        }
+    }
+
     public int Count { get; private set; }
 
     private readonly record struct Card(Transform3D Transform, Color Data, Color Shade);
@@ -194,10 +217,9 @@ public partial class Damp : Node3D
             return;
         }
 
-        var painter = new DampPainter(0xDA4B);
-        _band ??= painter.Band();
-        _splash ??= painter.Splash();
-        _atlas ??= painter.Atlas();
+        _band ??= PaintAhead.Take(BandPicture, () => new DampPainter(PainterSeed).Band()).ToTexture();
+        _splash ??= PaintAhead.Take(SplashPicture, () => new DampPainter(PainterSeed).Splash()).ToTexture();
+        _atlas ??= PaintAhead.Take(AtlasPicture, () => new DampPainter(PainterSeed).Atlas()).ToTexture();
         Add("RisingDamp", bands, _band, band: true, def);
         Add("Splashback", splashes, _splash, band: true, def);
         Add("MouldAndStains", spots, _atlas, band: false, def);

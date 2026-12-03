@@ -29,6 +29,20 @@ public partial class OldPaint : Node3D
     private static readonly Color Weathered = new(0.56f, 0.54f, 0.5f);
     private static readonly Dictionary<uint, ImageTexture> Atlases = new();
 
+    private static uint Seed(string place) => (uint)LevelBuilder.StableHash(place) ^ 0x01D7A1u;
+
+    private static string Picture(uint seed) => $"old paint {seed:x}";
+
+    /// <summary>Begins painting <paramref name="level"/>'s splats on another core, ahead of <see cref="Build(LevelLayout, CollisionWorld, IReadOnlyList{CoverPoint}, OldPaintDef)"/> (<see cref="PaintAhead"/>).</summary>
+    public static void PaintEarly(LevelLayout level)
+    {
+        uint seed = Seed(level.Id);
+        if (!Atlases.ContainsKey(seed))
+        {
+            PaintAhead.Begin(Picture(seed), () => new SplatPainter(seed).Paint());
+        }
+    }
+
     public int SplatCount { get; private set; }
 
     public void Build(LevelLayout level, CollisionWorld world, IReadOnlyList<CoverPoint> cover, OldPaintDef def) =>
@@ -48,7 +62,7 @@ public partial class OldPaint : Node3D
             child.QueueFree();
         }
 
-        uint seed = (uint)LevelBuilder.StableHash(place) ^ 0x01D7A1u;
+        uint seed = Seed(place);
         var random = new Random((int)(seed & 0x7fffffff));
         var colors = new List<Color>();
         foreach (string c in def.Colors)
@@ -97,10 +111,10 @@ public partial class OldPaint : Node3D
             return;
         }
 
-        uint atlasSeed = atlas is null ? seed : (uint)LevelBuilder.StableHash(atlas) ^ 0x01D7A1u;
+        uint atlasSeed = atlas is null ? seed : Seed(atlas);
         if (!Atlases.TryGetValue(atlasSeed, out ImageTexture? splats))
         {
-            splats = new SplatPainter(atlasSeed).Paint();
+            splats = PaintAhead.Take(Picture(atlasSeed), () => new SplatPainter(atlasSeed).Paint()).ToTexture();
             Atlases[atlasSeed] = splats;
         }
 
