@@ -2387,7 +2387,10 @@ phone's room; on a phone the slider takes the width left in the card. The pause 
 
 The round tour (`--round-tour --touch`) checks all of this at the three phone shapes and fails if a visible label,
 button or the chat's placeholder names a key. `--show-scoreboard` holds the board up for its check. The desktop's
-cards, scoreboard and settings rows are unchanged.
+cards, scoreboard and settings rows are unchanged. The tour drives the duel demo's scene, then the cards. The duel's
+own report quits only for `--duel-demo`. On a tour, a shot that hits a wall (or a hold where everyone is indoors)
+does not end the run: one more ball is fired close in, and the summary still comes up. CI runs that on the cold
+store's free-for-all and on the hospital's hold, the two that used to stop at the briefing.
 
 The elimination line (`KillFeed`) was anchored 12 px from the screen's right edge, so a notch there covered the end of
 the line. On a phone it is inset to the safe area (`Hud.LayOutLines`). The objective's status line was 900 px wide and

@@ -162,5 +162,9 @@ run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --scr
 run cards-notch res://scenes/Level.tscn -- --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art --mode=teams --size=2 --show-scoreboard
 run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=teams --size=2 --objective=flag --show-scoreboard
 run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard
+# The two that used to quit at the duel's report, before the summary: a free-for-all in the cold store (the
+# flyby and the mask shot hit a wall) and a 5 v 5 hold on the short phone in the hospital (nobody out in the open).
+run cards-ffa res://scenes/Level.tscn -- --round-tour --no-art --mode=ffa --size=4 --level=cold_store
+run cards-hospital res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=300 --screen=1600x720 --mode=teams --size=5 --objective=hold --level=hospital_wing
 run art res://tools/ArtImport.tscn -- --selftest
 exit "$failed"

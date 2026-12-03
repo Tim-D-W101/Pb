@@ -21,6 +21,9 @@ namespace Pb.Game.Core;
 /// it counts the HIT!s drawn on each frame (yours, and the calls over the others' heads): the bot you put out was still
 /// calling it when yours came up, overlapping it. Prints the tick of each step and SMOKE PASS or FAIL, and quits.
 /// <c>--duel-distance=M</c> stands you M metres from the bot instead of six, for a close-up.
+/// The round tour drives the same scene and then goes on to the cards. A missed shot used to fail this report and quit
+/// the whole run before the summary; on a tour the report stays with <c>--duel-demo</c>, and one more ball is fired
+/// close in so the tour still reaches the cards.
 /// </summary>
 public sealed class DuelDemo : ICommandSource
 {
@@ -51,6 +54,7 @@ public sealed class DuelDemo : ICommandSource
     private bool _finished;
     private bool _counting;
     private int _mostHits;
+    private int _playerId = -1;
 
     public DuelDemo(Node host, SimWorld sim, IReadOnlyList<OpponentPawn> opponents, Hud hud, HitMoment hitMoment)
     {
@@ -61,21 +65,47 @@ public sealed class DuelDemo : ICommandSource
         _hitMoment = hitMoment;
     }
 
-    /// <summary>Puts <paramref name="player"/> six metres (or <c>--duel-distance</c>) in front of an opponent out in the open, facing them.</summary>
+    /// <summary>
+    /// Puts <paramref name="player"/> six metres (or <c>--duel-distance</c>) in front of an opponent, facing them.
+    /// Someone out in the open comes first. Indoors, if that is everyone (a hold in the hospital), the same
+    /// stand is taken there, and closer if six metres does not fit the room.
+    /// </summary>
     public void Setup(PlayerController player)
     {
+        _playerId = player.State.Id;
         float distance = float.TryParse(Args.Value("--duel-distance"), NumberStyles.Float, CultureInfo.InvariantCulture, out float d) ? d : 6f;
+        if (StandAt(player, distance, outdoorsOnly: true) || StandAt(player, distance, outdoorsOnly: false) ||
+            StandAt(player, 2.5f, outdoorsOnly: false))
+        {
+            return;
+        }
+    }
+
+    /// <summary>Stands <paramref name="player"/> <paramref name="distance"/> metres in front of the first opponent the stand fits, or returns false.</summary>
+    private bool StandAt(PlayerController player, float distance, bool outdoorsOnly)
+    {
         foreach (OpponentPawn o in _opponents)
         {
+            if (!o.State.Alive || o.State.Team == player.State.Team)
+            {
+                continue;
+            }
+
             bool outdoors = _sim.Level?.AreaAt(o.State.Position) is not { Indoor: true };
-            bool opponent = o.State.Team != player.State.Team;
-            if (o.State.Alive && opponent && outdoors && ScenePositions.FindSpot(_sim, o.State, distance, out SVector3 spot))
+            if (outdoorsOnly && !outdoors)
+            {
+                continue;
+            }
+
+            if (ScenePositions.FindSpot(_sim, o.State, distance, out SVector3 spot))
             {
                 _target = o.State;
                 player.Teleport(spot, ScenePositions.Facing(spot, o.State.Position));
-                return;
+                return true;
             }
         }
+
+        return false;
     }
 
     public InputCommand Next(int tick, PlayerState me)
@@ -89,8 +119,12 @@ public sealed class DuelDemo : ICommandSource
         int t = tick - _start;
         if (_target is null || t > 1500)
         {
-            _problems.Add(_target is null ? "no target out in the open" : "timed out");
-            Finish();
+            if (!_finished)
+            {
+                _problems.Add(_target is null ? "no target out in the open" : "timed out");
+                Finish();
+            }
+
             return default;
         }
 
@@ -109,16 +143,16 @@ public sealed class DuelDemo : ICommandSource
             }
             else if (since == FlybyAfterOut)
             {
-                // From ahead and to the left, across in front of your face and on.
-                Shoot(me, me.EyePosition + ViewAngles.FlatForward(me.Yaw + 1.2f) * 5f + new SVector3(0f, 0.1f, 0f),
-                    me.EyePosition + ViewAngles.FlatForward(me.Yaw) * 0.8f, 78);
+                // From ahead and to the left, across in front of your face and on. A wall on that line takes another side.
+                SVector3 past = me.EyePosition + ViewAngles.FlatForward(me.Yaw) * 0.8f;
+                Shoot(me, ClearOf(me, 1.2f, 5f, 0.1f, past), past, 78);
                 GD.Print($"DUEL ball past your head at tick {t}");
             }
             else if (since == NearAfterOut)
             {
                 // From ahead and to the right, onto the ground beside you.
-                Shoot(me, me.EyePosition + ViewAngles.FlatForward(me.Yaw - 0.9f) * 6f + new SVector3(0f, 0.2f, 0f),
-                    me.Position + ViewAngles.FlatForward(me.Yaw - 0.5f) * 1.2f, 79);
+                SVector3 beside = me.Position + ViewAngles.FlatForward(me.Yaw - 0.5f) * 1.2f;
+                Shoot(me, ClearOf(me, -0.9f, 6f, 0.2f, beside), beside, 79);
                 GD.Print($"DUEL ball breaking close by at tick {t}");
             }
             else if (since == IncomingAfterOut)
@@ -157,18 +191,89 @@ public sealed class DuelDemo : ICommandSource
     private void Incoming(PlayerState me)
     {
         // From the first direction (ahead, then the sides, then behind) with a clear line to the face.
+        // Five metres first, the shot the open yard has always used; a wall there tries a shorter one,
+        // then the line back toward the opponent you were just shooting (that line was clear enough to stand on).
         SVector3 mask = me.EyePosition + ViewAngles.Forward(me.Yaw, me.Pitch) * 0.06f;
-        SVector3 from = mask;
-        foreach (float turn in new[] { 0.35f, -0.35f, 1.2f, -1.2f, 2.6f })
+        foreach (float dist in new[] { 5f, 3f, 1.6f })
         {
-            from = me.EyePosition + ViewAngles.FlatForward(me.Yaw + turn) * 5f + new SVector3(0f, 0.1f, 0f);
-            if (!_sim.Collision.SweepSphere(from, mask, 0.01f, out _))
+            foreach (float turn in new[] { 0.35f, -0.35f, 1.2f, -1.2f, 2.6f })
             {
-                break;
+                SVector3 from = me.EyePosition + ViewAngles.FlatForward(me.Yaw + turn) * dist + new SVector3(0f, 0.1f, 0f);
+                if (!_sim.Collision.SweepSphere(from, mask, 0.01f, out _))
+                {
+                    Shoot(me, from, mask, 77);
+                    return;
+                }
             }
         }
 
-        Shoot(me, from, mask, 77);
+        if (_target is not null)
+        {
+            SVector3 flat = new(_target.Position.X - me.Position.X, 0f, _target.Position.Z - me.Position.Z);
+            if (flat.LengthSquared() > 0.01f)
+            {
+                SVector3 toward = SVector3.Normalize(flat);
+                foreach (float dist in new[] { 3f, 1.6f, 0.7f })
+                {
+                    SVector3 from = me.EyePosition + toward * dist;
+                    if (!_sim.Collision.SweepSphere(from, mask, 0.01f, out _))
+                    {
+                        Shoot(me, from, mask, 77);
+                        return;
+                    }
+                }
+            }
+        }
+
+        Shoot(me, me.EyePosition + ViewAngles.FlatForward(me.Yaw + 2.6f) * 5f + new SVector3(0f, 0.1f, 0f), mask, 77);
+    }
+
+    /// <summary>
+    /// Where a scripted ball is fired from: <paramref name="distance"/> metres along <paramref name="turn"/> when that
+    /// line to <paramref name="through"/> is clear, otherwise another side or a shorter shot. The first candidate is
+    /// the one an open yard has always used, so a clear line does not move the arc.
+    /// </summary>
+    private SVector3 ClearOf(PlayerState me, float turn, float distance, float lift, SVector3 through)
+    {
+        SVector3 At(float extra, float dist) =>
+            me.EyePosition + ViewAngles.FlatForward(me.Yaw + turn + extra) * dist + new SVector3(0f, lift, 0f);
+
+        SVector3 first = At(0f, distance);
+        if (!_sim.Collision.SweepSphere(first, through, 0.012f, out _))
+        {
+            return first;
+        }
+
+        foreach (float dist in new[] { distance * 0.6f, 2f })
+        {
+            foreach (float extra in new[] { 0f, 0.9f, -0.9f, 1.8f, -1.8f, 2.8f })
+            {
+                SVector3 from = At(extra, dist);
+                if (!_sim.Collision.SweepSphere(from, through, 0.012f, out _))
+                {
+                    return from;
+                }
+            }
+        }
+
+        return first;
+    }
+
+    /// <summary>One more ball, from just in front of the face, along the first clear line. Returns whether one was fired.</summary>
+    private bool PointBlank(PlayerState me)
+    {
+        SVector3 mask = me.EyePosition + ViewAngles.Forward(me.Yaw, me.Pitch) * 0.05f;
+        foreach (float turn in new[] { 0.4f, -0.4f, 1.2f, -1.2f, 2.2f, -2.2f, 3f })
+        {
+            SVector3 from = me.EyePosition + ViewAngles.FlatForward(me.Yaw + turn) * 0.55f + new SVector3(0f, 0.02f, 0f);
+            if (!_sim.Collision.SweepSphere(from, mask, 0.008f, out _))
+            {
+                Shoot(me, from, mask, 76);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>A ball from <paramref name="from"/> through <paramref name="through"/>, from the nearest other opponent.</summary>
@@ -330,6 +435,20 @@ public sealed class DuelDemo : ICommandSource
         if (Haptics.LandedAsked != 1 || Haptics.HitAsked != 1)
         {
             _problems.Add($"{Haptics.LandedAsked} buzzes asked for your hit and {Haptics.HitAsked} for theirs, not one of each");
+        }
+
+        // The round tour ends itself, on the cards. Quitting here is what used to stop it at the briefing: the
+        // flyby or the mask shot had hit a wall, or nobody was standing out in the open, and this report took the
+        // process down before the summary. One more ball, close in, puts you out so the spectator view and the
+        // summary still come up. --duel-demo keeps the report and the quit.
+        if (Args.Has("--round-tour"))
+        {
+            if (_hitMoment.Played == 0 && _sim.FindPlayer(_playerId) is { Alive: true } me && PointBlank(me))
+            {
+                GD.Print("DUEL the scripted ball did not land; one more, close in, so the cards still come up");
+            }
+
+            return;
         }
 
         bool ok = _problems.Count == 0;
