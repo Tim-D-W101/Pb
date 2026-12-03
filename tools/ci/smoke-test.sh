@@ -16,7 +16,8 @@
 #          six-player free-for-all in Oxbarrow Works' warehouse, a solo round in the Rail Yard's engine shed,
 #          a 3 v 3 hold inside the Cold Store and a 3 v 3 retrieve in the Hospital Wing's wings
 #   modes  (Phase 5): 4 v 4 capture the flag and VIP escort rounds on Oxbarrow Works, capture the flag on the Rail Yard
-#          and VIP escort in the Hospital Wing, bots in every slot; each must end with a winner or the clock
+#          and VIP escort in the Hospital Wing, bots in every slot; each must end with a winner or the clock. (Every bot
+#          match also builds its briefing card, unseen: a mode whose card can't be built can't be started by a person.)
 #   woods  (Phase 5): Thornwick Woods, the big woodsball site: the level walk-through, a 4 v 4 round, a 4 v 4 capture
 #          the flag on a fixed seed that must see bots take the wheel of the buggies (--min-drives), and --vehicle-demo
 #          (you get in a buggy, drive the tracks and get out; fails if your body, the drawn buggy or the HUD go astray)

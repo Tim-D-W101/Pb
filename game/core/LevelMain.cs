@@ -798,6 +798,9 @@ public partial class LevelMain : Node3D, ISimEventListener
                 Engine.MaxPhysicsStepsPerFrame = 1024;
             }
 
+            // The briefing card isn't shown (a bot's playing), but it's built: capture the flag's and VIP escort's had no
+            // words for their goal, and threw as a person's round started, where no bot match ever looked.
+            RoundScreens.Briefing(_round, () => { }, () => { }, BriefingMap(), _match.Objective, you: state, nameOf: NameOf).Free();
             GD.Print($"BOT MATCH a hunter bot plays your slot in {_round.Line} with {_bots.Count} {_tier.Bots} bots, {setup.TimeLimit:0} s on the clock");
             // Every 10 s of the round: where your bot is, what it's doing, and how the objective stands (for CI's log).
             int every = (int)(10f * _sim.Config.TickRate);
@@ -853,7 +856,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else if (touchDemo)
         {
-            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective));
+            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
             var demo = new TouchDemo { Name = "TouchDemo" };
             AddChild(demo);
             demo.Start(_sim, _player, _touch, _pause, _overlays, () => _scoreboard.Visible, () => _hud.AmmoRect);
@@ -862,7 +865,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else if (roundTour)
         {
-            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective));
+            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
             _hud.ShowPerf = false;
             var tour = new RoundTour { Name = "RoundTour" };
             AddChild(tour);
@@ -877,11 +880,11 @@ public partial class LevelMain : Node3D, ISimEventListener
         else if (_net is not null)
         {
             ShowOverlay(RoundScreens.Briefing(_round, BeginRound, LeaveGame, BriefingMap(), _match.Objective,
-                waiting: _net.Hosting ? "Waiting for everyone to be ready…" : "The round starts once everyone's in."));
+                waiting: _net.Hosting ? "Waiting for everyone to be ready…" : "The round starts once everyone's in.", you: state, nameOf: NameOf));
         }
         else
         {
-            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective));
+            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
         }
 
         if (mobileBench)
@@ -1927,6 +1930,9 @@ public partial class LevelMain : Node3D, ISimEventListener
     /// <summary>Who you may watch once you're out: your teammates still in, or in free-for-all anyone still in.</summary>
     private IReadOnlyList<PlayerState> Watchable() =>
         _sim.Players.Where(p => p.Alive && p != _player.State && (_mode.Kind == MatchModeKind.FreeForAll || p.Team == _player.State.Team)).ToList();
+
+    /// <summary>A player's name, for the briefing (null: nobody by that id).</summary>
+    private string? NameOf(int playerId) => _sim.FindPlayer(playerId)?.Name;
 
     /// <summary>The briefing card's Start: the round goes live and the mouse is yours.</summary>
     private void BeginRound()

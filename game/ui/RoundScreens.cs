@@ -6,6 +6,7 @@ using Pb.Game.Core;
 using Pb.Sim.Data;
 using Pb.Sim.Level;
 using Pb.Sim.Match;
+using Pb.Sim.Players;
 
 namespace Pb.Game.Ui;
 
@@ -72,8 +73,9 @@ public static class RoundScreens
     /// Playing with others: instead of Start, this line (a label named "Status" the level keeps up to date: who it's
     /// waiting for, the countdown), and Back becomes Leave.
     /// </param>
+    /// <param name="you">Your player (for an objective that depends on your side: whose VIP it is, or that it's you).</param>
     public static Control Briefing(RoundInfo round, Action start, Action back, Control? map = null, ObjectiveState? objective = null,
-        string? waiting = null)
+        string? waiting = null, PlayerState? you = null, Func<int, string?>? nameOf = null)
     {
         TierDef tier = round.Tier;
         VBoxContainer column = UiKit.Column(12);
@@ -92,7 +94,7 @@ public static class RoundScreens
         description.CustomMinimumSize = new Vector2(text, 0);
         column.AddChild(description);
         column.AddChild(new HSeparator());
-        var lines = new List<string>(objective is null ? Goal(round) : Goal(round.Mode, objective))
+        var lines = new List<string>(objective is null ? Goal(round) : Goal(round.Mode, objective, you, nameOf))
         {
             "One hit and you're out, them too. A bounce doesn't count.",
             $"You start with a full loader and {tier.StartPods} pod{(tier.StartPods == 1 ? "" : "s")}. " + Pickups(round),
@@ -192,12 +194,62 @@ public static class RoundScreens
         },
     };
 
-    /// <summary>What to do in a round with an objective, with where it is.</summary>
-    private static string[] Goal(GameMode mode, ObjectiveState objective)
+    /// <summary>What to do in a round with an objective, with where it is (and, where it matters, which side of it you're on).</summary>
+    private static string[] Goal(GameMode mode, ObjectiveState objective, PlayerState? you = null, Func<int, string?>? nameOf = null)
     {
         string team = mode.Kind == MatchModeKind.Teams
             ? " Your teammates start beside you in your colour, and a teammate's paint puts you out too."
             : "";
+        if (objective.Kind == ObjectiveKind.Flag)
+        {
+            // Capture the flag (rules.jsonc "flag"): what sends a fallen flag home, and whether yours must be there to capture.
+            FlagRules flag = objective.FlagRules;
+            string home = flag.ReturnOnTouch && flag.ReturnAfter > 0f ? $"Touch your own flag where it lies to send it home; left lying, a flag goes home by itself after {flag.ReturnAfter:0} s."
+                : flag.ReturnOnTouch ? "Touch your own flag where it lies to send it home."
+                : flag.ReturnAfter > 0f ? $"Left lying, a flag goes home by itself after {flag.ReturnAfter:0} s."
+                : "A fallen flag lies where it fell until someone picks it up.";
+            return new[]
+            {
+                "Each side's flag stands at its base (both are marked). Walk over theirs to take it and carry it back to your own base" +
+                (flag.NeedOwnFlagHome ? ": it only counts while your own flag is at home." : "."),
+                $"Whoever carries a flag {(flag.CarrierCanSprint ? "can still sprint" : "can't sprint")}, and if they're hit it falls where they were. {home}",
+                "Putting them all out wins too. If the time runs out, nobody wins." + team,
+            };
+        }
+
+        if (objective.Kind == ObjectiveKind.Escort)
+        {
+            // VIP escort (rules.jsonc "escort"): your side brings its VIP out, or keeps theirs in. The ways out that count
+            // are the far ones (marked on the plan and on your screen).
+            string ways = string.Join(" or ", objective.CountingExits.Select(i => objective.Level.Exits[i].Name).Distinct());
+            string through = ways.Length > 0 ? $"through {ways}" : "through a marked way out";
+            bool attacking = you is null || you.Team == objective.Attackers;
+            if (!attacking)
+            {
+                return new[]
+                {
+                    $"Their side has a VIP to bring out {through}. The VIP carries no marker and can't sprint.",
+                    "Put the VIP out, or keep them in until the time runs out, and you win. Putting every one of them out wins too." + team,
+                };
+            }
+
+            if (you is not null && you.Id == objective.Vip)
+            {
+                return new[]
+                {
+                    $"You're the VIP: you carry no marker and can't sprint. Get out {through} (marked on your screen).",
+                    "Let your side go ahead and clear the way. If you're hit, or the time runs out, they win." + team,
+                };
+            }
+
+            string vip = objective.Vip >= 0 ? nameOf?.Invoke(objective.Vip) : null;
+            return new[]
+            {
+                $"{(vip is null ? "One of your side" : vip)} is your VIP (marked): no marker, slower than you, and can't sprint. Bring them out {through}.",
+                "Go ahead of them and clear the way. If the VIP is hit, or the time runs out, they win. Putting them all out wins too." + team,
+            };
+        }
+
         if (objective.Kind == ObjectiveKind.Retrieve)
         {
             // Only the ways out far enough from where the case lies count (rules.jsonc retrieve "minExitDistance_m").
