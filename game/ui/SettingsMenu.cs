@@ -183,6 +183,18 @@ public partial class SettingsMenu : VBoxContainer
 
     private void Gameplay(VBoxContainer page)
     {
+        // The view (Phase 7): through your own eyes, or from behind and over your shoulder.
+        page.AddChild(UiKit.OptionRow("View", new[] { "First person", "Third person" }, _settings.ThirdPerson ? 1 : 0, i => Set(() => _settings.ThirdPerson = i == 1)));
+        page.AddChild(UiKit.Body(TouchUi.Phone ? "In a round, VIEW (behind the three dots) changes it too."
+            : $"In a round, {InputSetup.KeyName("camera_view")} changes it too.", 16, UiKit.Dim, wrap: true));
+        // Who you are: seen in third person, and by the others in a game with them (Play with others has the same choice).
+        int looks = Math.Max(1, _view.Characters.Models.Length);
+        if (looks > 1)
+        {
+            page.AddChild(UiKit.OptionRow("Character", Enumerable.Range(1, looks).Select(i => $"{i}").ToArray(), _settings.PlayerLook % looks,
+                i => Set(() => _settings.PlayerLook = i)));
+        }
+
         page.AddChild(UiKit.CheckRow("Crosshair", _settings.Crosshair, on => Hud(() => _settings.Crosshair = on)));
         string[] styles = { "Ticks and a dot", "Ticks", "Dot", "Ring and dot" };
         page.AddChild(UiKit.OptionRow("  Style", styles, Math.Max(0, Array.IndexOf(GameSettings.CrosshairStyles, _settings.CrosshairStyle)),

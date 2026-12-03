@@ -43,6 +43,13 @@
 #          back button, tap to fire and auto-fire; then the same on a 16:9 phone with a notch on one side and on a small one;
 #          and the Classic layout (Phase 6's buttons: CROUCH, RELOAD, GAS, BRAKE, SCORES). Fails unless the sim did each,
 #          and every button sits inside the safe area, clear of the others
+#   third  (Phase 7, --third-person-demo): the third-person view with a scripted hand at the controls, on Thornwick Woods
+#          with the art off and in the Cold Store with it on: the camera out over the shoulder, walking by the camera's
+#          heading, a crouch, AIM bringing it in, a ball from each shoulder breaking under the crosshair, a refill, your back
+#          to a wall (the camera short of it, beside your head), cover the camera sees past (the shot's mark, and the ball
+#          breaking where it says), and on Thornwick Woods a buggy under the chase camera; fails if the level is ever
+#          between your head and the camera. Then the touch demo started in third person (VIEW and SWAP from there), and a
+#          team round with the art played by a bot in third person (the camera and your own body through a whole round)
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
 #          than the phone, its buttons can't be reached, or a tap or a drag (to scroll) doesn't do its job
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
@@ -117,6 +124,10 @@ run touch res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-a
 run touch-16x9 res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
 run touch-small res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=300 --screen=1600x720
 run touch-classic res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400 --safe-area=110,0,110,50 --touch-layout=classic
+run third res://scenes/Level.tscn -- --third-person-demo --level=thornwick_woods --no-art
+run third-cold-store res://scenes/Level.tscn -- --third-person-demo --level=cold_store
+run touch-third res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=300 --screen=1600x720 --third-person
+run match-third res://scenes/Level.tscn -- --bot-match --time-limit=60 --mode=teams --size=4 --seed=5 --max-pop=15 --third-person
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720

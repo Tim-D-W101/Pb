@@ -32,6 +32,9 @@ Controls (keyboard and mouse; a gamepad works too)
   Shift               sprint (no firing)       Ctrl or C   crouch
   Space               jump                     Q / E       lean left / right
   X                   swap shoulder            V           slide (from a run)
+  Right click (held)  aim: a closer, slower view
+  H                   first or third person (the camera behind you, over your shoulder; a red ring
+                      shows where the ball will break when cover is in the marker's way)
   R                   refill the loader from a pod
   F                   doors, ladders, and getting in or out of a buggy
   In a buggy          W / S go and brake, A / D steer; get out with F once it's nearly stopped

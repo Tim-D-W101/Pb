@@ -37,6 +37,25 @@ public partial class CrosshairControl : Control
         QueueRedraw();
     }
 
+    private Vector2? _shot;
+    private Color _shotColor = new(1f, 0.35f, 0.3f);
+
+    /// <summary>
+    /// The third-person view's mark (Phase 7): where the ball will break when that isn't under the crosshair (cover in the
+    /// muzzle's way), at <paramref name="at"/> in this control's own pixels; null takes it away.
+    /// </summary>
+    public void MarkShot(Vector2? at, Color color)
+    {
+        if (at == _shot && color == _shotColor)
+        {
+            return;
+        }
+
+        _shot = at;
+        _shotColor = color;
+        QueueRedraw();
+    }
+
     public override void _Process(double delta)
     {
         if (_markerLeft > 0f)
@@ -49,6 +68,18 @@ public partial class CrosshairControl : Control
     public override void _Draw()
     {
         Vector2 c = Size * 0.5f;
+        if (_shot is { } at)
+        {
+            // A small crossed ring where the paint will land: the cover that's in the marker's way.
+            float r = _size + 2f, k = r * 0.55f;
+            foreach ((Color col, float w) in new[] { (new Color(0, 0, 0, 0.8f), _thickness + 2f), (_shotColor, _thickness) })
+            {
+                DrawArc(at, r, 0f, Mathf.Tau, 32, col, w, true);
+                DrawLine(at + new Vector2(-k, -k), at + new Vector2(k, k), col, w, true);
+                DrawLine(at + new Vector2(-k, k), at + new Vector2(k, -k), col, w, true);
+            }
+        }
+
         if (_markerLeft > 0f)
         {
             var colour = _markerColor with { A = Mathf.Clamp(_markerLeft / _markerTime, 0f, 1f) };

@@ -136,6 +136,9 @@ public partial class TouchControls : CanvasLayer
     /// </summary>
     public Func<Rect2?>? AmmoRect { get; set; }
 
+    /// <summary>VIEW's button: goes between first and third person (Phase 7; null: no such button).</summary>
+    public Action? View { get; set; }
+
     /// <summary>Something else has the screen (<see cref="Suspend"/>).</summary>
     public bool Suspended => _suspended;
 
@@ -612,7 +615,7 @@ public partial class TouchControls : CanvasLayer
         }
 
         System.Numerics.Vector3 eye = you.EyePosition;
-        System.Numerics.Vector3 far = eye + Pb.Sim.Core.ViewAngles.Forward(_player.Yaw, _player.Pitch) * _def.AutoFire.Range_m;
+        System.Numerics.Vector3 far = eye + Pb.Sim.Core.ViewAngles.Forward(_player.AimYaw, _player.AimPitch) * _def.AutoFire.Range_m;
         if (!_sim.Receivers.SweepSphere(eye, far, 0f, _sim.Tick, you.Id, out HitboxHit hit) || !PlayerHitboxes.IsPlayer(hit.ReceiverId) ||
             _sim.FindPlayer(PlayerHitboxes.PlayerIdOf(hit.ReceiverId)) is not { Alive: true } other || other.Team == you.Team)
         {
@@ -798,6 +801,12 @@ public partial class TouchControls : CanvasLayer
                 _moreUntil = _clock + LayoutInUse.MoreClose_s;
                 Wake(_more);
                 break;
+            case "view":
+                View?.Invoke();
+                break;
+            case "swap":
+                _tapped |= InputButtons.SwapShoulder;
+                break;
             case "jump" when SwipeToCrouch:
                 break; // as it's swiped or let go
             default:
@@ -982,7 +991,12 @@ public partial class TouchControls : CanvasLayer
         foreach (Spot spot in _top)
         {
             PlaceTop(spot, scale);
-            spot.Shown = spot.Def.Id != "chat" || _chat is not null;
+            spot.Shown = spot.Def.Id switch
+            {
+                "chat" => _chat is not null,
+                "view" => View is not null && !OnlyTop,
+                _ => true,
+            };
             TopRowBottom = Math.Max(TopRowBottom, spot.Centre.Y + spot.Radius);
         }
 
@@ -992,9 +1006,11 @@ public partial class TouchControls : CanvasLayer
             spot.Shown = _moreOpen && spot.Def.Id switch
             {
                 "chat" => _chat is not null,
-                // Once you're out, or riding, there's no crouching; out, no refilling either.
+                // Once you're out, or riding, there's no crouching; out, no refilling, view or shoulder either.
                 "crouch" => !OnlyTop && ride is null,
                 "reload" => !OnlyTop,
+                "view" => View is not null && !OnlyTop,
+                "swap" => !OnlyTop,
                 _ => true,
             };
         }
@@ -1094,7 +1110,7 @@ public partial class TouchControls : CanvasLayer
             return fromTop ? "CLIMB DOWN" : "CLIMB";
         }
 
-        int door = you.InteractDoor >= 0 ? you.InteractDoor : _sim.Doors.FindTarget(you.EyePosition, Pb.Sim.Core.ViewAngles.Forward(_player.Yaw, _player.Pitch));
+        int door = you.InteractDoor >= 0 ? you.InteractDoor : _sim.Doors.FindTarget(you.EyePosition, Pb.Sim.Core.ViewAngles.Forward(_player.AimYaw, _player.AimPitch));
         return door < 0 ? null : _sim.Doors.Target(door) < 0.5f ? "OPEN" : "SHUT";
     }
 
@@ -1127,6 +1143,7 @@ public partial class TouchControls : CanvasLayer
         "crouch" => _crouchOn,
         "jump" => SwipeToCrouch && _crouchOn,
         "more" => _moreOpen,
+        "view" => _settings.ThirdPerson,
         _ => false,
     };
 

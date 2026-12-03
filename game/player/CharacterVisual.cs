@@ -67,6 +67,9 @@ public partial class CharacterVisual : Node3D
 
     public bool HasModel => _model is not null;
 
+    /// <summary>Not drawn at all (your own body without a model, its hitbox boxes, outside the third-person view).</summary>
+    public bool Hidden { get; set; }
+
     /// <summary>How far the drawn body is from the sim's eye height this frame (m; the crouch's ease, above).</summary>
     public float EyeLag => _eyeLag;
 
@@ -214,7 +217,7 @@ public partial class CharacterVisual : Node3D
     {
         if (_state is not null)
         {
-            Visible = _state.Present;
+            Visible = _state.Present && !Hidden;
             if (_outAge >= 0f)
             {
                 _outAge += (float)delta;

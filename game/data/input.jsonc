@@ -17,6 +17,9 @@
     { "name": "look_down", "label": "Look down", "group": "movement", "axes": ["RightY+"], "deadzone": 0.15 },
 
     { "name": "fire", "label": "Fire", "group": "combat", "mouse": ["Left"], "axes": ["TriggerRight+"], "deadzone": 0.4 },
+    // Held: the view closes in a little and the look slows, for a careful shot (in third person the camera comes in
+    // over the shoulder). It changes nothing the sim decides.
+    { "name": "aim", "label": "Aim (hold)", "group": "combat", "mouse": ["Right"], "axes": ["TriggerLeft+"], "deadzone": 0.4 },
     { "name": "sprint", "label": "Sprint", "group": "movement", "keys": ["Shift"], "buttons": ["LeftStick"] },
     { "name": "crouch", "label": "Crouch", "group": "movement", "keys": ["Ctrl", "C"], "buttons": ["B"] },
     { "name": "walk", "label": "Walk", "group": "movement", "keys": ["Alt"] },
@@ -30,6 +33,8 @@
     { "name": "swap_shoulder", "label": "Swap shoulder", "group": "combat", "keys": ["X"], "mouse": ["Middle"], "buttons": ["RightStick"] },
     { "name": "slide", "label": "Slide", "group": "movement", "keys": ["V"] },
     { "name": "jump", "label": "Jump", "group": "movement", "keys": ["Space"], "buttons": ["A"] },
+    // First person or third (Phase 7): the camera behind you and over your shoulder. (V is the slide.)
+    { "name": "camera_view", "label": "First or third person", "group": "combat", "keys": ["H"] },
 
     // Playing with others: hold for the scoreboard; type to everyone, or only your side; call out where you're looking.
     { "name": "scoreboard", "label": "Scoreboard (hold)", "group": "others", "keys": ["Tab"] },

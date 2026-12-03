@@ -124,7 +124,7 @@ public partial class CharacterModel : Node3D
 
         skeleton.AddChild(poser);
         model._animation = FindFirst<AnimationPlayer>(instance);
-        model.Tint(instance, tint);
+        model.Dress(instance, tint);
         float unit = SkeletonScale(instance, skeleton);
         model.AddArmband(path, instance, "LeftArm", "LeftForeArm", team, def, unit);
         model.AddArmband(path, instance, "RightArm", "RightForeArm", team, def, unit);
@@ -452,20 +452,31 @@ public partial class CharacterModel : Node3D
         return (middle, radii[(int)((Sides - 1) * 0.85f)]);
     }
 
-    /// <summary>Tints every surface's colour, so copies of one model don't look like triplets.</summary>
-    private void Tint(Node root, Color tint)
+    /// <summary>
+    /// Each surface's material as the game draws it. Not metal: a model that came with no metallic value or map reads
+    /// as glTF's default, fully metallic, which has no colour of its own, only what it reflects. Under the sky that
+    /// passes for cloth; indoors, where a room's probe has little to reflect, the whole character goes black. Clothes
+    /// and skin aren't metal, so the model's own material is put right (every copy of the model shares it: once does
+    /// for all). And tinted, on a copy, so copies of one model don't look like triplets.
+    /// </summary>
+    private void Dress(Node root, Color tint)
     {
-        if (tint == Colors.White)
-        {
-            return;
-        }
-
         foreach (Node node in root.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
         {
             var mesh = (MeshInstance3D)node;
             for (int i = 0; i < mesh.GetSurfaceOverrideMaterialCount(); i++)
             {
-                if (mesh.Mesh?.SurfaceGetMaterial(i) is BaseMaterial3D material)
+                if (mesh.Mesh?.SurfaceGetMaterial(i) is not BaseMaterial3D material)
+                {
+                    continue;
+                }
+
+                if (material.Metallic > 0f && material.MetallicTexture is null)
+                {
+                    material.Metallic = 0f;
+                }
+
+                if (tint != Colors.White)
                 {
                     var tinted = (BaseMaterial3D)material.Duplicate();
                     tinted.AlbedoColor *= tint;

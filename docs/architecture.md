@@ -1977,6 +1977,101 @@ Tim's complaint from his phone: too many controls, and they take over the screen
   films at the project's 1600 × 900, whatever the window). CI runs Minimal at three phone shapes and Classic at one;
   `SettingsTests` covers the new settings and a Phase 6 file.
 
+### 20.2 The third-person camera (as built, M7.2)
+
+A second view, behind you and over the marker's shoulder, with your own body drawn. It's presentation and a choice of
+aim: nothing under `src/` changes, an `InputCommand` is what it was, and the sim still knows nothing of cameras.
+
+- **The view** (`presentation.jsonc` → `thirdPerson`, `ThirdPersonDef`; `GameSettings.ThirdPerson`, off at first).
+  `PlayerController.ThirdPerson` follows the setting; `_third` eases 0…1 over `blend_s`, and the camera rides out of the
+  head (and back) along the line it will sit on. Changed by the `camera_view` action (H; `input.jsonc`), touch's VIEW
+  (`TouchControls.View`), Settings, Gameplay, View, or `--third-person` / `--first-person` for one run. The key and the
+  button save the setting, except in scripted runs.
+- **Where the camera sits** (`PlayerController.PlaceCamera`, each drawn frame).
+  - A **pivot** follows your eyes' interpolated place with the time constant `follow_s` (rigidly past 3 m, a
+    teleport), so steps, the crouch and stairs don't jolt it. The camera's turn is the look's at once: no lag in aiming.
+  - Its **place** is the pivot plus an offset in the look's frame (yaw and pitch, no roll): `back_m` behind, `side_m`
+    to the marker's side (× `PlayerState.Shoulder`, interpolated between ticks, so it crosses with a shoulder swap),
+    `up_m` above; eased to the `aim…` three while you aim (`_aim`, the ease AIM already had).
+  - **In a vehicle** the pivot is over the drawn vehicle's middle at its seats' eye height, and the offset is
+    `vehicleBack_m` behind and `vehicleUp_m` above (`vehicleAimBack_m` aiming), with no side. The seat's sway and shake
+    stay with the head and so drop out as the view goes over. As you get in, the look's pitch is brought down to
+    `vehicleLook_deg` if it's higher. The look turns with the vehicle as it does from the seat, and the view widens with
+    speed the same way. The HUD's line under the crosshair (the speed and gear) would be drawn over the buggy, so from
+    behind it goes up under the top bar's lines (`Hud.ChaseView`).
+  - **Never through the level.** A ball of `radius_m` is swept (`CollisionWorld.SweepSphere`, the world the paint and
+    the bots meet) along the camera's way out, in two stretches: from your head (riding, from over the vehicle) out to
+    the side and up, then straight back from there to the place. The camera stops where the ball stops, pulled in at
+    once and let back out at `release_mps` (each stretch its own share, `_beside` and `_back`). With your back to a
+    wall it's therefore *beside* your head, the view ahead clear; one straight line from the head to the place would
+    bring it in behind your head, which then fills the middle of the view (it did, in the first build of this). A third
+    sweep, straight from the head to where that leaves it (`_direct`), keeps the level from ever being between your
+    head and the camera: round the end of a thin wall the two stretches can reach where no line from your head does.
+    On foot the sweeps count doors and vehicles too; riding, they leave the dynamic colliders out (your own buggy's).
+    The way starts at your head, not at the pivot, which trails you and could be in the wall you've just passed.
+    `PlayerController.ViewFrom` and `CameraDistance` say where it starts and how far out the camera is.
+- **Your body.** The `CharacterVisual` every player already has for their shadow (`PlayerController.Body`; the
+  character from the roster, or alone `GameSettings.PlayerLook`, Settings, Gameplay, Character, or `--look=N`), in your
+  side's colour, with the marker's model in its hands. First person keeps it `ShadowOnly`; third person draws it whole
+  once the view is over half out and the camera is further than `hideWithin_m` from your eyes (`ShowBody`, which writes
+  only when what it wants changes, so a demo that films you from outside keeps you drawn, and never once you're out,
+  when the level draws you for the spectator's camera). Without the art the body is its hitbox boxes
+  (`CharacterVisual.Hidden` keeps them out of first person, where there was no body before). The first-person marker
+  isn't drawn (`ViewModel.ThirdPerson`), and a ball's drawn start is the body's muzzle, where the sim has it
+  (`VisualMuzzlePosition`). Walking, running, crouching, leaning, sliding, the refill from a pod, a ladder and a
+  buggy's seat are the body's own animation, as for everyone else's.
+- **Characters aren't metal** (`CharacterModel.Dress`). `opponent_a.glb` has no `metallicFactor` and no
+  metallic-roughness map, which glTF reads as fully metallic: no diffuse colour, only reflections. Outdoors the sky's
+  reflection passed for cloth; inside an area's interior probe (`LevelBuilder.BuildAmbientProbes`) there's little to reflect and the character was
+  drawn (0, 0, 0). It had been so for every bot with that model since the art went in; your own body in third person
+  made it plain. A surface with metal and no metallic map is given `Metallic = 0`, on the model's own material, which
+  every copy of the model shares. The third-person demo, with the art on, fails if your body has such a surface.
+- **Where the shot goes** (`PlayerController.Aim`, each tick; the geometry is `ThirdPersonAim`, engine-free and tested).
+  The sim fires from the muzzle toward what the *eyes'* line meets (`SolveShot`). So in third person:
+  1. The **point under the crosshair** is found along the camera's line, from level with your eyes on
+     (`ThirdPersonAim.LineStart`: nothing between the camera and you counts), against the level
+     (`CollisionWorld.SweepSphere`) and the other players (`HitReceivers.SweepSphere`), out to `shot.maxAimDistance`;
+     with nothing there, the point at the marker's convergence distance.
+  2. The **command's yaw and pitch** are the direction from your eyes to that point (`ThirdPersonAim.Toward`), held
+     within `aimMost_deg` of the camera's line (a point almost beside you would turn you side on). The eyes' line then
+     meets the same point, the sim aims the muzzle at it, and the ball goes there (less its drop, as ever).
+  3. **Moving stays by the camera**: the stick's push is turned by the camera's heading less the aim's
+     (`ThirdPersonAim.MoveByCamera`), so forward is away from the camera whatever the aim does. Not in a vehicle or on
+     a ladder.
+  `PlayerController.AimYaw` / `AimPitch` are that aim; the touch controls' door and auto-fire rays use them.
+- **Cover in the marker's way** (`PlayerController.MarkShot`, `Hud.ShotMark`, `CrosshairControl.MarkShot`). The
+  camera, above and beside you, sees over and round cover the marker is still behind. The rule stays paintball's: the
+  ball breaks on what's in its way. Each frame the game asks the sim's own `SolveShot` where the muzzle is and what it
+  aims at, and sweeps that line; where it stops more than `blockedBeyond_m` from the crosshair's point, within
+  `blockedWithin_m` of the muzzle, a crossed ring (`blockedColor`) is drawn there. Further off, the ball's drop decides,
+  as in first person.
+- **Aiming** (`PlayerController.Aiming`). AIM was touch's alone. A computer has it now: the `aim` action (the right
+  mouse button, a pad's left trigger), held, not at a sprint. Either way it narrows the view and slows the look as
+  `touch.aim` says; in third person the camera comes in.
+- **Touch.** VIEW and SWAP are buttons a layout places (`TouchDef.TopIds`, `MoreIds`): behind MORE in Minimal, VIEW in
+  the top row in Classic. SWAP taps `InputButtons.SwapShoulder`, which the keys and a pad had and touch didn't.
+- **With others.** A joined copy sends the same commands; prediction replays them as before; the server decides hits.
+  What others see of you is what they saw.
+- **Checks.**
+  - `-- --third-person-demo` (`ThirdPersonDemo`): a scripted hand at the controls (`PlayerController.Script`, whose
+    commands are made as yours are, through the crosshair; an `AutoPilot`'s are taken as they come). The camera out by
+    the data's distances; walking away from the camera to within 8° of its heading; a sprint; a crouch bringing the
+    camera down; AIM bringing it in and narrowing the view; a ball from each shoulder breaking within the marker's
+    spread of the crosshair's point less its drop; a shoulder swap crossing the camera; a refill, with the body drawn;
+    your back to a wall (the camera short of it and beside your head, your head well off the middle of the view, your
+    body not drawn if the camera's inside it); stepping away (it eases back out); cover the camera sees past (the mark
+    up and on the screen, the ball breaking within 0.6 m of it and well short of the crosshair's point); on a level with
+    vehicles, in at a buggy's door, the chase camera behind and above it with the speed's line up out of its way, a
+    drive, a shot from the wheel, out again; and back to first person. Every frame it sweeps from `ViewFrom` to the
+    camera: a frame with the level in between fails the run.
+    `--demo-shots=DIR` saves the screen at each step (`StepShots`, which `--touch-shots` uses too).
+  - `-- --touch-demo` taps SWAP and VIEW in both layouts, from either view (`--third-person` starts it in third).
+  - `ThirdPersonTests` (the aim's geometry: the eyes' line meets the crosshair's point from either shoulder; the clamp;
+    moving by the camera) and `SettingsTests` (the view starts first person and is kept).
+  - CI: the demo on Thornwick Woods without the art and in the Cold Store with it, the touch demo started in third
+    person, and a bot match with the art in third person (a round's worth of the camera and your body, with a bot's
+    hands on the controls).
+
 ### 20.3 Capture the flag's and VIP escort's briefings (as built, M7.3)
 
 `RoundScreens.Goal(mode, objective, you, nameOf)` writes the goal for all four objectives; it had only retrieve's and
