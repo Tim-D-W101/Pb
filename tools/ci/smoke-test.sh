@@ -72,7 +72,8 @@
 #          settings, the spectator bar, the summary or the chat's line, and the pause menu's card (settings open) is no
 #          wider than that centred safe area. The elimination line and the objective's line must clear the notch too.
 #          The scoreboard is held up (--show-scoreboard)
-#          and must sit in that same centred safe area; the short phone runs a 5 v 5, the tallest board
+#          and must sit in that same centred safe area; the put-out's other line and the subtitles stay off it (the
+#          card is translucent). The short phone runs a 5 v 5, the tallest board
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail

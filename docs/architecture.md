@@ -1305,8 +1305,10 @@ collection under memory pressure. That made the allocation test fail at random o
   put you out. Paint from within `merge_deg` of an arc refreshes it (taking the more urgent kind and the stronger
   strength); a full ring drops its oldest. Each kind has its own life, width, thickness and colour.
 - **Hit markers** (`HitMarkers`): an X round the crosshair that pops in at `pop` times its size and settles in about
-  80 ms: a put-out (thick, a white core for its first 90 ms, and a line under the crosshair: who, where, how far, how
-  many left), a ball that bounced off someone still in (thin, grey), a teammate (amber, ringed), a target. They replace
+  80 ms: a put-out (thick, a white core for its first 90 ms, and a line `lineBelow_px` under the crosshair: who, where,
+  how far, how many left). The line gives way if it would cross the subtitles, and while the scoreboard is up, since
+  the kill feed already has the words and the card is translucent. A ball that bounced off someone still in (thin,
+  grey), a teammate (amber, ringed), a target. They replace
   the crosshair's flash (`hud.hitMarkerTime_s` and `hitMarkerColor` moved to `feedback.hitMarkers`).
 - **Splats.** `SplatSystem.Stretch` is `1 / cos` of the angle the ball came in at, capped at `splat.stretchMax` (1.6 on a
   body, whose surface is curved): the decal is that much longer along the ball's travel across the surface (`^0.75`)

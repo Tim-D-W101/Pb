@@ -716,6 +716,21 @@ public partial class Hud : CanvasLayer, ISimEventListener
             _hint.SelfModulate = new Color(1f, 1f, 1f, (float)Math.Clamp(_hintTimer, 0.0, 1.0));
         }
 
+        // The scoreboard is translucent, so the put-out's line and the subtitles used to read through it. The kill
+        // feed, up in the corner, stays. With the board down, the line still gives way if it would cross the subtitles.
+        bool board = GetTree().Root.FindChild("Scoreboard", true, false) is CanvasItem scores && scores.IsVisibleInTree();
+        if (_subtitles is not null)
+        {
+            _subtitles.Visible = !board;
+        }
+
+        Rect2? yield = board ? new Rect2(Vector2.Zero, GetViewport().GetVisibleRect().Size) : null;
+        if (!board && _subtitles is not null && _subtitles.GetChildCount() > 0)
+        {
+            yield = _subtitles.GetGlobalRect();
+        }
+
+        _markers.YieldTo = yield;
         _arc.Text = _arcSummary();
         _uiTimer -= delta;
         if (_uiTimer > 0)

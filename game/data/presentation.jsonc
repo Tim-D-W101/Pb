@@ -1509,7 +1509,10 @@
       "colors": ["#f2f2ea", "#ffc04a", "#ff8a33", "#ff3b30"]
     },
     // The hit markers: an X round the crosshair, size_px from its middle, starting pop times as big and settling, for time_s.
-    // A put-out also puts a line under the crosshair (who, where, how far, how many left) for lineTime_s. Colours: a
+    // A put-out also puts a line under the crosshair (who, where, how far, how many left) for lineTime_s, its top
+    // lineBelow_px under the middle. That used to be far enough down to land on the subtitles, so the same put-out was
+    // drawn twice, the second copy through "Referee: Game on!". The line gives way if it would still cross them, and
+    // while the scoreboard is up (the card is translucent, and the kill feed already has the words). Colours: a
     // put-out; a ball that bounced off them (it doesn't count); a teammate put out; a target on the training ground.
     "hitMarkers": {
       "time_s": 0.6,
@@ -1517,6 +1520,7 @@
       "pop": 1.7,
       "thickness_px": 3.5,
       "lineTime_s": 2.6,
+      "lineBelow_px": 36,
       "outColor": "#ff4a3d",
       "bounceColor": "#b8b8ae",
       "teammateColor": "#ffb347",

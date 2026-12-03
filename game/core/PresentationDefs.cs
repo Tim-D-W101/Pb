@@ -3228,7 +3228,7 @@ public sealed class IncomingArcsDef : IValidatable
 
 /// <summary>
 /// The hit markers round the crosshair: how long one shows, its size, how big it starts (it settles to its size), its
-/// stroke; the line under the crosshair after a put-out (how long); and the colours for a put-out, a ball that bounced off
+/// stroke; the line under the crosshair after a put-out (how long, and how far below the middle); and the colours for a put-out, a ball that bounced off
 /// (it doesn't count), a teammate put out and a target on the training ground.
 /// </summary>
 public sealed class HitMarkersDef : IValidatable
@@ -3242,6 +3242,9 @@ public sealed class HitMarkersDef : IValidatable
     public float Thickness_px { get; set; }
 
     public float LineTime_s { get; set; }
+
+    /// <summary>How far under the crosshair the put-out's line starts (px). Clear of where the subtitles sit.</summary>
+    public float LineBelow_px { get; set; }
 
     public string OutColor { get; set; } = "";
 
@@ -3258,6 +3261,7 @@ public sealed class HitMarkersDef : IValidatable
         v.InRange(nameof(Pop), Pop, 1, 4);
         v.InRange(nameof(Thickness_px), Thickness_px, 0.5, 12);
         v.InRange(nameof(LineTime_s), LineTime_s, 0.2, 10);
+        v.InRange(nameof(LineBelow_px), LineBelow_px, 8, 80);
         FeedbackDef.Colour(v, nameof(OutColor), OutColor);
         FeedbackDef.Colour(v, nameof(BounceColor), BounceColor);
         FeedbackDef.Colour(v, nameof(TeammateColor), TeammateColor);

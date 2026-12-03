@@ -383,6 +383,23 @@ public partial class RoundTour : Node
             }
         }
 
+        // One put-out, one line: the corner feed. The copy under the crosshair gives way to the subtitles, and both
+        // stay off the scoreboard (it's translucent, so they used to read through the card).
+        bool board = GetTree().Root.FindChild("Scoreboard", true, false) is CanvasItem scores && scores.IsVisibleInTree();
+        bool putOut = GetTree().Root.FindChild("PutOutLine", true, false) is CanvasItem put && put.IsVisibleInTree();
+        bool talking = GetTree().Root.FindChild("Subtitles", true, false) is CanvasItem sub && sub.IsVisibleInTree() && sub.GetChildCount() > 0;
+        if (board && (putOut || talking))
+        {
+            _problems.Add("the put-out line or the subtitles are drawn through the scoreboard");
+        }
+        else if (!board && putOut && talking &&
+                 GetTree().Root.FindChild("PutOutLine", true, false) is Control putAt &&
+                 GetTree().Root.FindChild("Subtitles", true, false) is Control subAt &&
+                 putAt.GetGlobalRect().Intersects(subAt.GetGlobalRect()))
+        {
+            _problems.Add("the put-out line crosses the subtitles");
+        }
+
         GD.Print($"ROUND CARDS elimination line {at.Size.X:0}×{at.Size.Y:0} at {at.Position.X:0},{at.Position.Y:0}–{at.End.X:0},{at.End.Y:0}{line}; safe to {safe.End.X:0}");
     }
 
