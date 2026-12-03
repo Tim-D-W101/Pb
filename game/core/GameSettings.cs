@@ -93,6 +93,12 @@ public sealed partial class GameSettings
     /// </summary>
     public bool TouchHoldFire { get; set; } = true;
 
+    /// <summary>
+    /// A drag turns you slower while your crosshair's on or beside an opponent you can see: on unless it's turned off,
+    /// and so for settings saved before there was the choice.
+    /// </summary>
+    public bool TouchAimHelp { get; set; } = true;
+
     // ---- Video
 
     public string WindowMode { get; set; } = "windowed";

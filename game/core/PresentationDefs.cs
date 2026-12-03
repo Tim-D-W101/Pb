@@ -605,6 +605,8 @@ public sealed class TouchDef : IValidatable
 
     public TouchHoldFireDef HoldFire { get; set; } = new();
 
+    public TouchAimHelpDef AimHelp { get; set; } = new();
+
     /// <summary>A layout's hint (how its gestures work) is shown as a round starts, for this many of your first rounds, this long.</summary>
     public int HintRounds { get; set; }
 
@@ -654,6 +656,7 @@ public sealed class TouchDef : IValidatable
         TapFire.Validate(v.Scope(nameof(TapFire)));
         AutoFire.Validate(v.Scope(nameof(AutoFire)));
         HoldFire.Validate(v.Scope(nameof(HoldFire)));
+        AimHelp.Validate(v.Scope(nameof(AimHelp)));
         v.InRange(nameof(HintRounds), HintRounds, 0, 100);
         v.InRange(nameof(Hint_s), Hint_s, 1, 60);
         for (int i = 0; i < Layouts.Length; i++)
@@ -857,6 +860,27 @@ public sealed class TouchHoldFireDef : IValidatable
     public float Pulls_hz { get; set; }
 
     public void Validate(Validator v) => v.InRange(nameof(Pulls_hz), Pulls_hz, 1, 30);
+}
+
+/// <summary>
+/// Aim help by touch (Phase 7; Settings, Controls, on at first): while the crosshair's on an opponent in sight, or within
+/// <see cref="Radius_m"/> of one, out to <see cref="Range_m"/>, a drag turns the look at <see cref="LookScale"/> of its
+/// speed. It slows your own drag and nothing more: no pull toward the target, nothing done to the ball.
+/// </summary>
+public sealed class TouchAimHelpDef : IValidatable
+{
+    public float Radius_m { get; set; }
+
+    public float Range_m { get; set; }
+
+    public float LookScale { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Radius_m), Radius_m, 0, 2);
+        v.InRange(nameof(Range_m), Range_m, 2, 150);
+        v.InRange(nameof(LookScale), LookScale, 0.1, 1);
+    }
 }
 
 public sealed class TouchStickDef : IValidatable

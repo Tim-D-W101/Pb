@@ -391,6 +391,55 @@ godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=tho
 - A computer's mouse button is unchanged: one click, one ball.
 - There's still no button for the fire mode (semi or ramping) by touch.
 
+## M7.5 (C) — Aim help by touch
+
+**Branch:** `claude/eager-cannon-c05kkv-aim-help` (on M7.4)
+
+### Why
+
+By touch the look has one speed, set so a thumb's swipe turns you round. At that speed a millimetre of thumb is three
+degrees, which is a metre at 20 m: keeping a crosshair on someone that far off is fiddly in a way it isn't with a
+mouse. Games played by touch all ease this somehow. The plainest way is to slow the look while it's on a target, and
+that's what this does.
+
+### What was built
+
+- **Dragging turns you half as fast while your crosshair is on an opponent you can see**, or within 0.3 m of one, out
+  to 40 m. Off them, the look is as fast as it was.
+- **It only slows your own drag.** Nothing pulls the crosshair toward anyone and nothing is done to the ball: where
+  you've aimed is where it goes. Behind cover (out of sight) an opponent doesn't slow anything, so it can't find
+  people for you.
+- It adds to AIM's slowing, and works in third person from where you're aiming.
+- **Settings, Controls, Aim help**, on at first (and for settings saved before it).
+
+The touch demo's check, as a phone draws it: an opponent 7 m off under the crosshair, where the same drag turns you half
+as far.
+
+![The crosshair on an opponent seven metres off, on a phone-shaped screen](phase-7/c3-aim-help.jpg)
+
+### How to run it
+
+```bash
+godot --path game res://scenes/Level.tscn -- --touch --dpi=200
+godot --headless --path game res://scenes/Level.tscn -- --touch-demo --level=thornwick_woods --no-art --dpi=400
+```
+
+### Checks
+
+| Check | Result |
+|---|---|
+| `--touch-demo`, both layouts | The same half-millimetre drag turned you 50 % as far with the crosshair on an opponent 7 m off as it does elsewhere (the data's 50 %; 51 % started in third person); off them, all of it; on them with the setting off, all of it. Minimal passes its 57 steps at three phone shapes, and started in third person; Classic its 43. |
+| `--menu-touch-demo` | Finds **Aim help** among the touch settings. |
+| `dotnet test` | The settings test holds the new setting to on unless it was saved off. |
+| The APK | Built by CI's Android job for this pull request (**Pb-android**). |
+
+### Known issues
+
+- **Not felt under a thumb.** Half speed, 0.3 m and 40 m are first guesses, each a number in the data
+  (`presentation.jsonc` → `touch.aimHelp`).
+- **With others:** it's a help a player on a computer doesn't have, though a mild one (a mouse needs it less). It can
+  be turned off, but a host can't yet forbid it.
+
 ## What couldn't be tested without a real device
 
 As in Phase 6: there's no phone here, no Android emulator and no GPU. The touch controls are driven by simulated

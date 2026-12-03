@@ -84,7 +84,8 @@ The buttons come in layouts (Phase 7; `touch.layouts`, Settings, Controls): **mi
 always up, the rest when it's wanted or behind MORE, a swipe down from JUMP to crouch, the stick driving at the wheel,
 buttons fading when left alone, the HUD drawn small along the top), and **classic**, Phase 6's. `--touch-layout=ID` plays
 one whatever's saved (CI's touch demo runs both). In both a held FIRE keeps firing (the trigger pulled `touch.holdFire`
-times a second; Settings, Controls turns it off). Drawn, `--touch-shots=DIR` saves the screen at each of the demo's steps
+times a second) and a drag turns you slower with the crosshair on an opponent in sight (`touch.aimHelp`); Settings, Controls
+turns each off. Drawn, `--touch-shots=DIR` saves the screen at each of the demo's steps
 at the window's own size: Movie Maker films at the project's 1600x900 whatever `--resolution` says, so a phone-shaped
 picture comes from this (`xvfb-run -a -s "-screen 0 2400x1080x24" godot --path game --rendering-method gl_compatibility
 --rendering-driver opengl3_es --resolution 2400x1080 --fixed-fps 10 res://scenes/Level.tscn -- --touch-demo

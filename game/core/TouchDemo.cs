@@ -241,6 +241,7 @@ public partial class TouchDemo : Node, ISimEventListener
         }
 
         PauseAndBack();
+        AimHelp();
         TapToFire();
         AutoFire();
     }
@@ -936,6 +937,89 @@ public partial class TouchDemo : Node, ISimEventListener
             Check = () => _leftFire >= 0f && _leftFire < TouchUi.Screen.X * 0.5f && _leftStick > TouchUi.Screen.X * 0.5f ? null
                 : $"FIRE at {_leftFire:0}, the stick at {_leftStick:0} of {TouchUi.Screen.X:0}",
         });
+    }
+
+    /// <summary>
+    /// Aim help (Settings, on at first): the same small drag turns you less with the crosshair on an opponent than with
+    /// it off them, by the data's share; and turned off, as much on them as off.
+    /// </summary>
+    private void AimHelp()
+    {
+        const float Drag_mm = 0.5f;
+        Vector2 from = default;
+        float before = 0f;
+        // How far the drag turned you, as a share of what it turns with nothing slowing it.
+        float Share()
+        {
+            float full = Drag_mm / 10f * Settings.TouchLookDegPerCm * (_touch.Aiming ? _touch.Def.Aim.LookScale : 1f);
+            return Mathf.RadToDeg(Math.Abs(Mathf.AngleDifference(before, _player.Yaw))) / full;
+        }
+
+        void Start()
+        {
+            before = _player.Yaw;
+            from = _touch.LookPoint;
+            Put(1, from);
+        }
+
+        // The drag itself, over the middle of the step: begun once a tick has taken the aim to where you've been turned
+        // (the help goes by the aim), and done a few frames before the step measures it (a drag is felt a frame after
+        // it's made), whatever the frame rate.
+        void Drag(float share) => DragTo(1, from + new Vector2(Drag_mm * Mm * Mathf.Clamp((share - 0.25f) / 0.4f, 0f, 1f), 0f));
+
+        float scale = _touch.Def.AimHelp.LookScale;
+        _steps.Add(new Step
+        {
+            Name = "on an opponent a drag turns you slower",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                _faced = FaceAnOpponent();
+                Start();
+            },
+            During = Drag,
+            End = () => Lift(1),
+            Check = () =>
+            {
+                float turned = Share();
+                GD.Print($"TOUCH DEMO: with the crosshair on an opponent a drag turned {turned * 100f:0} % of what it does elsewhere (aim help: {scale * 100f:0} %)");
+                return !_faced ? "no opponent to stand in front of" : !Settings.TouchAimHelp ? "aim help is off from the start"
+                    : Math.Abs(turned - scale) > 0.12f ? $"the drag turned {turned * 100f:0} % as far, not {scale * 100f:0} %" : null;
+            },
+        });
+        _steps.Add(new Step
+        {
+            Name = "off them it turns at its full speed",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                _player.Turn(Mathf.DegToRad(70f), Mathf.DegToRad(25f));
+                Start();
+            },
+            During = Drag,
+            End = () => Lift(1),
+            Check = () => Math.Abs(Share() - 1f) > 0.12f ? $"the drag turned {Share() * 100f:0} % as far as it should" : null,
+        });
+        _steps.Add(new Step
+        {
+            Name = "with aim help off, on them it's full speed too",
+            Seconds = 0.6f,
+            Begin = () =>
+            {
+                Settings.TouchAimHelp = false;
+                _faced = FaceAnOpponent();
+                Start();
+            },
+            During = Drag,
+            End = () =>
+            {
+                Lift(1);
+                Settings.TouchAimHelp = true;
+            },
+            Check = () => !_faced ? "no opponent to stand in front of" : Math.Abs(Share() - 1f) > 0.12f ? $"the drag turned {Share() * 100f:0} % as far as it should" : null,
+        });
+        // (Looking away again, so the taps that follow fire at nobody.)
+        _steps.Add(new Step { Name = "look away", Seconds = 0.2f, Begin = () => _player.Turn(Mathf.DegToRad(70f), Mathf.DegToRad(25f)) });
     }
 
     /// <summary>Tap to fire (Settings, off at first): a quick tap on the looking side fires a ball only once it's on.</summary>

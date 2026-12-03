@@ -113,6 +113,11 @@ Picked after A and B, each its own small pull request with a note of why. Found 
   to click fast than glass is to tap). Now a held FIRE pulls the trigger for you, seven times a second, unless you turn
   that off in Settings. A phone still has no button for the fire mode.
 
+- **A thumb overshoots (M7.5, done).** A drag that swings the view round fast enough to turn and run is too fast to
+  hold a crosshair on someone 20 m off: a thumb is a blunter thing than a mouse. Every shooter played by touch slows
+  the look near a target; this one does it the plain way, with no pull: while the crosshair is on an opponent you can
+  see, or just beside one, the same drag turns you half as far. A setting, on at first.
+
 ## What can't be tested here
 
 As in Phase 6: there's no phone, no Android emulator and no GPU. Touches are simulated (the same events a phone sends),
