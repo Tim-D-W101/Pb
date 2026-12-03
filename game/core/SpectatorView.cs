@@ -257,7 +257,7 @@ public partial class SpectatorView : Node3D
                     blocked = true;
                 }
 
-                Transform3D goal = new Transform3D(Basis.Identity, from).LookingAt(eye + forward * 4f, Vector3.Up);
+                Transform3D goal = Look(from, eye + forward * 4f);
                 _camera.GlobalTransform = _snap || blocked ? goal : _camera.GlobalTransform.InterpolateWith(goal, Mathf.Min(1f, dt * 5f));
                 _snap = false;
             }
@@ -269,7 +269,7 @@ public partial class SpectatorView : Node3D
         // in view.
         Vector3 eyeNow = _victim.EyePosition.ToGodot();
         Vector3 want = _victim.Present ? Clear(_startWorld, eyeNow, eyeNow + _offset) : _camera.GlobalPosition;
-        Transform3D place = new Transform3D(_camera.GlobalTransform.Basis, want).LookingAt(Focus(), Vector3.Up);
+        Transform3D place = Look(want, Focus());
         if (_entering)
         {
             _since += dt;
@@ -338,6 +338,23 @@ public partial class SpectatorView : Node3D
     /// What the camera looks at: whoever got you, as before; walking off, a point a third of the way from you to them, so
     /// both are in the picture while they're within 30 m.
     /// </summary>
+    /// <summary>
+    /// A camera at <paramref name="from"/> looking at <paramref name="at"/>. A look straight up or down has no twist,
+    /// and Godot refuses it: look along the flat forward instead. That's the camera still in your head when you're put
+    /// out by nobody, over the point on you it would watch.
+    /// </summary>
+    private Transform3D Look(Vector3 from, Vector3 at)
+    {
+        Vector3 to = at - from;
+        float len = to.Length();
+        if (len < 0.05f || Mathf.Abs(to.Y / len) > 0.999f)
+        {
+            at = from + Pb.Sim.Core.ViewAngles.FlatForward(_victim.Yaw).ToGodot();
+        }
+
+        return new Transform3D(Basis.Identity, from).LookingAt(at, Vector3.Up);
+    }
+
     private Vector3 Focus()
     {
         Vector3 shooter = (_shooter ?? _victim).Position.ToGodot() + Vector3.Up * 1.3f;

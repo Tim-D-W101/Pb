@@ -67,6 +67,10 @@
 #   menu-touch (--menu-touch-demo): the menus worked by taps and drags at three phone sizes; fails if a screen's wider
 #          than the phone, its buttons can't be reached, a tap or a drag (to scroll) doesn't do its job, or a phone's
 #          menus are set to be drawn every frame (the touch demo checks the same of a paused round)
+#   circuit-tour (--circuit-tour): both runs from the yard to the farm on the three phones. The first stop of each
+#          run is lost once (Again leaves the save) and its briefing Back returns to the list, then every stop is won
+#          and Next opens the next; the farm says the circuit is complete. The opponents leave as the round goes live.
+#          About a minute a phone with the art off
 #   cards  (Phase 7, --round-tour --touch): the round's cards at the three phone shapes. The summary must fit a card
 #          centred clear of a notch, Start is on screen, and no keyboard key name shows on the briefing, the pause
 #          settings, the spectator bar, the summary or the chat's line, and the pause menu's card (settings open) is no
@@ -163,6 +167,10 @@ run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --scr
 run circuit-notch res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
 run circuit-wide res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50
 run circuit-short res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=300 --screen=1600x720
+# Both runs, from the yard to the farm. The short phone is the tightest; the other two clear a notch.
+run circuit-tour-short res://scenes/Main.tscn -- --circuit-tour --touch --no-art --preset=low --dpi=300 --screen=1600x720
+run circuit-tour-notch res://scenes/Main.tscn -- --circuit-tour --touch --no-art --preset=low --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
+run circuit-tour-wide res://scenes/Main.tscn -- --circuit-tour --touch --no-art --preset=low --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50
 run cards-notch res://scenes/Level.tscn -- --round-tour --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0 --no-art --mode=teams --size=2 --show-scoreboard
 run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=teams --size=2 --objective=flag --show-scoreboard
 run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard

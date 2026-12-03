@@ -44,6 +44,15 @@ public static class JourneyProgress
         file.StoreString(save.ToJson());
     }
 
+    /// <summary>Deletes the save, so a run starts from the yard. The circuit tour does this once, at the start.</summary>
+    public static void Clear()
+    {
+        if (FileAccess.FileExists(Path))
+        {
+            DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(Path));
+        }
+    }
+
     /// <summary>
     /// A circuit round ended. A win of that run's open stop is appended; a loss, a re-win and a win of a stop that
     /// is not open yet leave the list. The other run is not touched.

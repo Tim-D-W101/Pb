@@ -167,6 +167,9 @@ public partial class LevelMain : Node3D, ISimEventListener
     private string? _hitBy;
     private bool _scripted;
 
+    /// <summary><c>--circuit-tour</c>: both runs, stop by stop. The rounds count for the journey file and not for the records.</summary>
+    private bool _circuitTour;
+
     // The duel demo (--duel-demo, --round-tour), which reports once the spectator view has shown who got you.
     private DuelDemo? _duel;
     private bool _botMatch;
@@ -514,8 +517,10 @@ public partial class LevelMain : Node3D, ISimEventListener
         _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
                     roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
         bool roundTour = Args.Has("--round-tour");
-        // Rounds played with others don't go in your records: they stay your bests alone.
-        _counts = !_scripted && !roundTour && _net is null;
+        _circuitTour = Args.Has("--circuit-tour");
+        // Rounds played with others don't go in your records: they stay your bests alone. Neither does the circuit tour,
+        // which ends every stop the moment it starts; the journey file is the thing it's checking.
+        _counts = !_scripted && !roundTour && !_circuitTour && _net is null;
 
         // Every round deals a new seed and random starts away from the last round's, so you can't learn where everyone
         // is; so does a bot match, which plays like one of your rounds. Other scripted runs keep the data's seed and, in
@@ -839,7 +844,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else
         {
-            SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || (!_scripted && !roundTour));
+            SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || (!_scripted && !roundTour && !_circuitTour));
         }
 
         clock.Lap("characters and bots");
@@ -903,9 +908,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         AddChild(_overlays);
         _pause = new PauseMenu { Name = "Pause" };
         AddChild(_pause);
+        // A circuit round was started from the list, so leaving it (and the briefing's Back) returns there.
+        bool circuitRound = _net is null && GameSession.StopId is not null;
         _pause.Build(_settings, _view, s => ApplyGraphics(_view.Graphics.Effective(s.GraphicsPreset, s.Graphics)),
             restart: _net is null ? Restart : null, hudChanged: _ => _hud.ApplySettings(),
-            quit: _net is null ? null : LeaveGame);
+            quit: _net is not null ? LeaveGame : circuitRound ? BackToCircuit : null,
+            quitText: circuitRound ? "Back to the circuit" : null);
         _touch = new TouchControls { Name = "Touch" };
         _touch.Build(_view.Touch, _settings, _player, _sim, _view.Hud.LowPaint, pause: OpenPause, chat: _chat is null ? null : () => OpenChat(teamOnly: false));
         _touch.AmmoRect = () => _hud.AmmoRect;
@@ -1183,7 +1191,21 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else
         {
-            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
+            Action leave = GameSession.StopId is null ? BackToLevelSelect : BackToCircuit;
+            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, leave, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
+            if (_circuitTour)
+            {
+                if (GameSession.StopId is null)
+                {
+                    GD.Print("CIRCUIT TOUR FAIL: the level is not a circuit stop");
+                    GetTree().QuitCleanly(1);
+                    return;
+                }
+
+                var tour = new CircuitTour { Name = "CircuitTour" };
+                AddChild(tour);
+                tour.StartLevel(_sim, state.Id, _round.Where, _round.Line, _data.Journey);
+            }
         }
 
         if (mobileBench)
@@ -1237,6 +1259,7 @@ public partial class LevelMain : Node3D, ISimEventListener
             CloseOverlay();
             if (_spectator is null)
             {
+                _hud.Visible = true;
                 CaptureMouse();
             }
         }
@@ -2259,6 +2282,7 @@ public partial class LevelMain : Node3D, ISimEventListener
     private void BeginRound()
     {
         CloseOverlay();
+        _hud.Visible = true;
         // Nothing should have paused the tree at the briefing; if anything had, the round wouldn't run (Phase 6).
         GetTree().Paused = false;
         _sim.GoLive();
@@ -2274,7 +2298,7 @@ public partial class LevelMain : Node3D, ISimEventListener
     {
         // The touch demo plays as a new player would see it, without counting as one of their rounds.
         bool demo = Args.Has("--touch-demo");
-        if (!_touch.Active || (_scripted && !demo) || _touch.LayoutInUse.Hint.Length == 0 || _settings.TouchHintsSeen >= _view.Touch.HintRounds)
+        if (!_touch.Active || (_scripted && !demo) || _circuitTour || _touch.LayoutInUse.Hint.Length == 0 || _settings.TouchHintsSeen >= _view.Touch.HintRounds)
         {
             return;
         }
@@ -2406,6 +2430,10 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             RecordRound();
         }
+        else if (_circuitTour)
+        {
+            NoteCircuit();
+        }
 
         ScoreRound();
 
@@ -2434,6 +2462,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         Profile.Save(records);
         // A circuit round, at the same moment: a win of the open stop of that run, and nothing else. A game with
         // others never gets here (_counts is false), and free play has no stop id.
+        NoteCircuit();
+    }
+
+    /// <summary>Writes the circuit save for the round just ended. A loss, a replay and a stop that is not open yet change nothing.</summary>
+    private void NoteCircuit()
+    {
         if (GameSession.StopId is { } stop)
         {
             JourneyProgress.Note(_data.Journey, stop, GameSession.JourneySolo, _match.OutcomeFor(_player.State.Team).IsWin());
@@ -2787,6 +2821,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         CloseOverlay();
         _overlay = overlay;
         _overlays.AddChild(overlay);
+        // The card is see-through. The clock, the pods and the objective line were reading through the title.
+        _hud.Visible = false;
         Input.MouseMode = Input.MouseModeEnum.Visible;
     }
 

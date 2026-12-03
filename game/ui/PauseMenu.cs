@@ -35,9 +35,10 @@ public partial class PauseMenu : CanvasLayer
 
     /// <param name="graphicsChanged">Applies a change to the graphics (preset, its parts, render scale).</param>
     /// <param name="hudChanged">Applies a change to the HUD (crosshair, its size).</param>
-    /// <param name="quit">Playing with others: leaves the game (instead of only going back to the menu).</param>
+    /// <param name="quit">Playing with others: leaves the game (instead of only going back to the menu). A circuit round: back to the circuit.</param>
+    /// <param name="quitText">The leave button's words, when <paramref name="quit"/> is set and "Leave the game" isn't right.</param>
     public void Build(GameSettings settings, PresentationDef view, Action<GameSettings> graphicsChanged, Action? restart, Action<GameSettings>? hudChanged = null,
-        Action? quit = null)
+        Action? quit = null, string? quitText = null)
     {
         Layer = 10;
         ProcessMode = ProcessModeEnum.Always;
@@ -56,7 +57,7 @@ public partial class PauseMenu : CanvasLayer
             }));
         }
 
-        main.AddChild(UiKit.Button(quit is null ? "Quit to menu" : "Leave the game", () =>
+        main.AddChild(UiKit.Button(quitText ?? (quit is null ? "Quit to menu" : "Leave the game"), () =>
         {
             GetTree().Paused = false;
             if (quit is not null)
