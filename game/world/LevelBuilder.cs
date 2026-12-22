@@ -642,13 +642,13 @@ public partial class LevelBuilder : Node3D
         Vector3 h = p.HalfExtents.ToGodot();
         if (p.Kind == PrimitiveKind.Wedge)
         {
-            AddWedge(tool, p);
+            AddWedge(tool, p, stretch);
             return;
         }
 
         if (p.Kind == PrimitiveKind.Capsule)
         {
-            AddCapsule(tool, p);
+            AddCapsule(tool, p, stretch);
             return;
         }
 
@@ -730,7 +730,7 @@ public partial class LevelBuilder : Node3D
     }
 
     /// <summary>A wedge's prism: its base, its two slopes up to the ridge and its two triangular ends (UVs in metres along each).</summary>
-    private static void AddWedge(SurfaceTool tool, LevelPrimitive p)
+    private static void AddWedge(SurfaceTool tool, LevelPrimitive p, float stretch)
     {
         var basis = new Basis(ToGodot(p.Rotation));
         Vector3 c = p.Center.ToGodot(), h = p.HalfExtents.ToGodot();
@@ -742,15 +742,15 @@ public partial class LevelBuilder : Node3D
         Vector3 bl1 = L(-h.X, -h.Y, h.Z), br1 = L(h.X, -h.Y, h.Z), r1 = L(0f, h.Y, h.Z);
         Vector3 right = (ax * (2f * h.Y) + ay * h.X).Normalized(), left = (-ax * (2f * h.Y) + ay * h.X).Normalized();
         Vector3 upRight = (r0 - br0).Normalized(), upLeft = (r0 - bl0).Normalized();
-        Quad(tool, bl0, br0, br1, bl1, -ay, ax, az, baseY, height);
-        Quad(tool, br0, r0, r1, br1, right, upRight, az, baseY, height);
-        Quad(tool, bl0, bl1, r1, r0, left, upLeft, az, baseY, height);
-        Tri(tool, bl0, r0, br0, -az, ax, ay, baseY, height);
-        Tri(tool, bl1, br1, r1, az, ax, ay, baseY, height);
+        Quad(tool, bl0, br0, br1, bl1, -ay, ax, az, baseY, height, stretch);
+        Quad(tool, br0, r0, r1, br1, right, upRight, az, baseY, height, stretch);
+        Quad(tool, bl0, bl1, r1, r0, left, upLeft, az, baseY, height, stretch);
+        Tri(tool, bl0, r0, br0, -az, ax, ay, baseY, height, stretch);
+        Tri(tool, bl1, br1, r1, az, ax, ay, baseY, height, stretch);
     }
 
     /// <summary>A capsule lying along its own Z: rings round a tube, rounded off at each end (UVs in metres round and along it).</summary>
-    private static void AddCapsule(SurfaceTool tool, LevelPrimitive p)
+    private static void AddCapsule(SurfaceTool tool, LevelPrimitive p, float stretch)
     {
         var basis = new Basis(ToGodot(p.Rotation));
         Vector3 c = p.Center.ToGodot();
@@ -787,7 +787,7 @@ public partial class LevelBuilder : Node3D
         void V(Vector3 pos, Vector3 n, int ring, int i)
         {
             tool.SetNormal(n);
-            tool.SetUV(new Vector2(Mathf.Tau * i / around * r, profile[ring].Along));
+            tool.SetUV(new Vector2(Mathf.Tau * i / around * r, profile[ring].Along) * stretch);
             tool.SetUV2(new Vector2(pos.Y - baseY, height));
             tool.AddVertex(pos);
         }
@@ -816,21 +816,21 @@ public partial class LevelBuilder : Node3D
     }
 
     /// <summary>A flat triangle facing <paramref name="normal"/> (wound clockwise from outside), UVs along <paramref name="a"/> and <paramref name="b"/>.</summary>
-    private static void Tri(SurfaceTool tool, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height)
+    private static void Tri(SurfaceTool tool, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height, float stretch)
     {
         if ((p1 - p0).Cross(p2 - p0).Dot(normal) > 0f)
         {
             (p1, p2) = (p2, p1);
         }
 
-        Vertex(tool, p0, normal, a, b, baseY, height);
-        Vertex(tool, p1, normal, a, b, baseY, height);
-        Vertex(tool, p2, normal, a, b, baseY, height);
+        Vertex(tool, p0, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p1, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p2, normal, a, b, baseY, height, stretch);
     }
 
-    private static void Quad(SurfaceTool tool, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height)
+    private static void Quad(SurfaceTool tool, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height, float stretch)
     {
-        Tri(tool, p0, p1, p2, normal, a, b, baseY, height);
-        Tri(tool, p0, p2, p3, normal, a, b, baseY, height);
+        Tri(tool, p0, p1, p2, normal, a, b, baseY, height, stretch);
+        Tri(tool, p0, p2, p3, normal, a, b, baseY, height, stretch);
     }
 }

@@ -60,13 +60,13 @@ public partial class SpeedTest : Node, ISimEventListener
     public static (int Balls, int Out) LastFight { get; private set; }
 
     /// <summary>The round it's run on.</summary>
-    public static (AreaEntryDef Entry, TierDef Tier, GameMode Mode, int Size, ObjectiveChoice Objective) Round(GameData data, SpeedTestDef def)
+    public static (AreaEntryDef Entry, TierDef Tier, GameMode Mode, int Size, ObjectiveChoice Objective, int Balls) Round(GameData data, SpeedTestDef def)
     {
         AreaEntryDef entry = data.Areas.Areas.FirstOrDefault(a => a.Id == def.Level)
             ?? throw new InvalidOperationException($"{SpeedTestDef.File}: no area '{def.Level}'");
         GameMode mode = data.Config.Rules.FindMode(def.Mode) ?? throw new InvalidOperationException($"{SpeedTestDef.File}: no mode '{def.Mode}'");
         TierDef tier = entry.Tiers.FirstOrDefault(t => t.Id == def.Tier) ?? entry.Tiers[0];
-        return (entry, tier, mode, def.Size, data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)!);
+        return (entry, tier, mode, def.Size, data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)!, 0);
     }
 
     /// <summary>What its loading card says.</summary>
