@@ -159,7 +159,15 @@ Build `game/Pb.csproj` before running Godot headless.
 
 ## Importing art
 
-Art is generated with Higgsfield, then the finished result is imported:
+Art comes from two places: generated for the game with Higgsfield (which costs credits: only when the owner says so), or
+from the free public-domain libraries Poly Haven and ambientCG (CC0 only):
+
+```bash
+tools/art/cc0.py texture <material-id> ambientcg:Grass001 [--size=1024] [--ao=0.5]      # the photo's own maps, ready to tile
+tools/art/cc0.py model <prop-id> polyhaven:wooden_crate_01 [--tris=4000] [--height=M]   # needs Blender 4.2 ($BLENDER) and $GODOT
+```
+
+A generated result is imported once it's finished:
 
 ```bash
 tools/art/import.sh texture <material-id> <job-id> <generator> <url> "<prompt>"   # tiling albedo + normal + roughness maps
