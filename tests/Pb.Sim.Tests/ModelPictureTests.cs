@@ -11,8 +11,7 @@ public class ModelPictureTests
 {
     /// <summary>
     /// A model imported anew comes with its pictures kept whole: in their .import files set compress/mode to 2,
-    /// compress/normal_map to 1 for a normal map and to 2 for the rest, and import again. (opponent_c's are left as they
-    /// were: that model is being replaced. Once it has been, this exception can go.)
+    /// compress/normal_map to 1 for a normal map and to 2 for the rest, and import again.
     /// </summary>
     [Fact]
     public void Every_models_pictures_are_compressed_for_the_graphics_card()
@@ -20,11 +19,11 @@ public class ModelPictureTests
         string models = Path.Combine(Path.GetDirectoryName(TestData.Source.Root)!, "art", "models");
         string[] settings = Directory.GetFiles(models, "*.import").Where(f => f.EndsWith(".jpg.import") || f.EndsWith(".png.import")).ToArray();
         Assert.NotEmpty(settings);
-        foreach (string file in settings.Where(f => !Path.GetFileName(f).StartsWith("opponent_c_", StringComparison.Ordinal)))
+        foreach (string file in settings)
         {
             string name = Path.GetFileName(file);
             string[] lines = File.ReadAllLines(file);
-            bool normal = name.Contains("normal", StringComparison.OrdinalIgnoreCase);
+            bool normal = name.Contains("normal", StringComparison.OrdinalIgnoreCase) || name.Contains("_nor_", StringComparison.Ordinal); // (Poly Haven's "nor_gl")
             Assert.True(lines.Contains("compress/mode=2"), $"{name} is kept whole in the graphics card's memory");
             Assert.True(lines.Contains("mipmaps/generate=true"), $"{name} has no smaller copies");
             Assert.True(lines.Contains($"compress/normal_map={(normal ? 1 : 2)}"), $"{name} is {(normal ? "" : "not ")}a normal map, and its import says otherwise");
