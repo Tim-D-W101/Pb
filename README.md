@@ -8,11 +8,11 @@ ten players a round. Built with Godot 4.7 (.NET / C#).
 
 **On Windows:** download `Pb-windows.zip` from a [numbered release](https://github.com/Tim-D-W101/Pb/releases), or
 the [latest test build](https://github.com/Tim-D-W101/Pb/releases/download/test-build/Pb-windows.zip) (rebuilt on
-every change). Unzip it anywhere and double-click **`Play.bat`**: no Godot or .NET needed, and `Play.bat` keeps the game
+every change to the main version). Unzip it anywhere and double-click **`Play.bat`**: no Godot or .NET needed, and `Play.bat` keeps the game
 up to date. If Windows says it protected your PC, click **More info**, then **Run anyway** (the game isn't signed).
 
-**On Android:** download **Pb-android** from the newest CI run's artifacts (the repository's Actions tab), and install
-`Pb.apk` on the phone: [how](docs/android.md). It's for 64-bit ARM phones with Android 7.0 or later, and plays by touch
+**On Android:** download [Pb.apk](https://github.com/Tim-D-W101/Pb/releases/download/test-build/Pb.apk) from the same
+place as the Windows game (only the same build can play together) and install it on the phone: [how](docs/android.md). It's for 64-bit ARM phones with Android 7.0 or later, and plays by touch
 (a stick under your left thumb, drag to look, buttons by your right) or with a game pad.
 
 In the menu, choose **Play**, then pick an area and a mode, how many play and a difficulty, and **Start**. Thornwick
@@ -140,8 +140,9 @@ and double-click `Play.bat`. No Godot or .NET needed. `Play.bat` keeps the game 
 it downloads only the files that changed since your version (under 1 MB for a code change; the art
 comes in packs of its own, one per texture or model, so only new or changed art comes down), then
 starts the game.
-Windows may ask you to confirm ("More info" → "Run anyway") because the game isn't signed. Every CI
-run publishes the build there (and as the run's "Pb-windows" artifact); `tools/package/windows-build.sh`
+Windows may ask you to confirm ("More info" → "Run anyway") because the game isn't signed. Every change
+to the main version is published there; a pull request gets a page of its own, `preview-<number>`, on the
+[releases page](https://github.com/Tim-D-W101/Pb/releases). (Every CI run also keeps it as the "Pb-windows" artifact.) `tools/package/windows-build.sh`
 makes the same build locally. Pushing a version tag (`git tag v0.5.0 && git push origin v0.5.0`) also makes a
 **numbered release** of it, with the servers and `HOW-TO-PLAY.txt`, that stays as it is
 ([releases](https://github.com/Tim-D-W101/Pb/releases)).

@@ -963,7 +963,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         _touch.View = ToggleView;
         _pause.Touching = () => _touch.Active;
         _pause.BeforeStill = _touch.PutAway;
-        _touch.Suspend = () => _pause.Open || _overlay is not null || _chat?.Typing == true || _player.AutoPilot is not null || _summaryShown;
+        _touch.Suspend = () => _pause.Open || _overlay is not null || _chat?.Typing == true || _summaryShown ||
+            (_player.AutoPilot is not null && !(SentBack && _spectator is { Finished: true }));
         _touch.Out = () => _spectator is not null;
         AddChild(_touch);
         _player.Touch = _touch;
@@ -1253,7 +1254,7 @@ public partial class LevelMain : Node3D, ISimEventListener
                 demo.Setup(_player);
                 _player.AutoPilot = demo;
                 BeginRound();
-            }, () => _summaryShown, _pause, () => _spectator is { } view && (_match.FrontLine is not null || view.Following),
+            }, () => _summaryShown, _pause, () => _spectator is { } view && (_match.FrontLine is not null ? view.Finished : view.Following),
                 _match.FrontLine is null ? ShowSummary : EveryoneElseLeaves);
         }
         else if (_net is not null)
@@ -2333,7 +2334,7 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         _hud.OutOfTheRound();
         Input.MouseMode = Input.MouseModeEnum.Visible;
-        _spectator = new SpectatorView { Name = "Spectator" };
+        _spectator = new SpectatorView { Name = "Spectator", LeavePause = SentBack };
         AddChild(_spectator);
         // The camera holds in your eyes for the hit, then eases out to watch you walk off; once it's out of your head your
         // body is drawn and the marker in your hands goes.
@@ -2460,7 +2461,7 @@ public partial class LevelMain : Node3D, ISimEventListener
     /// <summary>The pause menu, from the touch controls' button (also once you're out, to leave the round).</summary>
     private void OpenPause()
     {
-        if (!_pause.Open && _overlay is null && _player.AutoPilot is null)
+        if (!_pause.Open && _overlay is null && (_player.AutoPilot is null || SentBack))
         {
             _pause.Toggle();
         }
@@ -2565,7 +2566,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         // Out: the spectator view shows who got you first. Otherwise (or watching the others) a moment to take it in.
-        if (_spectator is null || _spectator.Following)
+        // On a front line you can be waiting to come back in, with who got you already shown: nothing else would bring it.
+        if (_spectator is null || _spectator.Following || (_match.FrontLine is not null && _spectator.Finished))
         {
             GetTree().CreateTimer(1.5).Timeout += ShowSummary;
         }
@@ -3127,6 +3129,13 @@ public partial class LevelMain : Node3D, ISimEventListener
             return;
         }
 
+        // The speed test plays at your settings and puts them back after: no key changes (or saves) them meanwhile. Its Stop
+        // button and Esc are its own.
+        if (_speed is not null)
+        {
+            return;
+        }
+
         if (_chat is { Typing: false } && _overlay is null && !_pause.Open && (e.IsActionPressed("chat") || e.IsActionPressed("chat_team")))
         {
             OpenChat(teamOnly: e.IsActionPressed("chat_team"));
@@ -3145,7 +3154,7 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         if (e.IsActionPressed("pause"))
         {
-            if (playing && !_pause.Open)
+            if ((playing || (SentBack && _overlay is null)) && !_pause.Open)
             {
                 _pause.Toggle();
             }

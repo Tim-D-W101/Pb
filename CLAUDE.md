@@ -107,8 +107,8 @@ picture comes from this (`xvfb-run -a -s "-screen 0 2400x1080x24" godot --path g
 --rendering-driver opengl3_es --resolution 2400x1080 --fixed-fps 10 res://scenes/Level.tscn -- --touch-demo
 --level=thornwick_woods --preset=mobile --dpi=400 --touch-shots=/tmp/shots`). A phone's still screens aren't drawn again
 (`game/core/IdleDrawing.cs`: the engine's low-processor mode in the menus, and a paused round kept as a picture with the 3D
-pass off, `PauseMenu.Freeze`); both touch demos check it, counting drawn frames when they're run drawn. On a phone the developer's read-out (F4) starts
-off; Settings, Video has the frame rate alone.
+pass off, `PauseMenu.Freeze`); both touch demos check it, counting drawn frames when they're run drawn. The developer's read-out (F4) starts
+off everywhere; Settings, Video has the frame rate alone.
 
 Third person (Phase 7; `game/player/PlayerController.cs` `PlaceCamera` and `Aim`, the distances in presentation.jsonc
 `thirdPerson`): the camera behind you and over the marker's shoulder, your own body drawn; H, touch's VIEW, or Settings,
@@ -172,6 +172,11 @@ from the free public-domain libraries Poly Haven and ambientCG (CC0 only):
 tools/art/cc0.py texture <material-id> ambientcg:Grass001 [--size=1024] [--ao=0.5]      # the photo's own maps, ready to tile
 tools/art/cc0.py model <prop-id> polyhaven:wooden_crate_01 [--tris=4000] [--height=M]   # needs Blender 4.2 ($BLENDER) and $GODOT
 ```
+
+Some art is built by scripts of our own, and a hand import over it would be lost at the next build: the players
+(`tools/art/players.sh`), your own gloves and sleeves (`tools/art/hands.sh`), the vehicles (`tools/art/vehicles/build.py`),
+the leaves and plants (`tools/art/foliage.py`) and the surfaces' fine grain (`tools/art/surface_grain.py`). Edit the script,
+not its files. `tools/art/texture-memory.py` adds up what the models' pictures take on the graphics card.
 
 A generated result is imported once it's finished:
 
@@ -259,7 +264,7 @@ the round ends, on a new seed each run, starting away from the last round's star
 the art on, fails it if any character's head or hands jump further than that in a frame (at 30 fps and above: below,
 the checks allow for the body's own motion, `CharactersDef.FrameLimit`), and `--min-contact-marks=N` if fewer of your bot
 teammates' contacts reached your HUD; `--fast --show-summary` at `--fixed-fps 1` films it through to its summary, a
-second of the round a frame. `--mode=solo|ffa|teams`, `--size=N` (opponents in solo, everyone in free-for-all, a side
+second of the round a frame. `--mode=solo|ffa|teams|frontline`, `--size=N` (opponents in solo, everyone in free-for-all, a side
 in teams), `--objective=eliminate|retrieve|hold|flag|escort` (the last two with `--mode=teams`) and `--place=ID` pick the mode, size,
 objective and where in the area (the menu's choices; they're in `rules.jsonc` and the level file's `places`), e.g.
 `-- --round-tour --mode=ffa --size=6 --place=warehouse`; `--render-scale=0.25` (with `--preset=low`) makes long lavapipe

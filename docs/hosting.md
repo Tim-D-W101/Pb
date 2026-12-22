@@ -184,7 +184,7 @@ Comments (`// …`) are allowed.
 | `port` | The UDP port people join on (47820). If you change it, forward that port instead, and people join with `ADDRESS:PORT`. |
 | `password` | One everyone joining must type, or `""` for none. |
 | `maxPeople` | The most people in at once, at most 10. Bots fill the places nobody takes. |
-| `rotation` | The rounds it plays in turn, starting again after the last. Each has `level`, `place`, `mode`, `size`, `objective` and `tier`. |
+| `rotation` | The rounds it plays in turn, starting again after the last. Each has `level`, `place`, `mode`, `size`, `objective` and `tier`, and `balls` for a front line. |
 | `bots` | `true`: bots fill the empty places. `false`: only people play, so teams and free-for-all need at least two (co-op always has the squad). |
 | `vote` | `true`: after each round, everyone votes on where to play next instead of following the rotation. |
 | `lobbyWait_s` | A round starts once everyone in the lobby is ready, or this many seconds after the first person readies up (`0`: only when everyone is). |
@@ -194,10 +194,11 @@ A round in `rotation` takes these values:
 
 | Key | Values |
 |---|---|
-| `level` | `oxbarrow_works`, `rail_yard`, `cold_store`, `hospital_wing` |
+| `level` | `oxbarrow_works`, `rail_yard`, `cold_store`, `hospital_wing`, `thornwick_woods`, `sports_ground` |
 | `place` | `null` for the whole area, or one of its places: `warehouse`, `offices`, `yard`, `east_field` (Oxbarrow Works); `engine_shed`, `wagons`, `signal_box`, `goods_shed` (Rail Yard); `store`, `docks`, `plant_room` (Cold Store); `wings`, `courtyard`, `boiler_house`, `car_park` (Hospital Wing) |
-| `mode` | `solo` (co-op against the squad), `teams`, `ffa` (free-for-all) |
-| `size` | as the menus offer it: solo 3, 4, 6 or 9 opponents; teams 2–5 a side; ffa 4, 6, 8 or 10 players |
+| `mode` | `solo` (co-op against the squad), `teams`, `ffa` (free-for-all), `frontline` (played at `sports_ground`, the whole or `crossfire`; `rail_yard`, `wagons`; `oxbarrow_works`, `yard`; `thornwick_woods`, `farm`) |
+| `size` | as the menus offer it: solo 3, 4, 6 or 9 opponents; teams and front line 2–5 a side; ffa 4, 6, 8 or 10 players |
+| `balls` | front line only: how many paintballs each player starts with, `50`, `100` or `200` (100 if it's left out) |
 | `objective` | `eliminate`, `retrieve` or `hold` (free-for-all is always eliminate) |
 | `tier` | the difficulty: `easy`, `normal`, `hard` |
 
@@ -205,6 +206,8 @@ Anything that doesn't fit falls back, and the log says so when the server starts
 
 - an area it doesn't know becomes Oxbarrow Works;
 - a place the area doesn't have becomes the whole area;
+- a front line in an area without one becomes a round of teams, and at a place without one it moves to the area's first that has;
+- a number of paintballs that isn't offered becomes the nearest that is;
 - a size that needs more than ten players becomes the mode's usual one;
 - an objective the place has no room for becomes eliminate;
 - a difficulty it doesn't know becomes normal.

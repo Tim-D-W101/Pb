@@ -56,6 +56,15 @@ public partial class SpectatorView : Node3D
     public bool Following => _watchable is not null;
 
     /// <summary>
+    /// Who got you has been shown, or skipped: what comes after has been told. (On a front line nothing may come after for
+    /// a while: you're waiting to be put back in.)
+    /// </summary>
+    public bool Finished { get; private set; }
+
+    /// <summary>Whether the pause key is left for the pause menu while you're shown who got you (you'll be back in: a front line).</summary>
+    public bool LeavePause { get; set; }
+
+    /// <summary>
     /// Shows who got <paramref name="victim"/> from above and behind where they stood, kept out of
     /// <paramref name="world"/>'s walls and ceilings, then runs <paramref name="finished"/>.
     /// </summary>
@@ -165,6 +174,7 @@ public partial class SpectatorView : Node3D
     {
         _left = 0f;
         _layer.Visible = false;
+        Finished = true;
         _finished();
     }
 
@@ -373,7 +383,7 @@ public partial class SpectatorView : Node3D
         if (!Following)
         {
             // (A tap comes as the click made from it: the touch controls leave fingers to the menus once you're out.)
-            if (_skippable && _left > 0f && _untilSkip <= 0f && Pressed(e))
+            if (_skippable && _left > 0f && _untilSkip <= 0f && Pressed(e) && !(LeavePause && e.IsActionPressed("pause")))
             {
                 GetViewport().SetInputAsHandled();
                 SkipOn();

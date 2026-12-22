@@ -6,10 +6,13 @@ you put it on the phone yourself ("sideloading"), as below.
 
 ## Getting the APK
 
-Every change builds it. On GitHub, open the repository's **Actions** tab, pick the newest **CI** run with a green tick
-(or the one for the pull request you want to try), scroll to **Artifacts** and download **Pb-android**. It's a zip
-holding `Pb.apk` and `HOW-TO-INSTALL.txt`. You need to be signed in to GitHub to download it; on the phone itself
-that works in its browser too.
+Open this on the phone: [Pb.apk](https://github.com/Tim-D-W101/Pb/releases/download/test-build/Pb.apk), the latest test
+build. It's on the same page as the Windows game made from the same version, and only the same build can play together. A
+[numbered release](https://github.com/Tim-D-W101/Pb/releases) has one too, and so does the page of a pull request you want
+to try (`preview-<number>`).
+
+(Every CI run also keeps it: in the repository's **Actions** tab, the run's **Artifacts**, **Pb-android**, a zip holding
+`Pb.apk` and `HOW-TO-INSTALL.txt`. That needs you to be signed in to GitHub.)
 
 ## Installing it on the phone
 

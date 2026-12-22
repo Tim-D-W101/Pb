@@ -151,6 +151,30 @@ public class FrontLineBotTests
         _out.WriteLine($"across an empty yard and a point in {arena.Sim.Match.Elapsed:0.0} s");
     }
 
+    /// <summary>A hold needs no paint, and behind their barrier it keeps them out: a bot there doesn't go home to fill up.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public void Holding_the_other_barrier_a_bot_stays_for_the_point_however_little_paint_it_has(int loader)
+    {
+        BotArena arena = BotArena.FrontLine("oxbarrow_works", "yard", 2, 3);
+        arena.Run((int)(Rules.Countdown * Second) + 2);
+        FrontLineState front = arena.Sim.Match!.FrontLine!;
+        foreach (BotBrain b in arena.Bots.Where(b => b.Self.Team == 1))
+        {
+            b.Self.Alive = false;
+            b.Self.BackInTick = int.MaxValue;
+        }
+
+        BotBrain[] mine = arena.Bots.Where(b => b.Self.Team == 0).ToArray();
+        arena.Sim.Withdraw(mine[1].Self.Id);
+        Assert.True(arena.Squad.Grid.TrySnap(front.SideOf(1).End.AreaMiddle, out Vector3 inside));
+        mine[0].Self.Position = inside;
+        mine[0].Self.Marker.Paint.Loader = loader;
+        arena.Run((int)((Rules.Hold + 1f) * Second), () => front.Sides[0].Points > 0);
+        Assert.Equal(1, front.Sides[0].Points);
+    }
+
     [Fact]
     public void Someone_standing_behind_their_barrier_is_gone_for()
     {

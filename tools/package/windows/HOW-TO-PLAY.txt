@@ -14,7 +14,7 @@ Getting started
 4. Which graphics suit your PC? "Speed test" in the menu runs for about a minute, says how fast the
    game is here and what to change if anything would suit better, and copies the result as text.
 
-The phone version is on the same page as this download, with HOW-TO-INSTALL.txt beside it. The small
+The phone version, Pb.apk, is on the same page as this download, which says how to install it. The small
 line in the bottom corner of the main menu says which build you have: the same line on the PC and the
 phone means the same game, and only the same build can play together.
 
@@ -25,14 +25,19 @@ The areas
   The Hospital Wing   three storeys of wards round an overgrown courtyard
   Thornwick Woods     a big woodsball site: woods, hedged fields, a fort, a farm, a camp, a scrapyard,
                       and buggies to drive between them
+  The Sports Ground   a small mown field of inflatable bunkers with a barrier at each end
 
 The modes
   Solo: clear the area of a squad. Free-for-all: everyone against everyone, up to ten.
   Teams: you and bot teammates against a bot team, up to 5 v 5.
   Objectives: retrieve (carry the case out), hold (keep the marked room), and in teams capture the
   flag (bring theirs home to your base) or VIP escort (get your VIP out through a far way out).
-  One hit with a ball that breaks on you and you're out; a bounce doesn't count. After that, a click
-  or any key goes straight on. Retry starts the same round again at once.
+  Front line: two teams, up to 5 v 5, each behind its barrier with 50, 100 or 200 paintballs. Hit, you
+  go back behind your barrier and come in again a few seconds later, full. Stand behind the other
+  side's barrier for 3 seconds for a point; first to three wins. Stand behind your own without firing
+  to fill up. At the Sports Ground, the Rail Yard, Oxbarrow Works' yard and Thornwick Woods' farm.
+  In every other mode one hit with a ball that breaks on you and you're out; a bounce never counts.
+  After that, a click or any key goes straight on. Retry starts the same round again at once.
 
 Controls (keyboard and mouse; a gamepad works too)
   WASD and mouse      move and look

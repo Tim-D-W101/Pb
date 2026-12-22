@@ -116,8 +116,9 @@ public sealed class MaterialLibrary
 
         Shared? shared = null;
         MaterialDef def = _defs[index];
-        if (Phone && Shareable(def))
+        if (Phone && Shareable(def) && LoadTexture(def.Albedo) is not null)
         {
+            // (The others with the same photo have it too: nothing's loaded for looking, only what the place is made of.)
             // The leader is the first by index, so it's the same whichever is asked for first.
             int leader = int.MaxValue, members = 0;
             foreach ((int other, MaterialDef d) in _defs)
@@ -156,8 +157,8 @@ public sealed class MaterialLibrary
     /// <summary>Whether this run draws with the phone's renderer.</summary>
     internal static readonly bool Phone = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
 
-    /// <summary>Whether a tint is all that sets a material apart from the others with its photos (and the photos are there).</summary>
-    private static bool Shareable(MaterialDef def) => def.Alpha > 0.999f && def.Worn <= 0f && def.Normal is not null && def.RoughnessMap is not null && LoadTexture(def.Albedo) is not null;
+    /// <summary>Whether a tint is all that sets a material apart from the others with its photos.</summary>
+    private static bool Shareable(MaterialDef def) => def.Alpha > 0.999f && def.Worn <= 0f && def.Albedo is not null && def.Normal is not null && def.RoughnessMap is not null;
 
     /// <summary>The index of the kit material with this id, or −1.</summary>
     public int Find(string id) => _ids.TryGetValue(id, out int index) ? index : -1;

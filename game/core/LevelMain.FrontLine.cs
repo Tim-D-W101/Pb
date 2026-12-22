@@ -22,6 +22,9 @@ public partial class LevelMain
 
     /// <summary>You're out and don't steer: the level put a pilot in, in place of <see cref="_pilotBefore"/>.</summary>
     private bool _outOfYourHands;
+
+    /// <summary>Hit on a front line, waiting to be put back in: the round's still yours, so it can be paused.</summary>
+    private bool SentBack => _match.FrontLine is not null && _match.Phase != MatchPhase.Ended && _outOfYourHands;
     private ICommandSource? _pilotBefore;
     private FrontLineHud? _frontHud;
 

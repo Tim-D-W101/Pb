@@ -101,16 +101,18 @@ public static partial class BuildingDetails
                     }
                 }
 
-                // The ridge: a capping folded over it, each leg lying on its slope.
-                Vector3 crown = Plan(mid, peak, ridge);
-                ShapeMesh on = Mesh(crown, _roofBottom);
+                // The ridge: a capping folded over it, each leg lying on its slope, and none where the slope has fallen in.
                 foreach (float side in new[] { -1f, 1f })
                 {
                     const float leg = 0.2f;
                     Vector3 down = Plan(0f, -MathF.Sin(slope), side * MathF.Cos(slope));
                     Vector3 normal = Plan(0f, MathF.Cos(slope), side * MathF.Sin(slope));
-                    Bevelled(on, trim >= 0 ? trim : sheets, crown + down * (leg * 0.5f - 0.01f) + normal * 0.012f, new Vector3(to - from + 0.01f, 0.026f, leg),
-                        new Basis(normal.Cross(down), normal, down));
+                    foreach ((float a, float b) in Unholed(from, to, ridge + side * 0.05f, alongX))
+                    {
+                        Vector3 crown = Plan((a + b) * 0.5f, peak, ridge);
+                        Bevelled(Mesh(crown, _roofBottom), trim >= 0 ? trim : sheets, crown + down * (leg * 0.5f - 0.01f) + normal * 0.012f,
+                            new Vector3(b - a + 0.01f, 0.026f, leg), new Basis(normal.Cross(down), normal, down));
+                    }
                 }
             }
 
@@ -134,6 +136,46 @@ public static partial class BuildingDetails
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// What's left of a length along the roof, <paramref name="from"/> to <paramref name="to"/>, once its holes are cut out
+        /// of it (at <paramref name="across"/>, the other way over the roof).
+        /// </summary>
+        private List<(float From, float To)> Unholed(float from, float to, float across, bool alongX)
+        {
+            var left = new List<(float From, float To)> { (from, to) };
+            foreach (Rect2 hole in _holes)
+            {
+                (float u0, float u1, float v0, float v1) = alongX
+                    ? (hole.Position.X, hole.End.X, hole.Position.Y, hole.End.Y) : (hole.Position.Y, hole.End.Y, hole.Position.X, hole.End.X);
+                if (across <= v0 || across >= v1)
+                {
+                    continue;
+                }
+
+                for (int i = left.Count - 1; i >= 0; i--)
+                {
+                    (float a, float b) = left[i];
+                    if (u1 <= a || u0 >= b)
+                    {
+                        continue;
+                    }
+
+                    left.RemoveAt(i);
+                    if (b - u1 > 0.02f)
+                    {
+                        left.Insert(i, (u1, b));
+                    }
+
+                    if (u0 - a > 0.02f)
+                    {
+                        left.Insert(i, (a, u0));
+                    }
+                }
+            }
+
+            return left;
         }
 
         /// <summary>Whether a plan point is over one of the roof's holes, give or take <paramref name="margin"/>.</summary>

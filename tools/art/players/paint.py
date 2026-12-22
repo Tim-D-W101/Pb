@@ -669,12 +669,11 @@ def man_c(c):
 
 ABOUT = {
     "a": ("The first man: a race jersey and helmet shell in the side's colour, black panels, a scarf at the neck, dark trousers, a smoked lens.",
-          "tools/art/players/source_a.glb, a model generated for this game in Phase 2 (its record's prompt: a full-body paintball player in full gear, an "
-          "athletic man in a green and black jersey)"),
+          "tools/art/players/source_a.glb, generated for this game in Phase 2 (record player_source_a)"),
     "b": ("The second man, stocky: a camouflage smock and mask shell in the side's colour, woodland trousers, a dark hood, a teal lens, a goggle strap.",
-          "tools/art/players/source_b.glb, a model generated for this game in Phase 2 (a full-body paintball player in full gear, a stocky man in woodland camouflage)"),
+          "tools/art/players/source_b.glb, generated for this game in Phase 2 (record player_source_b)"),
     "c": ("The third man, long and lean: a hooded sweatshirt and a backwards cap in the side's colour, a chest rig with pouches, stone trousers, tan gloves, "
-          "a dark mask with an amber lens.", "the second man's body, tools/art/players/source_b.glb, slimmed"),
+          "a dark mask with an amber lens.", "the second man's body, tools/art/players/source_b.glb (record player_source_b), slimmed"),
 }
 
 IMPORT = (

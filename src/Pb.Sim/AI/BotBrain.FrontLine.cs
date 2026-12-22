@@ -53,8 +53,8 @@ public sealed partial class BotBrain
     /// <summary>What this bot is up to in a front line (<see cref="FrontDuty.None"/> in any other round).</summary>
     public FrontDuty Front =>
         _sim.Match?.FrontLine is not { } front ? FrontDuty.None
-        : _fillUp ? FrontDuty.FillUp
         : front.Against(Self.Team).End.Contains(Self.Position) ? FrontDuty.Hold
+        : _fillUp ? FrontDuty.FillUp
         : _intruder >= 0 ? FrontDuty.Defend
         : _frontGuard ? FrontDuty.Guard
         : FrontDuty.Press;
@@ -137,6 +137,15 @@ public sealed partial class BotBrain
     private void DecideFrontLine(FrontLineState front, Awareness? f, bool seen)
     {
         FrontLineBotRules b = front.Rules.Bots;
+        if (front.Against(Self.Team).End.Contains(Self.Position))
+        {
+            // Behind their barrier: nothing takes it out again, not even an empty loader (three seconds there is a point,
+            // and everyone's full again); it shoots from in there.
+            _fillUp = false;
+            BackToFrontPart();
+            return;
+        }
+
         int loader = Self.Marker.Paint.Loader;
         if (_fillUp ? loader >= front.Balls : loader == 0 || (!seen && loader <= b.RefillBelow * front.Balls))
         {
@@ -155,13 +164,6 @@ public sealed partial class BotBrain
                 GoTo(OwnRow(front), BotGait.Run);
             }
 
-            return;
-        }
-
-        if (front.Against(Self.Team).End.Contains(Self.Position))
-        {
-            // Behind their barrier: nothing takes it out again; it shoots from in there.
-            BackToFrontPart();
             return;
         }
 

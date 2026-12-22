@@ -108,6 +108,12 @@ def record(kind, asset_id, library, asset, prompt, files, notes):
     RECORDS.write_text(text[:start] + json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def given(options, *names):
+    """The options that change how it looks, as they were given, for its record: the same import again makes the same files."""
+    said = " ".join(f"--{k}" if options[k] == "1" and k == "only-albedo" else f"--{k}={options[k]}" for k in names if k in options)
+    return f"; imported with {said}" if said else ""
+
+
 def import_texture(asset_id, library, asset, options):
     size = int(options.get("size", 1024))
     ao = float(options.get("ao", 0.5))
@@ -133,7 +139,8 @@ def import_texture(asset_id, library, asset, options):
             settings.write_text(IMPORT_SETTINGS.format(normal=1 if name == "normal" else 2))
         files.append(f"res://art/textures/{path.name}")
     mean = tuple(int(v) for v in np.asarray(albedo).reshape(-1, 3).mean(axis=0))
-    record("texture", asset_id, library, asset, credit, files, f"{size} px, the photo's own maps, occlusion {ao:g} baked in")
+    changed = given(options, "neutral", "saturation", "brightness", "only-albedo")
+    record("texture", asset_id, library, asset, credit, files, f"{size} px, the photo's own maps, occlusion {ao:g} baked in" + changed)
     print(f"CC0 texture {asset_id}: {size} px, mean colour #{mean[0]:02x}{mean[1]:02x}{mean[2]:02x}. In kit/materials.jsonc, set "
           f"albedo, normal and roughnessMap to {', '.join(files)}")
 
@@ -159,10 +166,11 @@ def import_model(asset_id, library, asset, options):
                         str(source), str(glb), str(options.get("tris", 4000)), str(options.get("rotate", 0)), str(options.get("only", "")), str(options.get("fit", ""))],
                        check=True, stdout=subprocess.DEVNULL)
         extra = [f"--{k}={options[k]}" for k in ("max-texture", "height", "roughness") if k in options]
+        credit = f"{info['name']} by {', '.join(info.get('authors', {}))}: {', '.join(info.get('tags', [])[:10])}" + given(options, "tris", "rotate", "only", "fit")
         subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", str(GAME), "res://tools/ArtImport.tscn", "--", "--model",
                         f"--id={asset_id}", f"--source={glb}", f"--job={library}/{asset}", f"--generator={LIBRARIES[library][0]} (free library)",
                         f"--licence={LICENCE}", f"--url={LIBRARIES[library][1]}{asset}",
-                        f"--prompt={info['name']} by {', '.join(info.get('authors', {}))}: {', '.join(info.get('tags', [])[:10])}", *extra], check=True)
+                        f"--prompt={credit}", *extra], check=True)
 
 
 def main():
