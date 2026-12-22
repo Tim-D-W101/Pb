@@ -74,6 +74,12 @@ into.
 
 ![Before and now: the hospital](phase-8/hospital.jpg)
 
+![The old buggy and the new one](phase-8/buggy.jpg)
+
+Every place, from the spots the menu's pictures are taken at (the menu shows the new ones):
+
+![Before and now: every place](phase-8/places.jpg)
+
 ## The players
 
 - **Three men**, in clothes that show their side: the jersey, the headgear, the armband and the marker's loader are all in
@@ -107,7 +113,30 @@ godot --path game res://scenes/Level.tscn -- --hands-demo                    # y
 
 ## What was checked
 
-@@CHECKS@@
+On the final code, on the build machine (which has no graphics card):
+
+- **839 tests** of the rules, the ballistics, the bots, the data and the network code: all pass.
+- **80 scripted runs of the game**: all pass. They play whole rounds in every mode and place, work every menu and card at
+  three phone shapes, and drive the new parts: a front line on each of its fields and by touch, the pause while you're sent
+  back, the speed test, the hands, the ladders.
+- **Networked rounds**: a server and five players at 100 ms, two of them cheating, played five rounds, the last a front
+  line. Every copy ended with the
+  server's result, and both cheats were caught.
+- **A phone's budget** (850 draw calls and 750,000 triangles a frame, counted at the busy end; 6 ms of the game's own work):
+
+  | | Draw calls | Triangles | The game's work |
+  |---|---|---|---|
+  | Driving the buggy through the woods | 667 | 636,000 | 2.5 ms |
+  | A 4 v 4 team round in the woods | 728 | 674,000 | 3.8 ms |
+  | A 4 v 4 front line on the farm | 738 | 717,000 | 2.5 ms |
+
+  The farm was over it at first (948 and 912,000). The players' shadows were the biggest part, so on a phone they're cast by
+  plainer shapes now, and CI holds the farm to the budget from here on.
+- **Graphics memory** on a PC, in the hospital on Medium: 702 MB. It was 1,114 MB until the engine's store for reflections
+  was cut to the size the game uses.
+- **40 front lines between bots**, while the mode was being tuned: every one had a winner, in 2 to 10 minutes.
+- **An independent review of all the code** found 16 faults, all put right. The worst: a match
+  that ended while you were sent back never showed its summary.
 
 ## Known issues, and what only you can tell
 
