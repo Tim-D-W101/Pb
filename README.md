@@ -53,7 +53,7 @@ that's mostly the game (FIRE, AIM and JUMP, with the rest coming up when it's wa
 old layout is still in Settings); a third-person camera, behind you and over your shoulder (H on a computer, VIEW on a
 phone), with the ball still going where the crosshair is; and, for a phone, a held FIRE that keeps firing, a look that slows
 on an opponent, a 3D view that's drawn smaller when the frame rate can't be held, a shorter wait for a round and a buzz when
-you're hit.** Phase 2 is built
+you're hit.** **Phase 8, a better-looking, livelier Pb, is a [plan](docs/phase-8.md) waiting for the owner's choice.** Phase 2 is built
 ([report](docs/reports/phase-2.md), [plan](docs/phase-2.md)). Phase 1 built the ballistics sandbox, a
 range with real paintball ballistics, break/bounce, splats, a marker with loader, pods and air, and a 1,000-ball stress mode
 ([report](docs/reports/phase-1.md)). Phase 2 built the first compound, **Oxbarrow Works**: a
