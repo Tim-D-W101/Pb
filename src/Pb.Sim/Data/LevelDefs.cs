@@ -1650,6 +1650,13 @@ public sealed class AreaEntryDef : IValidatable
     /// </summary>
     public string[] Roster { get; set; } = Array.Empty<string>();
 
+    /// <summary>
+    /// The place the menu has picked when you haven't played this area last (an id from the level's "places"): a smaller
+    /// part of a big area, where a first round finds its opponents sooner. The first place, the whole area, if left out.
+    /// </summary>
+    [Optional]
+    public string? FirstPlace { get; set; }
+
     public void Validate(Validator v)
     {
         v.NotEmpty(nameof(Id), Id);

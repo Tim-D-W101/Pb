@@ -579,8 +579,8 @@ public partial class MainMenu : Control
 
     /// <summary>
     /// Where in the area (left), then the mode, size, objective and difficulty (right), with what each means, your
-    /// record and Start: last round's choices, else the whole area, the first mode at its default size, eliminate, on
-    /// Normal. Picking a mode offers its sizes; picking a place offers the objectives it has room for (none in
+    /// record and Start: last round's choices, else one of a big area's smaller places (levels/areas.jsonc "firstPlace"),
+    /// the first mode at its default size, eliminate, on Normal. Picking a mode offers its sizes; picking a place offers the objectives it has room for (none in
     /// free-for-all, which is always last one standing).
     /// </summary>
     private void AddRoundChoices(VBoxContainer card, AreaEntryDef entry, LevelLayout level)
@@ -589,7 +589,7 @@ public partial class MainMenu : Control
         IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
         bool again = GameSession.LevelId == entry.Id;
         IReadOnlyList<PlaceSpec> places = level.Places;
-        int placeIndex = Math.Max(0, again ? places.ToList().FindIndex(p => p.Id == GameSession.PlaceId) : 0);
+        int placeIndex = Math.Max(0, places.ToList().FindIndex(p => p.Id == (again ? GameSession.PlaceId : _data.FirstPlace(entry).Id)));
         PlaceSpec place = places[placeIndex];
         int modeIndex = Math.Max(0, again ? modes.ToList().FindIndex(m => m.Id == GameSession.ModeId) : 0);
         GameMode mode = modes[modeIndex];

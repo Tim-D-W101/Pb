@@ -64,6 +64,27 @@ public class RecordBookTests
     }
 
     [Fact]
+    public void A_round_says_which_of_your_bests_it_beat()
+    {
+        var records = new RecordBook(Areas(accuracyMinShots: 10));
+        // The first round there sets every record and beats none.
+        Assert.False(records.Add(Round("one", RoundOutcome.Cleared, elapsed: 400f, shots: 50, hits: 10, eliminations: 4)).Any);
+        // Faster, straighter and more of them out: all three, each with what it beat.
+        Assert.Equal(new BeatenBests(400f, 0.2f, 4), records.Add(Round("one", RoundOutcome.Cleared, elapsed: 320f, shots: 50, hits: 20, eliminations: 5)));
+        // As good as the best isn't better, and a quick loss is no fastest win.
+        Assert.False(records.Add(Round("one", RoundOutcome.Cleared, elapsed: 320f, shots: 50, hits: 20, eliminations: 5)).Any);
+        Assert.False(records.Add(Round("one", RoundOutcome.Eliminated, elapsed: 30f, shots: 50, hits: 5, eliminations: 0)).Any);
+        // Too few shots for the accuracy to count.
+        Assert.False(records.Add(Round("one", RoundOutcome.Eliminated, elapsed: 30f, shots: 3, hits: 3, eliminations: 1)).Any);
+        // Another difficulty and another place have their own bests, which start from nothing.
+        Assert.False(records.Add(Round("one", RoundOutcome.Cleared, tier: "hard", elapsed: 100f, shots: 20, hits: 19, eliminations: 9)).Any);
+        Assert.False(records.Add(Round("one", RoundOutcome.Cleared, elapsed: 100f, shots: 20, hits: 19, eliminations: 9, place: "yard")).Any);
+        // Your first win somewhere you've only lost has no win to beat.
+        records.Add(Round("two", RoundOutcome.Eliminated, elapsed: 60f, shots: 0, hits: 0, eliminations: 0));
+        Assert.False(records.Add(Round("two", RoundOutcome.Cleared, elapsed: 200f, shots: 20, hits: 5, eliminations: 3)).Any);
+    }
+
+    [Fact]
     public void Each_place_keeps_its_own_records()
     {
         var records = new RecordBook(Areas());

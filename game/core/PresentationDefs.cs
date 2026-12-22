@@ -3416,6 +3416,9 @@ public sealed class HudDef : IValidatable
 
     public float ChatShow_s { get; set; }
 
+    /// <summary>A round played again starts without its briefing: a line says what's being played, this long (s).</summary>
+    public float RulesLine_s { get; set; }
+
     public string[] Callsigns { get; set; } = System.Array.Empty<string>();
 
     public CalloutsDef Callouts { get; set; } = new();
@@ -3439,6 +3442,7 @@ public sealed class HudDef : IValidatable
         v.InRange(nameof(CalloutMark_s), CalloutMark_s, 0.5, 30);
         v.InRange(nameof(ChatLines), ChatLines, 1, 20);
         v.InRange(nameof(ChatShow_s), ChatShow_s, 1, 120);
+        v.InRange(nameof(RulesLine_s), RulesLine_s, 0, 30);
         if (Callsigns.Length < 9 || Callsigns.Distinct().Count() != Callsigns.Length)
         {
             v.Error(nameof(Callsigns), "needs at least nine different callsigns (one per opponent)");
@@ -3639,6 +3643,9 @@ public sealed class SpectatorDef : IValidatable
 {
     public float Duration_s { get; set; }
 
+    /// <summary>Any key, click or tap skips the rest from this long after the hit (s): the presses of the fight you were in don't.</summary>
+    public float SkipAfter_s { get; set; }
+
     /// <summary>Camera position: this far above your eye and this far back from the shooter's line.</summary>
     public float Height_m { get; set; }
 
@@ -3652,6 +3659,7 @@ public sealed class SpectatorDef : IValidatable
     public void Validate(Validator v)
     {
         v.InRange(nameof(Duration_s), Duration_s, 0.5, 30);
+        v.InRange(nameof(SkipAfter_s), SkipAfter_s, 0, 30);
         v.InRange(nameof(Height_m), Height_m, 0, 10);
         v.InRange(nameof(Back_m), Back_m, 0, 20);
         v.InRange(nameof(FollowBack_m), FollowBack_m, 0.5, 20);
