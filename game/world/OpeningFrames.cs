@@ -16,9 +16,12 @@ namespace Pb.Game.World;
 public static class OpeningFrames
 {
     /// <summary>Width of a window frame's members in the wall's plane, and their depth into it (m).</summary>
-    private const float FrameWidth = 0.06f, FrameDepth = 0.06f;
+    private const float FrameWidth = 0.06f, FrameDepth = 0.1f;
 
-    private const float MullionWidth = 0.035f, MullionDepth = 0.045f;
+    /// <summary>How much of the edges of frames and glazing bars is taken off (m), so they catch the light, and how worn they are.</summary>
+    private const float Bevel = 0.006f, Wear = 0.5f;
+
+    private const float MullionWidth = 0.035f, MullionDepth = 0.055f;
 
     private const float DoorFrameWidth = 0.075f, DoorFrameDepth = 0.1f;
 
@@ -78,10 +81,21 @@ public static class OpeningFrames
         Vector3 At(float x, float y) => center + u * x + v * y;
 
         // The outer frame: sides full height, head and sill between them.
-        mesh.Box(material, At(-hw + FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth), frame);
-        mesh.Box(material, At(hw - FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth), frame);
-        mesh.Box(material, At(0f, hh - FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth), frame);
-        mesh.Box(material, At(0f, -hh + FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth * 1.3f), frame);
+        mesh.Bevelled(material, At(-hw + FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth), frame, Bevel, Wear);
+        mesh.Bevelled(material, At(hw - FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth), frame, Bevel, Wear);
+        mesh.Bevelled(material, At(0f, hh - FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth), frame, Bevel, Wear);
+        mesh.Bevelled(material, At(0f, -hh + FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth * 1.3f), frame, Bevel, Wear);
+
+        // The putty line: a slim bead just inside the frame, which gives the glazing its step.
+        if (mesh.Fine)
+        {
+            float bx = hw - FrameWidth - 0.007f, by = hh - FrameWidth - 0.007f;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                mesh.Box(material, At(s * bx, 0f), new Vector3(0.014f, 2f * by, 0.03f), frame);
+                mesh.Box(material, At(0f, s * by), new Vector3(2f * bx, 0.014f, 0.03f), frame);
+            }
+        }
 
         // Mullions and transoms divide the rest into panes.
         float x0 = -hw + FrameWidth, x1 = hw - FrameWidth, y0 = -hh + FrameWidth, y1 = hh - FrameWidth;
@@ -90,13 +104,13 @@ public static class OpeningFrames
         for (int i = 1; i < across; i++)
         {
             float x = Mathf.Lerp(x0, x1, (float)i / across);
-            mesh.Box(material, At(x, 0f), new Vector3(MullionWidth, y1 - y0, MullionDepth), frame);
+            mesh.Bevelled(material, At(x, 0f), new Vector3(MullionWidth, y1 - y0, MullionDepth), frame, Bevel, Wear);
         }
 
         for (int j = 1; j < down; j++)
         {
             float y = Mathf.Lerp(y0, y1, (float)j / down);
-            mesh.Box(material, At(0f, y), new Vector3(x1 - x0, MullionWidth, MullionDepth), frame);
+            mesh.Bevelled(material, At(0f, y), new Vector3(x1 - x0, MullionWidth, MullionDepth), frame, Bevel, Wear);
         }
 
         if (glass < 0)
@@ -161,8 +175,8 @@ public static class OpeningFrames
         Vector3 n = u.Cross(v).Normalized();
         var frame = new Basis(u, v, n);
         Vector3 At(float x, float y) => center + u * x + v * y;
-        mesh.Box(material, At(-hw + DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth), frame);
-        mesh.Box(material, At(hw - DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth), frame);
-        mesh.Box(material, At(0f, hh - DoorFrameWidth * 0.5f), new Vector3(2f * hw - 2f * DoorFrameWidth, DoorFrameWidth, DoorFrameDepth), frame);
+        mesh.Bevelled(material, At(-hw + DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth), frame, Bevel, Wear);
+        mesh.Bevelled(material, At(hw - DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth), frame, Bevel, Wear);
+        mesh.Bevelled(material, At(0f, hh - DoorFrameWidth * 0.5f), new Vector3(2f * hw - 2f * DoorFrameWidth, DoorFrameWidth, DoorFrameDepth), frame, Bevel, Wear);
     }
 }

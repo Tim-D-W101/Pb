@@ -8,13 +8,15 @@
   "slabThickness_m": 0.2,
   "footprint_m": [0, 0, 8, 4],
   "floorMaterial": "concrete_floor",
-  "frames": "door_wood",
+  "frames": "steel_white",
   "gutters": "steel_rust",
   "fittings": "steel_painted",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "steel_white", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.3 },
   "markings": {
     "color": "#e2ddcf",
     "lineWidth_m": 0.1,
-    "stencils": [ { "text": "SIGNAL BOX", "at_m": [4, 3.0, 4.16], "size_m": 0.32, "wall": true } ]
+    "stencils": [ { "text": "SIGNAL BOX", "at_m": [4, 2.92, 4.16], "size_m": 0.32, "wall": true, "color": "#f2efe4", "board": "steel_green" } ]
   },
   "walls": [
     {
@@ -29,7 +31,7 @@
     },
     {
       "storey": 1, "points_m": [[0, 0], [8, 0], [8, 4], [0, 4]], "closed": true,
-      "thickness_m": 0.15, "material": "door_wood",
+      "thickness_m": 0.15, "material": "planks_green",
       "openings": [
         { "segment": 0, "at_m": 1.4, "width_m": 2.2, "sill_m": 0.9, "height_m": 1.6, "kind": "window" },
         { "segment": 0, "at_m": 4.0, "width_m": 2.2, "sill_m": 0.9, "height_m": 1.6, "kind": "window" },
@@ -45,14 +47,14 @@
     // The landing's railing (its south side is where the stairs come up).
     {
       "storey": 1, "baseElevation_m": 3.2, "height_m": 1.0, "style": "railing",
-      "points_m": [[8.15, 0.05], [9.55, 0.05], [9.55, 1.55]], "thickness_m": 0.05, "material": "steel_painted"
+      "points_m": [[8.15, 0.05], [9.55, 0.05], [9.55, 1.55]], "thickness_m": 0.05, "material": "steel_white"
     }
   ],
   "floors": [
     { "elevation_m": 3.2, "rect_m": [0, 0, 8, 4], "material": "wood_planks" },
     { "elevation_m": 3.2, "rect_m": [8.0, 0, 9.6, 1.6], "material": "wood_planks" }
   ],
-  "roof": { "rect_m": [-0.4, -0.4, 8.4, 4.4], "material": "roof_felt", "ceilingMaterial": "wood_planks" },
+  "roof": { "rect_m": [-0.4, -0.4, 8.4, 4.4], "material": "roof_felt", "ceilingMaterial": "wood_planks", "pitch": { "rise_m": 1.4, "material": "roof_slates", "gables": "planks_green", "trim": "steel_white" } },
   "stairs": [ { "start_m": [8.8, 6.6], "yaw_deg": 0, "width_m": 1.0, "run_m": 5.0, "rise_m": 3.2, "steps": 17, "material": "wood_planks" } ],
   "props": [
     { "prop": "crate_small", "position_m": [1.0, 0, 1.0] },

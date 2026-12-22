@@ -149,12 +149,19 @@ public sealed class MaterialLibrary
             material.SetShaderParameter("albedo_tex", albedo);
             material.SetShaderParameter("break_up", def.BreakUpRepeat);
             material.SetShaderParameter("texture_tint", Conv.ParseColor(def.Tint, Colors.White));
+            material.SetShaderParameter("tint_paint_only", def.TintPaintOnly);
+            if (def.Worn > 0f && LoadTexture(def.WornAlbedo) is { } worn)
+            {
+                material.SetShaderParameter("worn_tex", worn);
+                material.SetShaderParameter("worn_share", def.Worn);
+            }
         }
 
         material.SetShaderParameter("has_normal_tex", normal is not null);
         if (normal is not null)
         {
             material.SetShaderParameter("normal_tex", normal);
+            material.SetShaderParameter("bumps", def.Bumps);
         }
 
         material.SetShaderParameter("has_roughness_tex", roughness is not null);
@@ -163,8 +170,22 @@ public sealed class MaterialLibrary
             material.SetShaderParameter("roughness_tex", roughness);
         }
 
+        if (def.Grain is { } grain && LoadTexture(grain.Texture) is { } grainPicture)
+        {
+            material.SetShaderParameter("grain_tex", grainPicture);
+            material.SetShaderParameter("grain_tile_m", grain.Tile_m);
+            material.SetShaderParameter("grain_light", grain.Light);
+            material.SetShaderParameter("grain_bumps", grain.Bumps);
+            // How big a pixel is on a surface that far off: the shader measures nearness by it, so a sharper screen or a
+            // scope's zoom shows the grain from further away.
+            material.SetShaderParameter("grain_fade_px_m", grain.FadeOut_m * PixelPerMetre);
+        }
+
         return material;
     }
+
+    /// <summary>The width of a pixel on a surface a metre away (m), 1080 lines high at a 75° vertical field of view.</summary>
+    private const float PixelPerMetre = 2f * 0.7673f / 1080f;
 
     private static Texture2D? LoadTexture(string? path) => ArtFiles.Load<Texture2D>(path);
 }

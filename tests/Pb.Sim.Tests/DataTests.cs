@@ -131,7 +131,7 @@ public class DataTests
         // presentation.jsonc is the game's file, not the sim's: every art path in it counts.
         IEnumerable<string> presentation = Regex.Matches(source.ReadAllText("presentation.jsonc"), "\"(res://art/[^\"]+)\"")
             .Select(m => m.Groups[1].Value);
-        return data.Kit.Materials.SelectMany(m => new[] { m.Def.Albedo, m.Def.Normal, m.Def.RoughnessMap })
+        return data.Kit.Materials.SelectMany(m => new[] { m.Def.Albedo, m.Def.Normal, m.Def.RoughnessMap, m.Def.WornAlbedo, m.Def.Grain?.Texture })
             .Concat(data.Kit.Props.Values.Select(p => p.Def.Model))
             .Concat(presentation)
             .Where(path => !string.IsNullOrWhiteSpace(path) && !recorded.Contains(path))

@@ -10,13 +10,13 @@
   "footprint_m": [0, 0, 2.4, 32],
   "floorMaterial": "ballast",
   "walls": [
-    { "storey": 0, "baseElevation_m": 6.0, "height_m": 1.2, "style": "railing", "points_m": [[0.05, 0], [0.05, 32]], "thickness_m": 0.05, "material": "steel_painted" },
-    { "storey": 0, "baseElevation_m": 6.0, "height_m": 1.2, "style": "railing", "points_m": [[2.35, 0], [2.35, 32]], "thickness_m": 0.05, "material": "steel_painted" }
+    { "storey": 0, "baseElevation_m": 6.0, "height_m": 1.2, "style": "railing", "points_m": [[0.05, 0], [0.05, 32]], "thickness_m": 0.05, "material": "steel_green" },
+    { "storey": 0, "baseElevation_m": 6.0, "height_m": 1.2, "style": "railing", "points_m": [[2.35, 0], [2.35, 32]], "thickness_m": 0.05, "material": "steel_green" }
   ],
-  "floors": [ { "elevation_m": 6.0, "rect_m": [0, 0, 2.4, 32], "material": "steel_painted" } ],
+  "floors": [ { "elevation_m": 6.0, "rect_m": [0, 0, 2.4, 32], "material": "steel_tread" } ],
   "stairs": [
-    { "start_m": [1.2, -9.3], "yaw_deg": 180, "width_m": 1.4, "run_m": 9.3, "rise_m": 6.0, "steps": 33, "material": "steel_painted" },
-    { "start_m": [1.2, 41.3], "yaw_deg": 0, "width_m": 1.4, "run_m": 9.3, "rise_m": 6.0, "steps": 33, "material": "steel_painted" }
+    { "start_m": [1.2, -9.3], "yaw_deg": 180, "width_m": 1.4, "run_m": 9.3, "rise_m": 6.0, "steps": 33, "material": "steel_tread" },
+    { "start_m": [1.2, 41.3], "yaw_deg": 0, "width_m": 1.4, "run_m": 9.3, "rise_m": 6.0, "steps": 33, "material": "steel_tread" }
   ],
   "columns": [
     { "at_m": [0.2, 0.3], "size_m": [0.3, 0.3], "height_m": 5.85, "material": "steel_rust" },

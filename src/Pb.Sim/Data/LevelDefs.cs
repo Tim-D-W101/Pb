@@ -59,7 +59,44 @@ public sealed class MaterialsDef : IValidatable
 {
     public MaterialDef[] Materials { get; set; } = Array.Empty<MaterialDef>();
 
-    public void Validate(Validator v) => LevelDefChecks.UniqueIds(v, nameof(Materials), Materials, m => m.Id);
+    /// <summary>The fine grain every surface shows close up; none without it.</summary>
+    [Optional]
+    public GrainDef? Grain { get; set; }
+
+    public void Validate(Validator v)
+    {
+        LevelDefChecks.UniqueIds(v, nameof(Materials), Materials, m => m.Id);
+        Grain?.Validate(v.Scope(nameof(Grain)));
+    }
+}
+
+/// <summary>
+/// The grain drawn over a surface seen from closer than its photo has pixels for (<c>tools/art/surface_grain.py</c>): a
+/// tiling picture, red its light and dark, green and blue its bumps. Looks only.
+/// </summary>
+public sealed class GrainDef : IValidatable
+{
+    public string Texture { get; set; } = "";
+
+    /// <summary>What one repeat covers (m).</summary>
+    public float Tile_m { get; set; }
+
+    /// <summary>How much lighter and darker it makes a surface (0 none), and how strong its bumps are.</summary>
+    public float Light { get; set; }
+
+    public float Bumps { get; set; }
+
+    /// <summary>The distance it has faded out by (m), on a 1080p screen at the usual field of view.</summary>
+    public float FadeOut_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.NotEmpty(nameof(Texture), Texture);
+        v.InRange(nameof(Tile_m), Tile_m, 0.02, 10);
+        v.InRange(nameof(Light), Light, 0, 1);
+        v.InRange(nameof(Bumps), Bumps, 0, 4);
+        v.InRange(nameof(FadeOut_m), FadeOut_m, 0.5, 50);
+    }
 }
 
 /// <summary>
@@ -112,6 +149,29 @@ public sealed class MaterialDef : IValidatable
     [Optional]
     public string? Tint { get; set; }
 
+    /// <summary>
+    /// The tint colours the photo's grey paint only and leaves its rust alone, so one photo of worn white paint makes a door
+    /// blue and a container red, each rusting the same brown (<c>tools/art/cc0.py</c>, --neutral).
+    /// </summary>
+    [Optional]
+    public bool TintPaintOnly { get; set; }
+
+    /// <summary>A second photo of the same surface further gone, drawn over the first in broad patches by <see cref="Worn"/>.</summary>
+    [Optional]
+    public string? WornAlbedo { get; set; }
+
+    /// <summary>How much of the surface shows <see cref="WornAlbedo"/>: 0 none, 1 nearly all of it.</summary>
+    [Optional]
+    public float Worn { get; set; }
+
+    /// <summary>How deep the photo's bumps look: 1 is the normal map as it came.</summary>
+    [Optional]
+    public float Bumps { get; set; } = 1f;
+
+    /// <summary>The file's <see cref="MaterialsDef.Grain"/>, handed on to each material as the kit loads.</summary>
+    [Optional]
+    public GrainDef? Grain { get; set; }
+
     public void Validate(Validator v)
     {
         v.NotEmpty(nameof(Id), Id);
@@ -126,6 +186,12 @@ public sealed class MaterialDef : IValidatable
         v.InRange(nameof(Weathering), Weathering, 0, 1);
         v.InRange(nameof(Metallic), Metallic, 0, 1);
         v.InRange(nameof(Alpha), Alpha, 0.05, 1);
+        v.InRange(nameof(Worn), Worn, 0, 1);
+        v.InRange(nameof(Bumps), Bumps, 0, 3);
+        if (Worn > 0f && WornAlbedo is null)
+        {
+            v.Error(nameof(Worn), "needs a wornAlbedo to show");
+        }
     }
 }
 
@@ -365,6 +431,14 @@ public sealed class BuildingDef : IValidatable
     [Optional]
     public string? Skirting { get; set; }
 
+    /// <summary>What finishes the outside: sills, lintels, copings, a plinth, a band round the eaves (presentation only). Omit for none.</summary>
+    [Optional]
+    public TrimDef? Trim { get; set; }
+
+    /// <summary>What stands on a flat roof: cooling units, vents, ducts, rooflights (presentation only). Omit for a bare roof.</summary>
+    [Optional]
+    public RoofPlantDef? RoofPlant { get; set; }
+
     /// <summary>Paint on the floors and walls: lines, hatched areas, stencilled numbers, striped columns (presentation only).</summary>
     [Optional]
     public MarkingsDef? Markings { get; set; }
@@ -402,6 +476,11 @@ public sealed class BuildingDef : IValidatable
             return sum;
         }
     }
+
+    /// <summary>How high a wall's foot stands above the ground floor, and how tall it is: its own, or its storey's.</summary>
+    public float WallBase(WallDef w) => float.IsNaN(w.BaseElevation_m) ? StoreyBase(w.Storey) : w.BaseElevation_m;
+
+    public float WallHeight(WallDef w) => float.IsNaN(w.Height_m) ? Storeys_m[Math.Clamp(w.Storey, 0, Storeys_m.Length - 1)] : w.Height_m;
 
     public float StoreyBase(int storey)
     {
@@ -840,6 +919,89 @@ public sealed class TrussesDef : IValidatable
 }
 
 /// <summary>
+/// The finish on a building's outside walls and roof edge (presentation only), each a kit material and each left out when
+/// it's omitted. They stand a few centimetres proud of the walls paint breaks on.
+/// </summary>
+public sealed class TrimDef : IValidatable
+{
+    /// <summary>A sill under every outside window, thrown clear of the wall.</summary>
+    [Optional]
+    public string? Sills { get; set; }
+
+    /// <summary>A lintel over every outside window and door.</summary>
+    [Optional]
+    public string? Lintels { get; set; }
+
+    /// <summary>A surround down the sides of every outside door and across its head.</summary>
+    [Optional]
+    public string? Doors { get; set; }
+
+    /// <summary>Steel angles up the corners of the bays lorries back into (the openings over 2.4 m wide), as high as a bumper.</summary>
+    [Optional]
+    public string? Guards { get; set; }
+
+    /// <summary>A band round the foot of the outside walls, <see cref="Plinth_m"/> high.</summary>
+    [Optional]
+    public string? Plinth { get; set; }
+
+    [Optional]
+    public float Plinth_m { get; set; } = 0.35f;
+
+    /// <summary>A coping on a parapet, wider than the wall it caps.</summary>
+    [Optional]
+    public string? Coping { get; set; }
+
+    /// <summary>A band round the edge of a flat roof, <see cref="Fascia_m"/> deep, over the gutters.</summary>
+    [Optional]
+    public string? Fascia { get; set; }
+
+    [Optional]
+    public float Fascia_m { get; set; } = 0.45f;
+
+    /// <summary>Flashings down the corners and along the foot of the upper walls where they're clad in sheets.</summary>
+    [Optional]
+    public string? Flashings { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Plinth_m), Plinth_m, 0.05, 3);
+        v.InRange(nameof(Fascia_m), Fascia_m, 0.05, 3);
+    }
+}
+
+/// <summary>What stands on a flat roof (presentation only), spread over it clear of its holes by a seed from where the building is.</summary>
+public sealed class RoofPlantDef : IValidatable
+{
+    /// <summary>What the units, vents and ducts are cased in.</summary>
+    public string Material { get; set; } = "";
+
+    /// <summary>Cooling units with a fan in the top, on rails.</summary>
+    [Optional]
+    public int Units { get; set; }
+
+    /// <summary>Vent pipes with a cowl.</summary>
+    [Optional]
+    public int Vents { get; set; }
+
+    /// <summary>Runs of square duct, on feet, turning down through the roof at each end.</summary>
+    [Optional]
+    public int Ducts { get; set; }
+
+    /// <summary>Glazed rooflights on a kerb.</summary>
+    [Optional]
+    public int Rooflights { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.NotEmpty(nameof(Material), Material);
+        v.InRange(nameof(Units), Units, 0, 20);
+        v.InRange(nameof(Vents), Vents, 0, 40);
+        v.InRange(nameof(Ducts), Ducts, 0, 10);
+        v.InRange(nameof(Rooflights), Rooflights, 0, 20);
+    }
+}
+
+/// <summary>
 /// Worn paint on a building (presentation only), in plan metres in its frame: lines and hatched areas
 /// on the ground floor, numbers stencilled on a floor or a wall, and stripes round the foot of the
 /// ground floor's columns, all in this colour unless a stencil gives its own.
@@ -905,8 +1067,17 @@ public sealed class StencilDef : IValidatable
     [Optional]
     public string? Color { get; set; }
 
+    /// <summary>On a wall: the kit material of a sign board behind the lettering (presentation only). Omit for paint on the wall itself.</summary>
+    [Optional]
+    public string? Board { get; set; }
+
     public void Validate(Validator v)
     {
+        if (Board is not null && !Wall)
+        {
+            v.Error(nameof(Board), "only lettering on a wall has a board");
+        }
+
         if (string.IsNullOrWhiteSpace(Text) || !Text.All(c => char.IsAsciiDigit(c) || c is >= 'A' and <= 'Z' or ' ' or '-'))
         {
             v.Error(nameof(Text), $"'{Text}' must be capital letters, digits, spaces and dashes");
@@ -944,6 +1115,10 @@ public sealed class RoofDef : IValidatable
     [Optional]
     public string? CeilingMaterial { get; set; }
 
+    /// <summary>A pitched roof standing on the flat one (its slab is then the ceiling and the eaves). Omit for a flat roof.</summary>
+    [Optional]
+    public PitchDef? Pitch { get; set; }
+
     public void Validate(Validator v)
     {
         LevelDefChecks.Rect(v, nameof(Rect_m), Rect_m);
@@ -954,6 +1129,43 @@ public sealed class RoofDef : IValidatable
         {
             v.InRange(nameof(Thickness_m), Thickness_m, 0.02, 2);
         }
+
+        if (Pitch is not null && Parapet_m > 0f)
+        {
+            v.Error(nameof(Pitch), "a roof has a pitch or a parapet, not both");
+        }
+    }
+}
+
+/// <summary>
+/// Two slopes over a roof's rectangle, meeting at a ridge along its longer side, with a gable filling each end. Paint
+/// breaks on it; nobody can get up there. Holes in the roof go through the slopes too.
+/// </summary>
+public sealed class PitchDef : IValidatable
+{
+    /// <summary>How far the ridge stands above the flat roof's top.</summary>
+    public float Rise_m { get; set; }
+
+    /// <summary>What the slopes are covered with.</summary>
+    public string Material { get; set; } = "";
+
+    /// <summary>What the gables are faced with.</summary>
+    public string Gables { get; set; } = "";
+
+    /// <summary>Material of the barge boards, fascias and ridge the game draws along its edges (presentation only). Omit for none.</summary>
+    [Optional]
+    public string? Trim { get; set; }
+
+    /// <summary>How many milky sheets are let into each slope along its length (presentation only: paint breaks on them as on the rest).</summary>
+    [Optional]
+    public int Rooflights { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Rise_m), Rise_m, 0.2, 10);
+        v.NotEmpty(nameof(Material), Material);
+        v.NotEmpty(nameof(Gables), Gables);
+        v.InRange(nameof(Rooflights), Rooflights, 0, 20);
     }
 }
 

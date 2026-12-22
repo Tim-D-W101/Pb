@@ -11,12 +11,14 @@
   "footprint_m": [0, 0, 40, 24],
   "floorMaterial": "concrete_floor",
   // Frames the game draws in the windows and doors (looks only: the openings stay open to paint).
-  "frames": "steel_painted",
+  "frames": "steel_white",
   // Gutters along the eaves with downpipes, and steel trusses under the roof with lamps hanging from
   // them (looks only), broken off and hanging where the roof has fallen in.
   "gutters": "steel_rust",
   // Lamps over the doors, junction boxes, vents and pipes on the outside walls (looks only).
   "fittings": "steel_painted",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "guards": "steel_yellow", "plinth": "concrete_wall", "plinth_m": 0.4, "flashings": "steel_white" },
   "trusses": { "material": "steel_rust", "spacing_m": 5.0, "depth_m": 0.9, "lampsPerTruss": 3 },
   // Worn yellow paint (looks only): a walkway along the mezzanine's edge, a box round the racking,
   // hatched aprons inside the loading bays, stripes round the foot of the columns, and in white on
@@ -35,7 +37,7 @@
       { "text": "BAY 3", "at_m": [28, 5.6, 24.16], "size_m": 1.0, "wall": true, "color": "#e4e0d4" },
       { "text": "BAY 4", "at_m": [40.16, 5.6, 6], "size_m": 1.0, "yaw_deg": 90, "wall": true, "color": "#e4e0d4" },
       // The works' name, faded, along the top of the cladding facing the yard.
-      { "text": "OXBARROW WORKS", "at_m": [20, 7.1, 24.16], "size_m": 0.75, "wall": true, "color": "#d9d4c4" }
+      { "text": "OXBARROW WORKS", "at_m": [28.5, 7.05, 24.16], "size_m": 0.75, "wall": true, "color": "#23456b", "board": "steel_white" }
     ],
     "columnStripes_m": 1.2
   },
@@ -58,7 +60,7 @@
     {
       "storey": 0, "baseElevation_m": 2.4, "height_m": 5.6,
       "points_m": [[0, 0], [40, 0], [40, 24], [0, 24]], "closed": true,
-      "thickness_m": 0.3, "material": "corrugated_rust",
+      "thickness_m": 0.3, "material": "cladding_blue",
       "openings": [
         { "segment": 2, "at_m": 32, "width_m": 4.0, "height_m": 2.1, "kind": "door" },
         { "segment": 2, "at_m": 22, "width_m": 4.0, "height_m": 2.1, "kind": "door" },
@@ -83,26 +85,27 @@
     {
       "storey": 0, "baseElevation_m": 4.0, "height_m": 1.1, "style": "railing",
       "points_m": [[39.85, 4.5], [4.5, 4.5], [4.5, 23.85]],
-      "thickness_m": 0.05, "material": "steel_painted",
+      "thickness_m": 0.05, "material": "steel_yellow",
       "openings": [ { "segment": 1, "at_m": 4.45, "width_m": 1.5, "kind": "gap" } ]
     },
     {
       "storey": 0, "baseElevation_m": 4.0, "height_m": 1.1, "style": "railing",
       "points_m": [[4.5, 8.2], [6.0, 8.2], [6.0, 9.7]],
-      "thickness_m": 0.05, "material": "steel_painted"
+      "thickness_m": 0.05, "material": "steel_yellow"
     }
   ],
   "floors": [
-    { "elevation_m": 4.0, "rect_m": [0, 0, 40, 4.5], "material": "steel_painted" },
-    { "elevation_m": 4.0, "rect_m": [0, 4.5, 4.5, 24], "material": "steel_painted" },
-    { "elevation_m": 4.0, "rect_m": [4.5, 8.2, 6.0, 9.7], "material": "steel_painted" }
+    { "elevation_m": 4.0, "rect_m": [0, 0, 40, 4.5], "material": "steel_tread" },
+    { "elevation_m": 4.0, "rect_m": [0, 4.5, 4.5, 24], "material": "steel_tread" },
+    { "elevation_m": 4.0, "rect_m": [4.5, 8.2, 6.0, 9.7], "material": "steel_tread" }
   ],
   "roof": {
     "rect_m": [-0.3, -0.3, 40.3, 24.3], "holes_m": [[14, 6, 26, 16], [30, 14, 36, 20]],
-    "material": "corrugated_rust"
+    "material": "corrugated_rust",
+    "pitch": { "rise_m": 2.6, "material": "corrugated_grey", "gables": "cladding_blue", "trim": "steel_white", "rooflights": 9 }
   },
   "stairs": [
-    { "start_m": [5.2, 15.3], "yaw_deg": 0, "width_m": 1.2, "run_m": 5.6, "rise_m": 4.0, "steps": 18, "material": "steel_painted" }
+    { "start_m": [5.2, 15.3], "yaw_deg": 0, "width_m": 1.2, "run_m": 5.6, "rise_m": 4.0, "steps": 18, "material": "steel_tread" }
   ],
   "columns": [
     { "at_m": [10, 4.3], "size_m": [0.3, 0.3], "height_m": 3.8, "material": "steel_painted" },

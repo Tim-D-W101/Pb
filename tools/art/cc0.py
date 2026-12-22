@@ -3,19 +3,24 @@
 record in game/data/assets.jsonc that tools/art/import.sh writes for generated art.
 
   tools/art/cc0.py texture <material-id> <library>:<asset> [--size=1024] [--ao=0.5] [--saturation=1] [--brightness=1]
+                                                           [--neutral=0.85] [--only-albedo]
   tools/art/cc0.py model <prop-id> polyhaven:<asset> [--tris=4000] [--max-texture=1024] [--height=M] [--only=NAME,NAME]
-                                                     [--rotate=DEG] [--roughness=R]
+                                                     [--rotate=DEG] [--roughness=R] [--fit=W,H,D]
 
 Libraries: polyhaven (https://polyhaven.com/a/<asset>) and ambientcg (https://ambientcg.com/a/<Asset>); everything on
 both is CC0. Nothing else may be added here without the same licence: the game's art is original or public domain.
 
 texture  writes art/textures/<material-id>_{albedo,normal,roughness}.jpg with their import settings. They tile as they
          come. --size is the side in pixels (1024 for most; 2048 only for a big ground or wall seen close up), --ao how much
-         of the photo's ambient occlusion is baked into the albedo (0 none, 1 all of it).
+         of the photo's ambient occlusion is baked into the albedo (0 none, 1 all of it). --neutral turns painted metal's
+         paint grey, that light on the whole, and leaves its rust as it is, so a material's tint with tintPaintOnly can paint
+         it any colour. --only-albedo writes the colour alone: a second look (wornAlbedo) for a surface already imported.
 model    fetches the model's glTF at 1k (2k with --max-texture over 1024), has Blender ($BLENDER, default blender; 4.2) join
          it, cut it to --tris triangles, turn it by --rotate degrees about the vertical and write a GLB, then hands that to
          the project's importer (tools/art/import.sh's, $GODOT), which shrinks its pictures, sizes it and records it.
          --only keeps the objects whose names contain one of those words (an asset often holds several variations).
+         --fit stretches it to exactly that size in metres, after turning it: a prop's collider, so paint breaks where the
+         picture says.
 
 Needs Pillow and numpy. Then point the material or prop at the files, as the importer prints, and run godot --import.
 """
@@ -80,6 +85,16 @@ def texture_maps(library, asset, size):
     return maps, f"{asset}, a photographed surface"
 
 
+def neutral_paint(image, light):
+    """The picture with its paint made grey, `light` (0..1) in the middle, and its rust (redder than it's blue) kept."""
+    pixels = np.asarray(image, dtype=np.float32)
+    grey = pixels @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    rust = np.clip((pixels[..., 0] - pixels[..., 2]) / np.maximum(pixels[..., 0], 1.0) * 4.0 - 0.6, 0.0, 1.0)
+    middle = np.median(grey[rust < 0.1])
+    grey = np.clip(grey * (light * 255.0 / middle), 0.0, 255.0)
+    return Image.fromarray((pixels * rust[..., None] + grey[..., None] * (1.0 - rust[..., None])).astype(np.uint8))
+
+
 def record(kind, asset_id, library, asset, prompt, files, notes):
     text = RECORDS.read_text(encoding="utf-8")
     start = text.index("{")
@@ -101,13 +116,16 @@ def import_texture(asset_id, library, asset, options):
     if ao > 0 and "ao" in maps:
         shade = np.asarray(picture(maps["ao"], size, "L"), dtype=np.float32) / 255.0
         albedo = Image.fromarray((np.asarray(albedo, dtype=np.float32) * (1.0 - ao + ao * shade)[..., None]).astype(np.uint8))
+    if "neutral" in options:
+        albedo = neutral_paint(albedo, float(options["neutral"]))
     albedo = ImageEnhance.Color(albedo).enhance(float(options.get("saturation", 1)))
     albedo = ImageEnhance.Brightness(albedo).enhance(float(options.get("brightness", 1)))
     roughness = picture(maps["roughness"], size, "L") if "roughness" in maps else Image.new("L", (size, size), 230)
     folder = GAME / "art" / "textures"
     folder.mkdir(parents=True, exist_ok=True)
     files = []
-    for name, image, quality in (("albedo", albedo, 90), ("normal", picture(maps["normal"], size, "RGB"), 92), ("roughness", roughness, 85)):
+    pictures = [("albedo", albedo, 90), ("normal", picture(maps["normal"], size, "RGB"), 92), ("roughness", roughness, 85)]
+    for name, image, quality in pictures[:1] if "only-albedo" in options else pictures:
         path = folder / f"{asset_id}_{name}.jpg"
         image.save(path, quality=quality)
         settings = path.with_name(path.name + ".import")
@@ -138,7 +156,7 @@ def import_model(asset_id, library, asset, options):
             target.write_bytes(fetch(entry["url"]))
         glb = base / "joined.glb"
         subprocess.run([os.environ.get("BLENDER", "blender"), "-b", "--factory-startup", "-P", str(ROOT / "tools" / "art" / "join_model.py"), "--",
-                        str(source), str(glb), str(options.get("tris", 4000)), str(options.get("rotate", 0)), str(options.get("only", ""))],
+                        str(source), str(glb), str(options.get("tris", 4000)), str(options.get("rotate", 0)), str(options.get("only", "")), str(options.get("fit", ""))],
                        check=True, stdout=subprocess.DEVNULL)
         extra = [f"--{k}={options[k]}" for k in ("max-texture", "height", "roughness") if k in options]
         subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", str(GAME), "res://tools/ArtImport.tscn", "--", "--model",

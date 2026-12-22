@@ -46,7 +46,7 @@ ROADS = [
 
 # Buildings from the kit (each placed by its footprint's north-west corner) and their footprints' size.
 BUILDINGS = [
-    ("goods_shed", -48, 62, 30, 12),      # the barn
+    ("barn", -48, 62, 30, 12),
     ("depot_office", 12, 70, 16, 10),     # the farmhouse
     ("pump_house", 34, 88, 8, 6),
     ("gatehouse", 7, 114, 6, 4),          # the site office by the south gate
@@ -600,7 +600,7 @@ body = {
             {"name": "the west gate", "at_m": [-176, 0, -8]},
             {"name": "the east gate", "at_m": [176, 0, -14]},
         ],
-        "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "goods shed", "pump house"],
+        "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "the barn", "pump house"],
     },
 }
 

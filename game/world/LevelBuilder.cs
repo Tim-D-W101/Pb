@@ -136,9 +136,10 @@ public partial class LevelBuilder : Node3D
         }
 
         ShapeCount = 0;
+        var models = new PropModels(ChunkSize);
         foreach (PropInstance prop in level.Props)
         {
-            bool drawn = prop.Type.HasModel && TryPlaceModel(prop);
+            bool drawn = prop.Type.HasModel && models.Add(prop);
             if (!drawn && prop.Type.HasShape)
             {
                 drawn = TryBuildShape(level, prop, shapes, id => materialIds.TryGetValue(id, out int index) ? index : -1);
@@ -152,6 +153,8 @@ public partial class LevelBuilder : Node3D
                 }
             }
         }
+
+        models.Place(this);
 
         // The buildings' frames in their openings, gutters and trusses.
         var frames = new Dictionary<int, int>();
@@ -453,25 +456,6 @@ public partial class LevelBuilder : Node3D
         }
     }
 
-    private bool TryPlaceModel(PropInstance prop)
-    {
-        string? path = prop.Type.Def.Model;
-        if (ArtFiles.Load<PackedScene>(path) is not { } scene)
-        {
-            return false;
-        }
-
-        Node3D model = scene.Instantiate<Node3D>();
-        float[]? offset = prop.Type.Def.ModelOffset_m;
-        model.Position = prop.Position.ToGodot() + (offset is { Length: 3 }
-            ? new Basis(Vector3.Up, prop.Yaw) * new Vector3(offset[0], offset[1], offset[2])
-            : Vector3.Zero);
-        model.Rotation = new Vector3(0f, prop.Yaw + Mathf.DegToRad(prop.Type.Def.ModelYaw_deg), 0f);
-        model.Scale = Vector3.One * prop.Type.Def.ModelScale;
-        AddChild(model);
-        return true;
-    }
-
     /// <summary>
     /// Builds a prop's shape into the mesh of the chunk it stands in. An unknown shape is reported and
     /// the prop falls back to greybox.
@@ -509,7 +493,7 @@ public partial class LevelBuilder : Node3D
         var key = ((int)MathF.Floor(x / ChunkSize), (int)MathF.Floor(z / ChunkSize));
         if (!shapes.TryGetValue(key, out ShapeMesh? mesh))
         {
-            mesh = new ShapeMesh();
+            mesh = new ShapeMesh { Fine = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility" };
             shapes[key] = mesh;
         }
 

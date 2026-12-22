@@ -34,6 +34,29 @@ public class LevelKitTests
         return sink.Items;
     }
 
+    /// <summary>
+    /// A pitched roof is where it's drawn: a ball dropped on it breaks on the slope over that point, one through a hole in it
+    /// doesn't, one at the gable breaks on the triangle and not on the air beside it, and nobody walks on any of it.
+    /// </summary>
+    [Fact]
+    public void APitchedRoofStopsPaintWhereItIs()
+    {
+        var sink = new PrimitiveSink();
+        // 10 m along x by 6 m, eaves at 3 m, rising 1.5 m to a ridge at z = 0; a 1 m hole on the south slope.
+        KitGeometry.PitchedRoof(sink, PlanFrame.Identity, new Vector4(-5, -3, 5, 3), new[] { new Vector4(1, 1, 2, 2) }, 3f, 1.5f, Concrete, Concrete, 0);
+        CollisionWorld world = WorldOf(sink.Items);
+
+        Assert.True(world.SweepSphere(new Vector3(-2, 10, 1.5f), new Vector3(-2, 0, 1.5f), BallRadius, out SweepHit slope));
+        Assert.InRange(slope.Point.Y, 3.7f, 3.8f); // half way down the slope
+        Assert.True(slope.Normal.Z > 0.2f && slope.Normal.Y > 0.8f);
+        Assert.False(world.SweepSphere(new Vector3(1.5f, 10, 1.5f), new Vector3(1.5f, 0, 1.5f), BallRadius, out _));
+
+        Assert.True(world.SweepSphere(new Vector3(-10, 3.3f, 0), new Vector3(0, 3.3f, 0), BallRadius, out SweepHit gable));
+        Assert.InRange(gable.Point.X, -5.01f, -4.9f);
+        Assert.False(world.SweepSphere(new Vector3(-10, 4.2f, 2.4f), new Vector3(10, 4.2f, 2.4f), BallRadius, out _));
+        Assert.DoesNotContain(sink.Items, p => p.Has(PrimitiveFlags.Walk));
+    }
+
     [Fact]
     public void DoorLeavesTwoPiersAndALintel()
     {

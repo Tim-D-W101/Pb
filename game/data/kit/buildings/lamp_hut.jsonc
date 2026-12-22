@@ -7,7 +7,9 @@
   "slabThickness_m": 0.15,
   "footprint_m": [0, 0, 3, 2.5],
   "floorMaterial": "concrete_floor",
-  "frames": "door_wood",
+  "frames": "steel_green",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "steel_white", "lintels": "steel_white", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.25 },
   "walls": [
     {
       "storey": 0, "points_m": [[0, 0], [3, 0], [3, 2.5], [0, 2.5]], "closed": true,
@@ -18,7 +20,7 @@
       ]
     }
   ],
-  "roof": { "rect_m": [-0.3, -0.3, 3.3, 2.8], "material": "roof_felt", "ceilingMaterial": "wood_planks" },
+  "roof": { "rect_m": [-0.3, -0.3, 3.3, 2.8], "material": "roof_felt", "ceilingMaterial": "wood_planks", "pitch": { "rise_m": 0.8, "material": "roof_slates", "gables": "planks_blue", "trim": "steel_white" } },
   "props": [ { "prop": "crate_small", "position_m": [0.6, 0, 0.6] } ],
   "areas": [ { "name": "lamp hut", "rect_m": [0, 0, 3, 2.5], "maxY_m": 2.6, "indoor": true, "light": 0.35 } ]
 }

@@ -8,14 +8,16 @@
   "slabThickness_m": 0.2,
   "footprint_m": [0, 0, 14, 10],
   "floorMaterial": "concrete_floor",
-  "frames": "steel_painted",
+  "frames": "steel_green",
   "gutters": "steel_rust",
   "fittings": "steel_painted",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_green", "guards": "steel_yellow", "plinth": "concrete_wall", "plinth_m": 0.4 },
   "trusses": { "material": "steel_rust", "spacing_m": 3.5, "depth_m": 0.6, "lampsPerTruss": 1 },
   "walls": [
     {
       "storey": 0, "points_m": [[0, 0], [14, 0], [14, 10], [0, 10]], "closed": true,
-      "thickness_m": 0.35, "material": "brick_sooty",
+      "thickness_m": 0.35, "material": "brick_buff",
       "openings": [
         { "segment": 0, "at_m": 4, "width_m": 2.0, "sill_m": 3.4, "height_m": 1.6, "kind": "window" },
         { "segment": 0, "at_m": 10, "width_m": 2.0, "sill_m": 3.4, "height_m": 1.6, "kind": "window" },
@@ -28,7 +30,7 @@
       ]
     }
   ],
-  "roof": { "rect_m": [-0.3, -0.3, 14.3, 10.3], "holes_m": [[9, 2, 11, 4]], "material": "corrugated_rust" },
+  "roof": { "rect_m": [-0.3, -0.3, 14.3, 10.3], "holes_m": [[9, 2, 11, 4]], "material": "corrugated_rust", "pitch": { "rise_m": 2.0, "material": "roof_slates", "gables": "planks_green", "trim": "steel_white", "rooflights": 3 } },
   "props": [
     { "prop": "boiler", "position_m": [3.8, 0, 4.6] },
     { "prop": "boiler", "position_m": [10.2, 0, 4.6] },

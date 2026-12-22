@@ -642,9 +642,7 @@ public static class LevelFactory
 
         foreach (WallDef w in b.Walls)
         {
-            float baseY = float.IsNaN(w.BaseElevation_m) ? b.StoreyBase(w.Storey) : w.BaseElevation_m;
-            float height = float.IsNaN(w.Height_m) ? b.Storeys_m[Math.Clamp(w.Storey, 0, b.Storeys_m.Length - 1)] : w.Height_m;
-            KitGeometry.WallRun(sink, frame, w, baseY, height, Material(w.Material), owner);
+            KitGeometry.WallRun(sink, frame, w, b.WallBase(w), b.WallHeight(w), Material(w.Material), owner);
         }
 
         foreach (SlabDef s in b.Floors ?? Array.Empty<SlabDef>())
@@ -686,6 +684,12 @@ public static class LevelFactory
                         (x1 - x0) * 0.5f, (z1 - z0) * 0.5f, owner));
                 }
             }
+
+            if (roof.Pitch is { } pitch)
+            {
+                KitGeometry.PitchedRoof(sink, frame, rect, holes, top, pitch.Rise_m, Material(pitch.Material), Material(pitch.Gables), owner);
+            }
+
             if (roof.Parapet_m > 0f)
             {
                 const float parapetThickness = 0.2f;
