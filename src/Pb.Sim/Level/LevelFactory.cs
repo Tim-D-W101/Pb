@@ -427,21 +427,8 @@ public static class LevelFactory
             playerSpawns.Add(new SpawnPoint(position, def.PlayerSpawns[i].Yaw_deg * Units.DegreesToRadians));
         }
 
-        AreaSpec spawnArea = areas.First(a => a.Name == def.SpawnArea);
-        LevelObjectives objectives = def.Objectives is null ? LevelObjectives.None
-            : ToObjectives(errors.Scope(nameof(LevelDef.Objectives)), def.Objectives, areas, playerSpawns, bounds, Lift);
-        Vector3 deadZone = Lift(Validator.ToVector3(def.DeadZone_m));
-        Viewpoint[] viewpoints = (def.Viewpoints ?? Array.Empty<ViewpointDef>())
-            .Select(vp => new Viewpoint(vp.Name, Lift(Validator.ToVector3(vp.Position_m)), vp.Yaw_deg * Units.DegreesToRadians, vp.Pitch_deg * Units.DegreesToRadians))
-            .ToArray();
-        var places = new List<PlaceSpec>();
-        for (int i = 0; i < def.Places.Length; i++)
-        {
-            places.Add(ToPlace(def.Places[i], errors.Item(nameof(LevelDef.Places), i), bounds, playerSpawns, deadZone, viewpoints, Lift));
-        }
-
-        // A field's layouts, last of all: each one's bunkers and their twins follow the level's own pieces, so a place
-        // can play any of them; the level is built in its first place's.
+        // A field's layouts, after everything of the level's own: each one's bunkers and their twins follow it, so a place can
+        // play any of them; the level is built in the whole of it's.
         FieldSpec? field = null;
         FieldLayoutSpec? fieldLayout = null;
         if (def.Field is { } fieldDef)
@@ -451,17 +438,42 @@ public static class LevelFactory
                 Validator scope = errors.Scope(nameof(LevelDef.Field)).Scope(nameof(FieldDef.Dressing));
                 foreach ((string property, string id) in new[]
                          {
+                             (nameof(FieldDressingDef.Surroundings), dressing.Surroundings), (nameof(FieldPitchDef.Worn), dressing.Pitch.Worn),
                              (nameof(FieldDressingDef.Net), dressing.Net), (nameof(FieldDressingDef.Posts), dressing.Posts),
-                             (nameof(FieldDressingDef.Skirt), dressing.Skirt), (nameof(FieldDressingDef.BuzzerBox), dressing.BuzzerBox),
-                             (nameof(FieldDressingDef.BuzzerButton), dressing.BuzzerButton),
-                         })
+                             (nameof(FieldDressingDef.Cables), dressing.Cables), (nameof(FieldDressingDef.Skirt), dressing.Skirt),
+                             (nameof(FieldFabricsDef.Middle), dressing.Fabrics.Middle),
+                         }.Concat(dressing.Fabrics.Ends.Select(end => (nameof(FieldFabricsDef.Ends), end))))
                 {
                     Material(scope, property, id);
                 }
 
                 for (int i = 0; i < dressing.Banners.Length; i++)
                 {
-                    Material(scope.Item(nameof(FieldDressingDef.Banners), i), nameof(FieldBannerDef.Material), dressing.Banners[i].Material);
+                    Validator banner = scope.Item(nameof(FieldDressingDef.Banners), i);
+                    Material(banner, nameof(FieldBannerDef.Print), dressing.Banners[i].Print);
+                    if (dressing.Banners[i].Material is { } cloth)
+                    {
+                        Material(banner, nameof(FieldBannerDef.Material), cloth);
+                    }
+                }
+            }
+
+            // The barriers the sides start behind, one at each end: part of the level itself, whatever the layout.
+            var startWalls = new List<FieldBunker>();
+            for (int side = 0; side < 2; side++)
+            {
+                foreach (float x in fieldDef.StartWall.X_m)
+                {
+                    var at = new Vector3(x, 0f, side == 0 ? fieldDef.StartWall.Z_m : -fieldDef.StartWall.Z_m);
+                    float yaw = side == 0 ? 0f : MathF.PI;
+                    int before = props.Count;
+                    PlaceProp(errors.Scope(nameof(LevelDef.Field)).Scope(nameof(FieldDef.StartWall)),
+                        new PropPlacementDef { Prop = fieldDef.StartWall.Prop, Position_m = new[] { at.X, 0f, at.Z }, Yaw_deg = yaw * Units.RadiansToDegrees },
+                        PlanFrame.Identity, "startwall:");
+                    if (props.Count > before)
+                    {
+                        startWalls.Add(new FieldBunker(props[^1].Type, at, yaw, StartWallTags, side, props.Count - 1));
+                    }
                 }
             }
 
@@ -526,28 +538,36 @@ public static class LevelFactory
                 });
             }
 
-            if (layouts.Count > 0 && fieldDef.Size_m is { Length: 2 } size && fieldDef.StartBox_m is { Length: 2 } box && fieldDef.Buzzer_m is { Length: 2 } buzzer)
+            if (layouts.Count > 0 && fieldDef.Size_m is { Length: 2 } size && fieldDef.StartBox_m is { Length: 2 } box)
             {
-                var south = new Vector3(buzzer[0], 0f, buzzer[1]);
                 field = new FieldSpec
                 {
                     Size = new Vector2(size[0], size[1]),
                     StartBox = new Vector2(box[0], box[1]),
-                    Buzzers = new[] { south, new Vector3(-south.X, 0f, -south.Z) },
+                    StartWalls = startWalls,
                     Layouts = layouts,
                     BasePrimitives = basePrimitives,
                     BaseProps = baseProps,
                 };
-                fieldLayout = field.Layout(places.FirstOrDefault(p => p.Whole)?.Layout);
+                fieldLayout = field.Layout(def.Places.FirstOrDefault(p => p.Rect_m is null)?.Layout);
                 sink.Items.RemoveRange(basePrimitives, sink.Items.Count - basePrimitives);
                 sink.Items.AddRange(fieldLayout.Primitives);
                 props.RemoveRange(baseProps, props.Count - baseProps);
                 props.AddRange(fieldLayout.Props);
-                if (MathF.Abs(south.Z) < size[1] * 0.5f - 0.01f)
-                {
-                    errors.Scope(nameof(LevelDef.Field)).Error(nameof(FieldDef.Buzzer_m), "must be on or behind side 0's back line (z ≥ length / 2)");
-                }
             }
+        }
+
+        AreaSpec spawnArea = areas.First(a => a.Name == def.SpawnArea);
+        LevelObjectives objectives = def.Objectives is null ? LevelObjectives.None
+            : ToObjectives(errors.Scope(nameof(LevelDef.Objectives)), def.Objectives, areas, playerSpawns, bounds, Lift);
+        Vector3 deadZone = Lift(Validator.ToVector3(def.DeadZone_m));
+        Viewpoint[] viewpoints = (def.Viewpoints ?? Array.Empty<ViewpointDef>())
+            .Select(vp => new Viewpoint(vp.Name, Lift(Validator.ToVector3(vp.Position_m)), vp.Yaw_deg * Units.DegreesToRadians, vp.Pitch_deg * Units.DegreesToRadians))
+            .ToArray();
+        var places = new List<PlaceSpec>();
+        for (int i = 0; i < def.Places.Length; i++)
+        {
+            places.Add(ToPlace(def.Places[i], errors.Item(nameof(LevelDef.Places), i), bounds, playerSpawns, deadZone, viewpoints, Lift));
         }
 
         errors.ThrowIfErrors();
@@ -592,6 +612,9 @@ public static class LevelFactory
             Place = places.FirstOrDefault(p => p.Whole),
         };
     }
+
+    /// <summary>What a start barrier's pieces are tagged: they stand behind everything else.</summary>
+    private static readonly string[] StartWallTags = { "back" };
 
     /// <summary>
     /// Where a field's bunker (or lane end) on side 0's half has its twin on the other: across the halfway line (z = 0), or

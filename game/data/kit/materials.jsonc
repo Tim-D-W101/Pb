@@ -112,14 +112,20 @@
     { "id": "ambulance_white", "surface": "metal", "color": "#d3d5cf", "pattern": "metal", "tile_m": 1.0, "roughness": 0.45, "weathering": 0.75, "metallic": 0.3 },
     { "id": "hedge", "surface": "turf", "color": "#3e4b2f", "pattern": "grass", "tile_m": 1.2, "roughness": 0.95, "weathering": 0.3, "albedo": "res://art/textures/hedge_albedo.jpg", "normal": "res://art/textures/hedge_normal.jpg", "roughnessMap": "res://art/textures/hedge_roughness.jpg", "breakUpRepeat": true },
 
-    // The Sports Ground (Phase 5, drawn, no photos): the club's mown pitch, its bunkers' nylon in the club's yellow and navy
-    // with white trim (an "inflatable" surface: it dents in and shivers where a ball strikes it, weathered.gdshader's
-    // wobble), the black webbing that pegs them down, and the nets round the field.
-    { "id": "turf_pitch", "surface": "turf", "color": "#4d7233", "pattern": "grass", "tile_m": 2.0, "roughness": 0.95, "weathering": 0.12 },
-    { "id": "nylon_yellow", "surface": "inflatable", "color": "#e2b41d", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.4, "weathering": 0.1 },
-    { "id": "nylon_navy", "surface": "inflatable", "color": "#1f2e66", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.4, "weathering": 0.1 },
-    { "id": "nylon_white", "surface": "inflatable", "color": "#e6e4dc", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.45, "weathering": 0.12 },
+    // The Sports Ground: the club's mown pitch (pitch.gdshader draws its stripes, wear and lines over the photo) and the
+    // same grass left a little longer all round it; its bunkers' nylon in each end's colour, the yellow of the middle and
+    // white panels (an "inflatable" surface: inflatable.gdshader, which dents in and shivers where a ball strikes it); the
+    // black webbing that ties them down, the painted steel of the posts and the netting round the field.
+    { "id": "turf_pitch", "surface": "turf", "color": "#4d7233", "pattern": "grass", "tile_m": 2.4, "roughness": 0.95, "weathering": 0.0, "albedo": "res://art/textures/turf_pitch_albedo.jpg", "normal": "res://art/textures/turf_pitch_normal.jpg", "roughnessMap": "res://art/textures/turf_pitch_roughness.jpg" },
+    { "id": "grass_club", "surface": "turf", "color": "#55752f", "pattern": "grass", "tile_m": 3.2, "roughness": 0.95, "weathering": 0.05, "tint": "#c9d6a6", "albedo": "res://art/textures/turf_pitch_albedo.jpg", "normal": "res://art/textures/turf_pitch_normal.jpg", "roughnessMap": "res://art/textures/turf_pitch_roughness.jpg", "breakUpRepeat": true },
+    { "id": "nylon_orange", "surface": "inflatable", "color": "#f2611a", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.42, "weathering": 0.3 },
+    { "id": "nylon_blue", "surface": "inflatable", "color": "#1b63d6", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.42, "weathering": 0.3 },
+    { "id": "nylon_yellow", "surface": "inflatable", "color": "#f7c513", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.42, "weathering": 0.3 },
+    { "id": "nylon_white", "surface": "inflatable", "color": "#eeede6", "pattern": "tarp", "tile_m": 0.6, "roughness": 0.45, "weathering": 0.4 },
     { "id": "strap_black", "surface": "tarp", "color": "#1e1f22", "pattern": "plain", "tile_m": 0.3, "roughness": 0.75, "weathering": 0.2 },
+    // The clubhouse's painted boards.
+    { "id": "boards_green", "surface": "wood", "color": "#5b8f6c", "pattern": "wood", "tile_m": 0.8, "roughness": 0.7, "weathering": 0.2 },
+    { "id": "enamel_blue", "surface": "metal", "color": "#2d6db0", "pattern": "plain", "tile_m": 1.0, "roughness": 0.35, "weathering": 0.15, "metallic": 0.1 },
     { "id": "net_black", "surface": "tarp", "color": "#151617", "pattern": "net", "tile_m": 0.03, "cord_m": 0.003, "roughness": 1.0, "weathering": 0.0, "alpha": 0.9 }
   ]
 }

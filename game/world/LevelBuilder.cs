@@ -32,7 +32,7 @@ public partial class LevelBuilder : Node3D
     /// <summary>The level's materials, as built (for dressing added after the level).</summary>
     public MaterialLibrary Materials => _materials;
 
-    /// <summary>Bays of net, buzzer stations and banners a field's dressing built.</summary>
+    /// <summary>Bays of net, banners and signs a field's dressing built.</summary>
     public int FieldPieces { get; private set; }
 
     public int MeshCount { get; private set; }
@@ -144,7 +144,7 @@ public partial class LevelBuilder : Node3D
             bool drawn = prop.Type.HasModel && TryPlaceModel(prop);
             if (!drawn && prop.Type.HasShape)
             {
-                drawn = TryBuildShape(level, prop, shapes, id => materialIds.TryGetValue(id, out int index) ? index : -1);
+                drawn = TryBuildShape(level, prop, shapes, FieldDressing.Fabrics(level, prop, id => materialIds.TryGetValue(id, out int index) ? index : -1));
             }
 
             if (!drawn && prop.Type.HasVisual)
@@ -315,14 +315,15 @@ public partial class LevelBuilder : Node3D
             {
                 Name = "Ground",
                 Mesh = GroundMesh(size, center),
-                MaterialOverride = _materials[level.GroundMaterial.Index],
+                MaterialOverride = PitchGround.For(level) ?? _materials[level.GroundMaterial.Index],
             });
 
             AddChild(new MeshInstance3D
             {
                 Name = "Surroundings",
                 Mesh = GroundMesh(new Vector2(SurroundingsSize, SurroundingsSize), center),
-                MaterialOverride = _materials[grass],
+                // A field lies in a club's mown grass, not scrub.
+                MaterialOverride = _materials[FindMaterial(level, level.FieldDressing?.Surroundings ?? string.Empty, grass)],
                 Position = new Vector3(0f, -0.03f, 0f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
@@ -377,20 +378,13 @@ public partial class LevelBuilder : Node3D
                 groups[key] = tool;
             }
 
-            switch (p.Kind)
+            if (p.Kind == PrimitiveKind.Cylinder)
             {
-                case PrimitiveKind.Cylinder:
-                    AddCylinder(tool, p);
-                    break;
-                case PrimitiveKind.Wedge:
-                    AddWedge(tool, p);
-                    break;
-                case PrimitiveKind.Capsule:
-                    AddCapsule(tool, p);
-                    break;
-                default:
-                    AddBox(tool, p);
-                    break;
+                AddCylinder(tool, p);
+            }
+            else
+            {
+                AddBox(tool, p);
             }
         }
 
@@ -616,6 +610,18 @@ public partial class LevelBuilder : Node3D
         Vector3 ax = basis.X, ay = basis.Y, az = basis.Z;
         Vector3 c = p.Center.ToGodot();
         Vector3 h = p.HalfExtents.ToGodot();
+        if (p.Kind == PrimitiveKind.Wedge)
+        {
+            AddWedge(tool, p);
+            return;
+        }
+
+        if (p.Kind == PrimitiveKind.Capsule)
+        {
+            AddCapsule(tool, p);
+            return;
+        }
+
         Pb.Sim.Collision.Aabb bounds = p.Bounds;
         float baseY = bounds.Min.Y;
         float height = bounds.Max.Y - bounds.Min.Y;

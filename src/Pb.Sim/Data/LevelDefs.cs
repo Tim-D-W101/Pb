@@ -128,12 +128,6 @@ public sealed class MaterialDef : IValidatable
         {
             LevelDefChecks.HexColor(v, nameof(Tint), Tint);
         }
-        // A net's squares are a few centimetres; anything else repeats over more than that.
-        v.InRange(nameof(Tile_m), Tile_m, Pattern == MaterialPattern.Net ? 0.005 : 0.05, 100);
-        v.InRange(nameof(Roughness), Roughness, 0, 1);
-        v.InRange(nameof(Weathering), Weathering, 0, 1);
-        v.InRange(nameof(Metallic), Metallic, 0, 1);
-        v.InRange(nameof(Alpha), Alpha, 0.05, 1);
         if (Pattern == MaterialPattern.Net)
         {
             v.InRange(nameof(Cord_m), Cord_m, 0.0005, Tile_m * 0.5);
@@ -142,6 +136,13 @@ public sealed class MaterialDef : IValidatable
                 v.Error(nameof(Alpha), "netting is see-through: give it an alpha below 1");
             }
         }
+
+        // A net's squares are a few centimetres; anything else repeats over more than that.
+        v.InRange(nameof(Tile_m), Tile_m, Pattern == MaterialPattern.Net ? 0.005 : 0.05, 100);
+        v.InRange(nameof(Roughness), Roughness, 0, 1);
+        v.InRange(nameof(Weathering), Weathering, 0, 1);
+        v.InRange(nameof(Metallic), Metallic, 0, 1);
+        v.InRange(nameof(Alpha), Alpha, 0.05, 1);
     }
 }
 
@@ -1218,7 +1219,7 @@ public sealed class LevelDef : IValidatable
     [Optional]
     public MarkingsDef? Markings { get; set; }
 
-    /// <summary>A speedball field (the Sports Ground): its size, the sides' start boxes and buzzers, and its layouts of bunkers.</summary>
+    /// <summary>A sports field (the Sports Ground): its size, the sides' start boxes and barriers, and its layouts of bunkers.</summary>
     [Optional]
     public FieldDef? Field { get; set; }
 
@@ -1411,7 +1412,7 @@ public enum FieldSymmetry
 }
 
 /// <summary>
-/// A speedball field: a rectangle of turf centred on the origin, its length along z between the two back lines. The side
+/// A sports field: a rectangle of turf centred on the origin, its length along z between the two back lines. The side
 /// starting at the +z end (the south) is side 0, the other side 1. Its layouts give the bunkers on side 0's half (z ≥ 0)
 /// and say how the other half is made from it, so both sides play the same field.
 /// </summary>
@@ -1423,12 +1424,12 @@ public sealed class FieldDef : IValidatable
     /// <summary>Each side's start box behind its back line: [width, depth], m.</summary>
     public float[] StartBox_m { get; set; } = Array.Empty<float>();
 
-    /// <summary>Side 0's buzzer station, [x, z] (on or behind its back line); side 1's is its twin.</summary>
-    public float[] Buzzer_m { get; set; } = Array.Empty<float>();
+    /// <summary>The solid cover each side starts behind, the same for both ends and in every layout.</summary>
+    public FieldStartWallDef StartWall { get; set; } = new();
 
     public FieldLayoutDef[] Layouts { get; set; } = Array.Empty<FieldLayoutDef>();
 
-    /// <summary>How the game dresses the field: the nets on the level's bounds, the banners on them, the buzzers' look (looks only).</summary>
+    /// <summary>How the game dresses the field: its pitch, its bunkers' colours, the nets on the level's bounds and the banners on them (looks only).</summary>
     [Optional]
     public FieldDressingDef? Dressing { get; set; }
 
@@ -1437,7 +1438,7 @@ public sealed class FieldDef : IValidatable
         Dressing?.Validate(v.Scope(nameof(Dressing)));
         LevelDefChecks.PositiveVector(v, nameof(Size_m), Size_m, 2);
         LevelDefChecks.PositiveVector(v, nameof(StartBox_m), StartBox_m, 2);
-        v.Vector(nameof(Buzzer_m), Buzzer_m, 2);
+        StartWall.Validate(v.Scope(nameof(StartWall)));
         if (Layouts.Length == 0)
         {
             v.Error(nameof(Layouts), "needs at least one layout");
@@ -1453,46 +1454,208 @@ public sealed class FieldDef : IValidatable
 }
 
 /// <summary>
-/// The field's looks (presentation only): nets all round on the level's bounds, posts so far apart, a skirt along their
-/// foot; banners hung on them; and the buzzer stations' materials.
+/// The barrier at each end that a side starts behind: pieces of one kit prop in a row across the field, <see cref="Z_m"/> up
+/// or down it from the middle, with gaps between them to leave by. Given once and stood at both ends, so neither side has
+/// the better one.
+/// </summary>
+public sealed class FieldStartWallDef : IValidatable
+{
+    public string Prop { get; set; } = "";
+
+    /// <summary>How far from the halfway line the row stands (m).</summary>
+    public float Z_m { get; set; }
+
+    /// <summary>The middle of each piece across the field (m), the same list mirrored: every −x has its x.</summary>
+    public float[] X_m { get; set; } = Array.Empty<float>();
+
+    public void Validate(Validator v)
+    {
+        v.NotEmpty(nameof(Prop), Prop);
+        v.InRange(nameof(Z_m), Z_m, 1, 200);
+        if (X_m.Length == 0)
+        {
+            v.Error(nameof(X_m), "needs at least one piece");
+        }
+
+        foreach (float x in X_m)
+        {
+            if (!X_m.Any(other => MathF.Abs(other + x) < 0.01f))
+            {
+                v.Error(nameof(X_m), $"has a piece at {x} but none at {-x}: the barrier must be the same on both sides of the middle");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// The field's looks (presentation only): its pitch, its bunkers' colours, nets all round on the level's bounds with a
+/// skirt along their foot, banners hung on them, and the ground beyond.
 /// </summary>
 public sealed class FieldDressingDef : IValidatable
 {
+    /// <summary>Kit material of the ground all round the field, out to the horizon.</summary>
+    public string Surroundings { get; set; } = "";
+
+    public FieldPitchDef Pitch { get; set; } = new();
+
+    public FieldFabricsDef Fabrics { get; set; } = new();
+
     public float NetHeight_m { get; set; }
 
     public float PostSpacing_m { get; set; }
 
-    /// <summary>Kit materials: the netting (see-through), the posts and top wire, the skirt along the foot.</summary>
+    /// <summary>How thick the posts are (m), and how far out their stays are pegged.</summary>
+    public float PostRadius_m { get; set; }
+
+    public float StayReach_m { get; set; }
+
+    /// <summary>How far the cables the netting hangs from sag between two posts (m).</summary>
+    public float CableSag_m { get; set; }
+
+    /// <summary>Kit materials: the netting (see-through), the posts, the cables and stays, the skirt along the foot, the pads round the posts' feet.</summary>
     public string Net { get; set; } = "";
 
     public string Posts { get; set; } = "";
+
+    public string Cables { get; set; } = "";
 
     public string Skirt { get; set; } = "";
 
     public float SkirtHeight_m { get; set; }
 
-    /// <summary>Kit materials of the buzzer stations: the post, the box, the button and the horn.</summary>
-    public string BuzzerBox { get; set; } = "";
-
-    public string BuzzerButton { get; set; } = "";
-
     public FieldBannerDef[] Banners { get; set; } = Array.Empty<FieldBannerDef>();
 
     public void Validate(Validator v)
     {
+        v.NotEmpty(nameof(Surroundings), Surroundings);
+        Pitch.Validate(v.Scope(nameof(Pitch)));
+        Fabrics.Validate(v.Scope(nameof(Fabrics)));
         v.InRange(nameof(NetHeight_m), NetHeight_m, 1, 20);
         v.InRange(nameof(PostSpacing_m), PostSpacing_m, 1, 20);
+        v.InRange(nameof(PostRadius_m), PostRadius_m, 0.01, 0.5);
+        v.InRange(nameof(StayReach_m), StayReach_m, 0, 10);
+        v.InRange(nameof(CableSag_m), CableSag_m, 0, 1);
         v.InRange(nameof(SkirtHeight_m), SkirtHeight_m, 0, 2);
         v.NotEmpty(nameof(Net), Net);
         v.NotEmpty(nameof(Posts), Posts);
+        v.NotEmpty(nameof(Cables), Cables);
         v.NotEmpty(nameof(Skirt), Skirt);
-        v.NotEmpty(nameof(BuzzerBox), BuzzerBox);
-        v.NotEmpty(nameof(BuzzerButton), BuzzerButton);
         LevelDefChecks.Items(v, nameof(Banners), Banners);
     }
 }
 
-/// <summary>A banner on the nets: its middle and size, the way it faces (yaw 0: towards +z), its backing's kit material and its words.</summary>
+/// <summary>
+/// The bunkers' colours: each end's bunkers and barrier in its own side's fabric and those near the halfway line in a
+/// third, so you can always tell which way you're facing. Kit materials that stand in for the bunkers' own.
+/// </summary>
+public sealed class FieldFabricsDef : IValidatable
+{
+    /// <summary>Side 0's end (the south, +z), then side 1's.</summary>
+    public string[] Ends { get; set; } = Array.Empty<string>();
+
+    /// <summary>For bunkers within <see cref="Middle_m"/> of the halfway line.</summary>
+    public string Middle { get; set; } = "";
+
+    public float Middle_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        if (Ends.Length != 2 || Ends.Any(string.IsNullOrEmpty))
+        {
+            v.Error(nameof(Ends), "needs two kit materials: the south end's, then the north end's");
+        }
+
+        v.NotEmpty(nameof(Middle), Middle);
+        v.InRange(nameof(Middle_m), Middle_m, 0, 100);
+    }
+}
+
+/// <summary>
+/// The pitch's looks: mown in stripes across the field, worn down to the soil where people start, stand and run, and its
+/// lines painted on (pitch.gdshader draws it from the ground material's photo and a mask game/world/PitchGround.cs paints).
+/// </summary>
+public sealed class FieldPitchDef : IValidatable
+{
+    /// <summary>How wide each mown stripe is, and how much lighter and darker than the grass they are (0: no stripes).</summary>
+    public float Stripe_m { get; set; }
+
+    public float StripeContrast { get; set; }
+
+    /// <summary>
+    /// The blades drawn standing near the camera on presets that show ground detail: how tall and how far apart (m), in how
+    /// many sheets one over another, and how far from the camera (m) before the photo is left on its own.
+    /// </summary>
+    public float BladeHeight_m { get; set; }
+
+    public float BladeSpacing_m { get; set; }
+
+    public int BladeSheets { get; set; }
+
+    public float BladeReach_m { get; set; }
+
+    /// <summary>Kit material whose photo shows where the grass has worn away.</summary>
+    public string Worn { get; set; } = "";
+
+    /// <summary>How worn it is in the start boxes, round the bunkers and along the runs between them (0: not at all, 1: bare soil).</summary>
+    public float WearStart { get; set; }
+
+    public float WearBunkers { get; set; }
+
+    public float WearRuns { get; set; }
+
+    /// <summary>How far round a bunker the grass is worn (m).</summary>
+    public float WearReach_m { get; set; }
+
+    /// <summary>The painted lines: their colour, width, and where they run ([x0, z0, x1, z1]).</summary>
+    public string LineColor { get; set; } = "";
+
+    public float LineWidth_m { get; set; }
+
+    public float[][] Lines_m { get; set; } = Array.Empty<float[]>();
+
+    /// <summary>The start boxes' grass painted in their side's colour: the south one's, the north one's, and how strongly (0: not painted).</summary>
+    public string[] BoxColors { get; set; } = Array.Empty<string>();
+
+    public float BoxPaint { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Stripe_m), Stripe_m, 0.5, 50);
+        v.InRange(nameof(StripeContrast), StripeContrast, 0, 1);
+        v.InRange(nameof(BladeHeight_m), BladeHeight_m, 0.005, 0.2);
+        v.InRange(nameof(BladeSpacing_m), BladeSpacing_m, 0.003, 0.2);
+        v.InRange(nameof(BladeSheets), BladeSheets, 0, 24);
+        v.InRange(nameof(BladeReach_m), BladeReach_m, 1, 60);
+        v.NotEmpty(nameof(Worn), Worn);
+        v.InRange(nameof(WearStart), WearStart, 0, 1);
+        v.InRange(nameof(WearBunkers), WearBunkers, 0, 1);
+        v.InRange(nameof(WearRuns), WearRuns, 0, 1);
+        v.InRange(nameof(WearReach_m), WearReach_m, 0.1, 10);
+        LevelDefChecks.HexColor(v, nameof(LineColor), LineColor);
+        v.InRange(nameof(LineWidth_m), LineWidth_m, 0.02, 1);
+        for (int i = 0; i < Lines_m.Length; i++)
+        {
+            v.Vector($"{nameof(Lines_m)}[{i}]", Lines_m[i], 4);
+        }
+
+        if (BoxColors.Length != 2)
+        {
+            v.Error(nameof(BoxColors), "needs two colours: the south box's, then the north box's");
+        }
+
+        foreach (string color in BoxColors)
+        {
+            LevelDefChecks.HexColor(v, nameof(BoxColors), color);
+        }
+
+        v.InRange(nameof(BoxPaint), BoxPaint, 0, 1);
+    }
+}
+
+/// <summary>
+/// A banner on the nets, or (without a <see cref="Material"/>) words painted on something already there: its middle and size,
+/// the way it faces (yaw 0: towards +z), its cloth, its words and the colour they're printed in.
+/// </summary>
 public sealed class FieldBannerDef : IValidatable
 {
     public string Text { get; set; } = "";
@@ -1504,18 +1667,19 @@ public sealed class FieldBannerDef : IValidatable
     [Optional]
     public float Yaw_deg { get; set; }
 
-    public string Material { get; set; } = "";
+    /// <summary>The cloth's kit material, or left out for the words alone.</summary>
+    [Optional]
+    public string? Material { get; set; }
 
-    /// <summary>The words' colour, #rrggbb.</summary>
-    public string TextColor { get; set; } = "";
+    /// <summary>The words' kit material; they're as large as fits <see cref="Size_m"/>, with a margin.</summary>
+    public string Print { get; set; } = "";
 
     public void Validate(Validator v)
     {
         v.NotEmpty(nameof(Text), Text);
         v.Vector(nameof(At_m), At_m);
         LevelDefChecks.PositiveVector(v, nameof(Size_m), Size_m, 2);
-        v.NotEmpty(nameof(Material), Material);
-        LevelDefChecks.HexColor(v, nameof(TextColor), TextColor);
+        v.NotEmpty(nameof(Print), Print);
     }
 }
 

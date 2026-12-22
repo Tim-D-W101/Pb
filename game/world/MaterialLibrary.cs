@@ -19,9 +19,11 @@ public sealed class MaterialLibrary
     private readonly Dictionary<int, Material> _materials = new();
     private readonly Dictionary<(int Index, Color Color), Material> _recoloured = new();
     private readonly Dictionary<(int Index, int Order), Material> _edges = new();
-    private readonly List<ShaderMaterial> _wobbly = new();
     private readonly Shader _shader;
     private Shader? _edgeShader;
+    private Shader? _inflatableShader;
+    private readonly List<ShaderMaterial> _wobbly = new();
+    private InflatablesDef? _inflatables;
 
     public MaterialLibrary(IReadOnlyList<KitMaterial> materials)
     {
@@ -84,11 +86,21 @@ public sealed class MaterialLibrary
         return edge;
     }
 
-    /// <summary>The materials made so far whose fabric wobbles where a ball strikes it (an inflatable's, recoloured ones too).</summary>
-    public IReadOnlyList<ShaderMaterial> Wobbly => _wobbly;
-
     /// <summary>The index of the kit material with this id, or −1.</summary>
     public int Find(string id) => _ids.TryGetValue(id, out int index) ? index : -1;
+
+    /// <summary>How inflatable fabric looks (presentation.jsonc <c>inflatables</c>), for the materials made so far and from here on.</summary>
+    public void DressInflatables(InflatablesDef def)
+    {
+        _inflatables = def;
+        foreach (ShaderMaterial fabric in _wobbly)
+        {
+            InflatableWobble.Prepare(fabric, def);
+        }
+    }
+
+    /// <summary>The materials made so far whose fabric wobbles where a ball strikes it (an inflatable's, recoloured ones too).</summary>
+    public IReadOnlyList<ShaderMaterial> Wobbly => _wobbly;
 
     /// <summary>
     /// The material in another colour: its procedural base colour replaced, or its photo tinted.
@@ -105,7 +117,7 @@ public sealed class MaterialLibrary
         if (material is ShaderMaterial shader)
         {
             shader.SetShaderParameter(shader.GetShaderParameter("use_textures").AsBool() ? "texture_tint" : "base_color", color);
-            if (shader.GetShaderParameter("wobble").AsBool())
+            if (this[index] is ShaderMaterial plain && _wobbly.Contains(plain))
             {
                 _wobbly.Add(shader);
             }
@@ -157,6 +169,19 @@ public sealed class MaterialLibrary
             };
         }
 
+        if (def.Surface == InflatableWobble.Surface)
+        {
+            // Air-filled nylon has a shader of its own (inflatable.gdshader): seams, puckers, and the wobble when it's struck.
+            _inflatableShader ??= GD.Load<Shader>("res://shaders/inflatable.gdshader");
+            var fabric = new ShaderMaterial { Shader = _inflatableShader };
+            fabric.SetShaderParameter("base_color", color);
+            fabric.SetShaderParameter("roughness_base", def.Roughness);
+            fabric.SetShaderParameter("weathering", def.Weathering);
+            InflatableWobble.Prepare(fabric, _inflatables);
+            _wobbly.Add(fabric);
+            return fabric;
+        }
+
         var material = new ShaderMaterial { Shader = _shader };
         material.SetShaderParameter("base_color", color);
         material.SetShaderParameter("pattern", (int)def.Pattern);
@@ -186,12 +211,6 @@ public sealed class MaterialLibrary
         if (roughness is not null)
         {
             material.SetShaderParameter("roughness_tex", roughness);
-        }
-
-        if (def.Surface == InflatableWobble.Surface)
-        {
-            InflatableWobble.Prepare(material);
-            _wobbly.Add(material);
         }
 
         return material;

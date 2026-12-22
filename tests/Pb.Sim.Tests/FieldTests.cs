@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 
 namespace Pb.Sim.Tests;
 
-/// <summary>Phase 5 (M5.5): the Sports Ground's field, its layouts of inflatable bunkers, and its nets.</summary>
+/// <summary>The Sports Ground's field: its layouts of inflatable bunkers, the barriers its sides start behind, its nets, and that it's fair.</summary>
 public class FieldTests
 {
     private readonly ITestOutputHelper _out;
@@ -48,7 +48,9 @@ public class FieldTests
             }
         }
 
-        Assert.NotEqual(In("classic").Primitives.Count, In("crossfire").Primitives.Count);
+        // Two fields, not one twice.
+        IEnumerable<(string, Vector3)> Stood(string layout) => In(layout).FieldLayout!.Bunkers.Select(b => (b.Prop.Id, b.Position));
+        Assert.NotEqual(Stood("classic"), Stood("crossfire"));
     }
 
     [Theory]
@@ -199,6 +201,169 @@ public class FieldTests
                 Assert.True(grid.FindPath(start, goal!.Value, path), $"no path from side {side}'s start to the {bunker.Prop.Id} at {bunker.Position}");
                 Assert.True(Vector3.Distance(path[^1], goal.Value) < 1.5f, $"the path to the {bunker.Prop.Id} at {bunker.Position} stops short at {path[^1]}");
             }
+        }
+    }
+
+    /// <summary>Places to stand in a side's start box, half a metre apart across it and in from its edges.</summary>
+    private static List<Vector3> StartPlaces(int side)
+    {
+        Aabb box = Ground.Field!.StartBoxOf(side, 0f, 2f);
+        var places = new List<Vector3>();
+        for (float x = box.Min.X; x <= box.Max.X + 0.01f; x += 0.5f)
+        {
+            foreach (float back in new[] { 0.4f, 1.5f, 2.6f, 3.7f })
+            {
+                places.Add(new Vector3(x, 0f, side == 0 ? box.Min.Z + back : box.Max.Z - back));
+            }
+        }
+
+        return places;
+    }
+
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void Nobody_standing_in_one_start_box_sees_anyone_standing_in_the_other(string layoutId)
+    {
+        var world = new CollisionWorld();
+        In(layoutId).BuildCollision(world);
+        Vector3 eye = Vector3.UnitY * TestData.Config.Movement.StandEyeHeight;
+        List<Vector3> south = StartPlaces(0), north = StartPlaces(1);
+        var clear = new List<string>();
+        foreach (Vector3 a in south)
+        {
+            foreach (Vector3 b in north)
+            {
+                if (!world.SweepSphere(a + eye, b + eye, 0.0086f, out _))
+                {
+                    clear.Add($"({a.X:0.0}, {a.Z:0.0}) to ({b.X:0.0}, {b.Z:0.0})");
+                }
+            }
+        }
+
+        _out.WriteLine($"{layoutId}: {south.Count * north.Count} lines between the start boxes, {clear.Count} clear");
+        Assert.True(clear.Count == 0, $"{clear.Count} lines of sight the length of the field: {string.Join("; ", clear.Take(12))}");
+    }
+
+    [Fact]
+    public void Each_side_starts_behind_a_barrier_as_good_as_the_others()
+    {
+        FieldSpec field = Ground.Field!;
+        List<FieldBunker> south = field.StartWalls.Where(w => w.Side == 0).ToList(), north = field.StartWalls.Where(w => w.Side == 1).ToList();
+        Assert.True(south.Count >= 3 && south.Count == north.Count, $"{south.Count} pieces at the south end, {north.Count} at the north");
+        foreach (FieldBunker wall in south)
+        {
+            // The same piece at the other end, and on the other side of the middle: fair for a mirrored layout and a turned one.
+            Assert.Contains(north, w => Vector3.Distance(w.Position, new Vector3(wall.Position.X, 0f, -wall.Position.Z)) < 1e-3f);
+            Assert.Contains(south, w => Vector3.Distance(w.Position, new Vector3(-wall.Position.X, 0f, wall.Position.Z)) < 1e-3f);
+        }
+
+        // Every layout has them, as solid cover: standing you see over it, crouched you're hidden.
+        foreach (PlaceSpec place in Ground.Places)
+        {
+            LevelLayout level = Ground.ForPlace(place);
+            Aabb Of(FieldBunker wall) => level.Primitives[level.Props[wall.PropIndex].FirstPrimitive].Bounds;
+            foreach (FieldBunker wall in field.StartWalls)
+            {
+                PropInstance prop = level.Props[wall.PropIndex];
+                Assert.Same(wall.Prop, prop.Type);
+                LevelPrimitive piece = level.Primitives[prop.FirstPrimitive];
+                Assert.True(piece.Has(PrimitiveFlags.Paint) && piece.Has(PrimitiveFlags.Walk) && piece.Has(PrimitiveFlags.Cover));
+                Assert.InRange(piece.Bounds.Max.Y, 1.2f, 1.4f);
+                Assert.True(piece.Bounds.Max.Y > TestData.Config.Movement.CrouchEyeHeight + 0.15f && piece.Bounds.Max.Y < TestData.Config.Movement.StandEyeHeight - 0.15f);
+                // In front of its start box, clear of it.
+                Aabb box = field.StartBoxOf(wall.Side, 0f, 2f);
+                Assert.True(wall.Side == 0 ? piece.Bounds.Max.Z <= box.Min.Z + 0.01f : piece.Bounds.Min.Z >= box.Max.Z - 0.01f);
+            }
+
+            // Wider than the box by more than a piece, with gaps a person fits through and no more.
+            List<Aabb> row = south.Select(Of).OrderBy(b => b.Min.X).ToList();
+            Assert.True(row[^1].Max.X - row[0].Min.X >= field.StartBox.X + 2f, $"the barrier spans {row[0].Min.X}…{row[^1].Max.X}, the box {field.StartBox.X} m");
+            for (int i = 1; i < row.Count; i++)
+            {
+                Assert.InRange(row[i].Min.X - row[i - 1].Max.X, 0.85f, 1.4f);
+            }
+        }
+    }
+
+    /// <summary>The longest dash between one piece of cover and the next on the way up the field (m).</summary>
+    private const float LongestDash = 7f;
+
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void A_side_can_move_up_from_cover_to_cover(string layoutId)
+    {
+        LevelLayout level = In(layoutId);
+        FieldSpec field = level.Field!;
+        Aabb Box(FieldBunker b)
+        {
+            PropInstance prop = level.Props[b.PropIndex];
+            Aabb all = level.Primitives[prop.FirstPrimitive].Bounds;
+            for (int i = prop.FirstPrimitive + 1; i < prop.FirstPrimitive + prop.PrimitiveCount; i++)
+            {
+                Aabb p = level.Primitives[i].Bounds;
+                all = new Aabb(Vector3.Min(all.Min, p.Min), Vector3.Max(all.Max, p.Max));
+            }
+
+            return all;
+        }
+
+        static float Gap(Aabb a, Aabb b)
+        {
+            float dx = MathF.Max(0f, MathF.Max(a.Min.X - b.Max.X, b.Min.X - a.Max.X)), dz = MathF.Max(0f, MathF.Max(a.Min.Z - b.Max.Z, b.Min.Z - a.Max.Z));
+            return MathF.Sqrt(dx * dx + dz * dz);
+        }
+
+        for (int side = 0; side < 2; side++)
+        {
+            // From the barrier, dash by dash, to every bunker on this side's half and the ones on the halfway line.
+            var reached = field.StartWalls.Where(w => w.Side == side).Select(Box).ToList();
+            var left = level.FieldLayout!.Bunkers.Where(b => b.Side == side || b.Side < 0).ToList();
+            int dashes = 0;
+            float longest = 0f;
+            while (left.Count > 0)
+            {
+                var next = left.Select(b => (Bunker: b, Gap: reached.Min(r => Gap(r, Box(b))))).Where(n => n.Gap <= LongestDash).ToList();
+                Assert.True(next.Count > 0, $"side {side} can't get to {string.Join(", ", left.Select(b => $"{b.Prop.Id} at {b.Position}"))} without a dash over {LongestDash} m");
+                reached.AddRange(next.Select(n => Box(n.Bunker)));
+                longest = MathF.Max(longest, next.Max(n => n.Gap));
+                left.RemoveAll(b => next.Any(n => n.Bunker == b));
+                dashes++;
+            }
+
+            _out.WriteLine($"{layoutId}, side {side}: the halfway line in {dashes} dashes, the longest {longest:0.0} m");
+            Assert.True(dashes >= 3, $"side {side} is on the halfway line in {dashes} dashes: too few steps to move up in");
+        }
+
+        // Up both flanks and the middle, from back to front.
+        foreach (string[] route in new[] { new[] { "snake", "back" }, new[] { "snake", "front" }, new[] { "wedge", "back" }, new[] { "wedge", "mid" }, new[] { "wedge", "front" }, new[] { "centre", "back" }, new[] { "centre", "mid" }, new[] { "centre", "front" } })
+        {
+            Assert.Contains(level.FieldLayout!.Bunkers, b => b.Side == 0 && route.All(b.Has));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Layouts))]
+    public void The_bunkers_stand_clear_of_each_other_and_of_every_start(string layoutId)
+    {
+        LevelLayout level = In(layoutId);
+        List<(string Name, Aabb Box)> standing = level.FieldLayout!.Bunkers.Concat(level.Field!.StartWalls).SelectMany(b =>
+        {
+            PropInstance prop = level.Props[b.PropIndex];
+            return Enumerable.Range(prop.FirstPrimitive, prop.PrimitiveCount).Select(i => ($"{b.Prop.Id}#{b.PropIndex}", level.Primitives[i].Bounds));
+        }).ToList();
+        foreach ((string name, Aabb a) in standing)
+        {
+            foreach ((string other, Aabb b) in standing)
+            {
+                float dx = MathF.Max(a.Min.X - b.Max.X, b.Min.X - a.Max.X), dz = MathF.Max(a.Min.Z - b.Max.Z, b.Min.Z - a.Max.Z);
+                Assert.True(name == other || MathF.Max(dx, dz) >= 0.85f, $"{name} and {other} are {MathF.Max(dx, dz):0.00} m apart");
+            }
+        }
+
+        foreach (Vector3 at in level.PlayerSpawns.Select(s => s.Position).Concat(level.OpponentSpawns.Select(s => s.Position)))
+        {
+            Assert.All(standing, s => Assert.True(at.X < s.Box.Min.X - 0.4f || at.X > s.Box.Max.X + 0.4f || at.Z < s.Box.Min.Z - 0.4f || at.Z > s.Box.Max.Z + 0.4f,
+                $"the start at {at} is against {s.Name}"));
         }
     }
 }

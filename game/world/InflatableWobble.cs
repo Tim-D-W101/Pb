@@ -8,7 +8,7 @@ namespace Pb.Game.World;
 
 /// <summary>
 /// Where a ball strikes an inflatable (the Sports Ground's bunkers, the training ground's), its fabric dents in and
-/// shivers out from there for a moment (weathered.gdshader's wobble): the last few hits, in world space and when they
+/// shivers out from there for a moment (inflatable.gdshader): the last few hits, in world space and when they
 /// landed, and the clock, handed to every inflatable material the level has made. Presentation only.
 /// </summary>
 public partial class InflatableWobble : Node, ISimEventListener
@@ -16,7 +16,7 @@ public partial class InflatableWobble : Node, ISimEventListener
     /// <summary>The break model's surface whose kit materials wobble.</summary>
     public const string Surface = "inflatable";
 
-    /// <summary>The most hits the shader holds (weathered.gdshader's wobble_hits).</summary>
+    /// <summary>The most hits the shader holds (inflatable.gdshader's wobble_hits).</summary>
     private const int Most = 8;
 
     private static readonly Vector4[] Settled = Fill(new Vector4[Most]);
@@ -32,11 +32,21 @@ public partial class InflatableWobble : Node, ISimEventListener
     /// <summary>Hits on inflatables so far.</summary>
     public int Hits { get; private set; }
 
-    /// <summary>A newly made inflatable material: wobbling, nothing having struck it yet.</summary>
-    public static void Prepare(ShaderMaterial material)
+    /// <summary>A newly made inflatable material: its fabric's looks from <paramref name="def"/>, and nothing having struck it yet.</summary>
+    public static void Prepare(ShaderMaterial material, InflatablesDef? def)
     {
-        material.SetShaderParameter("wobble", true);
         material.SetShaderParameter("wobble_hits", Settled);
+        if (def is null)
+        {
+            return;
+        }
+
+        material.SetShaderParameter("glow", def.Glow);
+        material.SetShaderParameter("seam_shade", def.SeamShade);
+        material.SetShaderParameter("pucker_m", def.Pucker_m);
+        material.SetShaderParameter("marks", def.Marks);
+        material.SetShaderParameter("mark_a", Color.FromHtml(def.MarkColors[0]));
+        material.SetShaderParameter("mark_b", Color.FromHtml(def.MarkColors[1]));
     }
 
     public void Initialize(MaterialLibrary materials, SurfaceId surface, InflatablesDef def)
@@ -44,6 +54,7 @@ public partial class InflatableWobble : Node, ISimEventListener
         _materials = materials;
         _surface = surface;
         _def = def;
+        materials.DressInflatables(def);
     }
 
     public void OnSimEvent(in SimEvent e)

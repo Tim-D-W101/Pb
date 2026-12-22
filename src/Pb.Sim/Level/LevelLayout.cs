@@ -144,8 +144,8 @@ public sealed class FieldLayoutSpec
 }
 
 /// <summary>
-/// A speedball field: its size, centred on the origin, its length along z; side 0 starts at the +z end and side 1 at the −z
-/// end, each in a start box behind its back line with its buzzer station; and its layouts of bunkers.
+/// A sports field: its size, centred on the origin, its length along z; side 0 starts at the +z end and side 1 at the −z
+/// end, each in a start box behind its back line and a barrier; and its layouts of bunkers.
 /// </summary>
 public sealed class FieldSpec
 {
@@ -155,8 +155,8 @@ public sealed class FieldSpec
     /// <summary>Each start box's width and depth behind its back line, m.</summary>
     public required Vector2 StartBox { get; init; }
 
-    /// <summary>Each side's buzzer station on the ground (side 0's, then side 1's).</summary>
-    public required IReadOnlyList<Vector3> Buzzers { get; init; }
+    /// <summary>The pieces of the barriers the sides start behind (<see cref="FieldBunker.Side"/> says whose), in every layout.</summary>
+    public required IReadOnlyList<FieldBunker> StartWalls { get; init; }
 
     public required IReadOnlyList<FieldLayoutSpec> Layouts { get; init; }
 
@@ -231,13 +231,13 @@ public sealed class LevelLayout
     /// <summary>Paint on the open ground (the level's "markings"), passed through for the game to draw.</summary>
     public MarkingsDef? Markings { get; init; }
 
-    /// <summary>The speedball field (the Sports Ground), or null for a compound.</summary>
+    /// <summary>The sports field (the Sports Ground), or null for a compound.</summary>
     public FieldSpec? Field { get; init; }
 
     /// <summary>The field's layout this level is built in (null without a field).</summary>
     public FieldLayoutSpec? FieldLayout { get; init; }
 
-    /// <summary>The field's looks (its nets, banners and buzzers), passed through for the game to draw.</summary>
+    /// <summary>The field's looks (its nets, banners and signs), passed through for the game to draw.</summary>
     public FieldDressingDef? FieldDressing { get; init; }
 
     /// <summary>Debug names for primitive owners ("warehouse#0", "prop:oil_drum#3", "wall#1").</summary>
@@ -306,24 +306,14 @@ public sealed class LevelLayout
     /// </summary>
     public LevelLayout ForPlace(PlaceSpec place)
     {
-        // On a field, the place's layout of bunkers in place of the one this level is built in.
-        FieldLayoutSpec? layout = Field?.Layout(place.Layout);
-        IReadOnlyList<LevelPrimitive> primitives = Primitives;
-        IReadOnlyList<PropInstance> props = Props;
-        if (Field is { } field && layout != FieldLayout)
-        {
-            primitives = Primitives.Take(field.BasePrimitives).Concat(layout!.Primitives).ToArray();
-            props = Props.Take(field.BaseProps).Concat(layout.Props).ToArray();
-        }
-
         if (place.Bounds is not { } b)
         {
-            return Place == place && layout == FieldLayout ? this : Copy(place, primitives, props, layout, Owners, PlayerSpawns, SpawnArea, DeadZone);
+            return Place == place ? this : Copy(place, Primitives, Owners, PlayerSpawns, SpawnArea, DeadZone);
         }
 
         var owners = new List<string>(Owners) { $"place:{place.Id}" };
         var sink = new PrimitiveSink();
-        sink.Items.AddRange(primitives);
+        sink.Items.AddRange(Primitives);
         int owner = owners.Count - 1;
         const float thickness = 0.3f;
         float height = Bounds.Max.Y - Bounds.Min.Y;
@@ -346,8 +336,16 @@ public sealed class LevelLayout
         var area = x1 - x0 > 4f && z1 - z0 > 4f
             ? new Aabb(new Vector3(x0, SpawnArea.Min.Y, z0), new Vector3(x1, SpawnArea.Max.Y, z1))
             : new Aabb(new Vector3(b.Min.X, SpawnArea.Min.Y, b.Min.Z), new Vector3(b.Max.X, SpawnArea.Max.Y, b.Max.Z));
-        return Copy(place, sink.Items, props, layout, owners, entries, area, place.DeadZone ?? DeadZone);
+        return Copy(place, sink.Items, owners, entries, area, place.DeadZone ?? DeadZone);
     }
+
+    /// <summary>
+    /// The level's pieces or props with <paramref name="place"/>'s layout of bunkers where the one it's built in stands: after
+    /// the first <paramref name="own"/>, which are the level's own. As they are, without a field or when it's the same layout.
+    /// </summary>
+    private IReadOnlyList<T> InLayout<T>(IReadOnlyList<T> all, PlaceSpec place, int? own, Func<FieldLayoutSpec, IReadOnlyList<T>> of) =>
+        Field?.Layout(place.Layout) is not { } layout || layout == FieldLayout || FieldLayout is null ? all
+        : all.Take(own!.Value).Concat(of(layout)).Concat(all.Skip(own.Value + of(FieldLayout).Count)).ToArray();
 
     /// <summary>
     /// The objectives a round in <paramref name="place"/> can play: the case spots and rooms to hold inside it (a
@@ -374,8 +372,8 @@ public sealed class LevelLayout
         };
     }
 
-    private LevelLayout Copy(PlaceSpec place, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<PropInstance> props, FieldLayoutSpec? layout,
-        IReadOnlyList<string> owners, IReadOnlyList<SpawnPoint> entries, Aabb spawnArea, Vector3 deadZone)
+    private LevelLayout Copy(PlaceSpec place, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners, IReadOnlyList<SpawnPoint> entries,
+        Aabb spawnArea, Vector3 deadZone)
     {
         IReadOnlyList<Viewpoint> views = Viewpoints.Where(v => place.Contains(v.Position)).ToArray();
         return new LevelLayout
@@ -386,17 +384,17 @@ public sealed class LevelLayout
             Bounds = Bounds,
             GroundMaterial = GroundMaterial,
             Materials = Materials,
-            Primitives = primitives,
+            Primitives = InLayout(primitives, place, Field?.BasePrimitives, l => l.Primitives),
             Apertures = Apertures,
             Doors = Doors,
-            Props = props,
+            Props = InLayout(Props, place, Field?.BaseProps, l => l.Props),
             Ladders = Ladders,
             Buildings = Buildings,
             Walls = Walls,
             Scenery = Scenery,
             Markings = Markings,
             Field = Field,
-            FieldLayout = layout,
+            FieldLayout = Field?.Layout(place.Layout),
             FieldDressing = FieldDressing,
             Owners = owners,
             PlayerSpawns = entries,

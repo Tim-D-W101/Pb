@@ -23,6 +23,7 @@ public partial class WornPaths : Node3D
     private const float Step = 0.5f, GridCell = 0.25f;
 
     private bool[] _clear = Array.Empty<bool>();
+    private bool _mown;
     private Rect2 _area;
     private int _columns, _rows;
 
@@ -41,6 +42,12 @@ public partial class WornPaths : Node3D
     public void Plan(LevelLayout level, ICollisionWorld world, WornPathsDef def, IReadOnlyList<CoverPoint>? cover = null)
     {
         Lines.Clear();
+        _mown = level.Field is not null;
+        if (_mown)
+        {
+            return; // a pitch's own shader wears it, along its layout's runs (PitchGround)
+        }
+
         var survey = new GroundSurvey(level, world);
         var on = new HashSet<string>(def.On, StringComparer.Ordinal);
         var random = new Random(LevelBuilder.StableHash(level.Id) ^ 0x9A75);
@@ -257,12 +264,12 @@ public partial class WornPaths : Node3D
         }
     }
 
-    /// <summary>Whether (x, z) is on a path's trodden middle, where nothing grows.</summary>
+    /// <summary>Whether (x, z) is on a path's trodden middle, where nothing grows, or anywhere on a sports field, which is mown.</summary>
     public bool Clear(float x, float z)
     {
-        if (_clear.Length == 0)
+        if (_mown || _clear.Length == 0)
         {
-            return false;
+            return _mown;
         }
 
         int cx = (int)((x - _area.Position.X) / GridCell), cz = (int)((z - _area.Position.Y) / GridCell);

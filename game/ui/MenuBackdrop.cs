@@ -59,6 +59,7 @@ public partial class MenuBackdrop : Node3D
                 AddChild(world);
                 world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods);
                 level.BuildCollision(collision);
+                world.Materials.DressInflatables(view.Inflatables);
             },
             () =>
             {

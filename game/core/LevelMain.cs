@@ -513,13 +513,14 @@ public partial class LevelMain : Node3D, ISimEventListener
         bool ladderDemo = Args.Has("--ladder-demo");
         bool touchDemo = Args.Has("--touch-demo");
         bool thirdDemo = Args.Has("--third-person-demo");
-        bool wobbleDemo = Args.Has("--wobble-demo");
         _botMatch = Args.Has("--bot-match");
         // Headless bot matches with the art on measure the characters' pops (CharacterPoser), printed with the result.
         Pb.Game.Player.CharacterPoser.TrackPops = _botMatch;
         _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
-                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo || wobbleDemo;
+                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
         bool roundTour = Args.Has("--round-tour");
+        bool wobbleDemo = Args.Has("--wobble-demo");
+        _scripted |= wobbleDemo;
         _circuitTour = Args.Has("--circuit-tour");
         // Rounds played with others don't go in your records: they stay your bests alone. Neither does the circuit tour,
         // which ends every stop the moment it starts; the journey file is the thing it's checking.
@@ -540,6 +541,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         bool mobileBench = Args.Has("--mobile-bench");
         GraphicsPresetDef preset = _view.Graphics.Effective(Args.Value("--preset") ?? (mobileBench ? _view.Graphics.DefaultPresetMobile : _settings.GraphicsPreset),
             mobileBench ? new GraphicsParts() : _settings.Graphics);
+        PitchGround.PaintEarly(_level);
         // The dressing's pictures (the markings, the creepers, the damp and the rest) are wanted last and need only the
         // place's name: other cores paint them from here on, while this thread reads the level and builds the world.
         // (Begun in the order the dressing comes to them: they're painted a few at a time, first begun first.)
@@ -1141,12 +1143,6 @@ public partial class LevelMain : Node3D, ISimEventListener
             float azimuth = Mathf.DegToRad(_view.Lighting.SunAzimuth_deg);
             demo.Start(_sim, _squad, _pawns, _hud, _view.Camera.FarClip_m, new System.Numerics.Vector3(Mathf.Sin(azimuth), 0f, -Mathf.Cos(azimuth)));
         }
-        else if (wobbleDemo)
-        {
-            var demo = new WobbleDemo { Name = "WobbleDemo" };
-            AddChild(demo);
-            demo.Start(_sim, _wobble, _player, _hud, _view.Camera.FarClip_m);
-        }
         else if (ladderDemo)
         {
             var demo = new LadderDemo { Name = "LadderDemo" };
@@ -1165,6 +1161,12 @@ public partial class LevelMain : Node3D, ISimEventListener
             var demo = new RoleDemo { Name = "RoleDemo" };
             AddChild(demo);
             demo.Start(roleDemo, _sim, _squad, _player, _pawns, _botDebug, _hud, _view.Camera.FarClip_m);
+        }
+        else if (wobbleDemo)
+        {
+            var demo = new WobbleDemo { Name = "WobbleDemo" };
+            AddChild(demo);
+            demo.Start(_sim, _wobble, _player, _hud, _view.Camera.FarClip_m);
         }
         else if (thirdDemo)
         {
@@ -1230,7 +1232,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         GD.Print($"Level {_level.Id} ({_round.Line}, {_pawns.Count} {_tier.Bots} bots): {_level.Primitives.Count} primitives, " +
-                 $"{_world.MeshCount} meshes ({_world.ShapeCount} props built in code, {_world.FramedOpenings} framed openings and {_world.DressedBuildings} buildings with gutters or trusses, {_world.DressedWalls} dressed walls, {_world.SkirtedFaces} skirted wall faces, {_world.SceneryCount} pylons and poles beyond, {_world.FieldPieces} pieces of a field's nets, buzzers and banners, {_world.ShapeTriangles} triangles), " +
+                 $"{_world.MeshCount} meshes ({_world.ShapeCount} props built in code, {_world.FramedOpenings} framed openings and {_world.DressedBuildings} buildings with gutters or trusses, {_world.DressedWalls} dressed walls, {_world.SkirtedFaces} skirted wall faces, {_world.SceneryCount} pylons and poles beyond, {_world.FieldPieces} pieces of a field's nets, banners and signs, {_world.ShapeTriangles} triangles), " +
                  $"{_world.ColliderCount} walking colliders, {_sim.Collision.Colliders.Count} paint colliders, {_doors.Count} door leaves, " +
                  $"{_squad.Grid.SpanCount} nav spans and {_squad.Cover.Points.Count} cover points in {navMs:0} ms, {warmed} methods compiled up front in {warmMs:0} ms, preset {preset.Name}, " +
                  $"art {(ArtFiles.Disabled ? "off" : "on")} ({_pawns.Count(o => o.Visual.HasModel)} bots drawn as models)");

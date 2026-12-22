@@ -85,8 +85,8 @@
         { "id": "hard", "displayName": "Hard", "bots": "hard", "timeLimit_s": 480, "startPods": 2, "botPods": 3, "pickups": false }
       ],
       "roster": [
-        "north_box", "north_snake", "north_wedges", "north_centre", "north_back_left", "north_back_right", "north_mid_left",
-        "north_mid_right", "north_box_left", "north_box_right"
+        "north_box", "north_box_left", "north_box_right", "north_box_far_left", "north_box_far_right", "north_mid_left",
+        "north_mid_right", "north_wide_left", "north_wide_right", "north_centre"
       ]
     }
   ]

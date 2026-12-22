@@ -55,6 +55,17 @@ public partial class GroundDetail : Node3D
             child.QueueFree();
         }
 
+        if (level.Field is not null)
+        {
+            // A pitch is mown and picked clean: just its blades of grass, close to.
+            if (PitchGround.Blades(level) is { } blades)
+            {
+                AddChild(blades);
+            }
+
+            return;
+        }
+
         uint seed = Seed(level);
         var placer = new Placer(level, new GroundSurvey(level, world), new Random((int)(seed & 0x7fffffff)));
         var cards = new List<Card>();
