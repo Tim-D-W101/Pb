@@ -301,7 +301,7 @@ public partial class CharacterPoser : SkeletonModifier3D
     /// The character's just been put somewhere else at once (a front line, back behind their barrier): the next frame's
     /// pose doesn't follow on from the last, so it's no pop.
     /// </summary>
-    public void StartAfresh() => _afresh = "after being put back";
+    public void StartAfresh(string after = "after being put back") => _afresh = after;
 
     /// <summary>
     /// This pass's head, hands and hips; a new frame's first pass takes the last frame's as drawn. <paramref name="breaks"/>

@@ -2642,6 +2642,10 @@ public sealed class CharactersDef : IValidatable
 
     public float LadderLimbSwing_m { get; set; }
 
+    public float LadderTurn_s { get; set; }
+
+    public float RefillEase_s { get; set; }
+
     /// <summary>How far the hips drop for each metre the eye drops (crouching).</summary>
     public float HipDropPerEyeDrop { get; set; }
 
@@ -2747,6 +2751,8 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(LadderHipsDown_m), LadderHipsDown_m, 0, 0.4);
         v.InRange(nameof(LadderLimbMove_s), LadderLimbMove_s, 0.02, 1);
         v.InRange(nameof(LadderLimbSwing_m), LadderLimbSwing_m, 0, 0.3);
+        v.InRange(nameof(LadderTurn_s), LadderTurn_s, 0.05, 1);
+        v.InRange(nameof(RefillEase_s), RefillEase_s, 0.05, 1);
         if (Legs is not ("animated" or "steps" or "clips"))
         {
             v.Error(nameof(Legs), $"'{Legs}' is none of \"animated\", \"steps\" and \"clips\"");

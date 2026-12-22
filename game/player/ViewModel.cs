@@ -237,7 +237,8 @@ public partial class ViewModel : Node3D
         float progress = RefillProgress;
         if (progress >= 0f)
         {
-            _phase = progress;
+            // Broken off and begun again before the hands were back: they go back through it quickly to where the new one is.
+            _phase = _phase < 1f && progress < _phase ? Mathf.MoveToward(_phase, progress, (float)delta * 6f) : progress;
         }
         else
         {

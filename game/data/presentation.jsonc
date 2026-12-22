@@ -1490,6 +1490,11 @@
     "ladderHipsDown_m": 0.06,
     "ladderLimbMove_s": 0.2,
     "ladderLimbSwing_m": 0.08,
+    // Getting on or off a ladder, the body turns to it, the marker goes onto the back (or comes off it) and the hands go
+    // out to the rails over this long, instead of all in one frame.
+    "ladderTurn_s": 0.3,
+    // A refill broken off and begun again: the support hand eases from where it had got to into the new one over this long.
+    "refillEase_s": 0.25,
     // How the body moves. "animated" (Phase 5) plays the animation set below: clips made by tools/anim/build_clips.py
     // in Blender on the generator's rig (idle, walk, jog, run and the crouched walk each four ways, sprint, the lean, the
     // refill, the flinch, hands up), baked onto each model and blended from the body's movement, its feet fitted to stairs.
