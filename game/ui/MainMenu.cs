@@ -634,7 +634,7 @@ public partial class MainMenu : Control
         IReadOnlyList<PlaceSpec> places = level.Places;
         int placeIndex = Math.Max(0, places.ToList().FindIndex(p => p.Id == (again ? GameSession.PlaceId : _data.FirstPlace(entry).Id)));
         PlaceSpec place = places[placeIndex];
-        int modeIndex = Math.Max(0, again ? modes.ToList().FindIndex(m => m.Id == GameSession.ModeId) : 0);
+        int modeIndex = Math.Max(0, modes.ToList().FindIndex(m => m.Id == (again ? GameSession.ModeId : entry.FirstMode)));
         GameMode mode = modes[modeIndex];
         int size = again && GameSession.Size is { } last && mode.Sizes.Contains(last) ? last : mode.DefaultSize;
         // The objectives the place has room for and the mode plays (capture the flag and the VIP: two teams).

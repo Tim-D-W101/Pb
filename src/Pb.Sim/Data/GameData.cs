@@ -237,6 +237,11 @@ public sealed class GameData
                 throw new DataException(files.Areas, $"areas: '{entry.Id}' has no place '{first}' to pick first (known: {string.Join(", ", built.Places.Select(p => p.Id))})");
             }
 
+            if (entry.FirstMode is { } mode && (config.Rules.FindMode(mode) is not { } found || (found.IsFrontLine && !built.OffersFrontLine)))
+            {
+                throw new DataException(files.Areas, $"areas: '{entry.Id}' can't be played in the mode '{mode}' it has picked first (known: {string.Join(", ", config.Rules.Modes.Select(m => m.Id))})");
+            }
+
             levels[entry.Id] = built;
         }
 

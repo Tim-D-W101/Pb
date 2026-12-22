@@ -56,6 +56,14 @@ public class PlaceTests
         Assert.True(Data.FirstPlace(new AreaEntryDef { Id = "oxbarrow_works" }).Whole);
     }
 
+    [Fact]
+    public void The_sports_ground_starts_a_new_player_on_a_front_line()
+    {
+        AreaEntryDef ground = Data.Areas.Areas.Single(a => a.Id == "sports_ground");
+        Assert.True(Data.Config.Rules.FindMode(ground.FirstMode!)!.IsFrontLine);
+        Assert.NotNull(Data.Levels[ground.Id].FrontLineIn(Data.FirstPlace(ground).Id));
+    }
+
     [Theory]
     [MemberData(nameof(Parts))]
     public void A_place_keeps_only_what_lies_inside_it(string areaId, string placeId)

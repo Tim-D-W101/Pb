@@ -2327,6 +2327,13 @@ public sealed class AreaEntryDef : IValidatable
     [Optional]
     public string? FirstPlace { get; set; }
 
+    /// <summary>
+    /// The mode the menu has picked when you haven't played this area last (an id from rules.jsonc "modes"): what the area
+    /// is best at. The first mode if left out.
+    /// </summary>
+    [Optional]
+    public string? FirstMode { get; set; }
+
     public void Validate(Validator v)
     {
         v.NotEmpty(nameof(Id), Id);

@@ -10,6 +10,8 @@
 // firstPlace: the place the menus have picked until you pick another (an id from the level's "places"): on the big
 // areas one of the smaller parts, where a first round finds its opponents sooner than it would in the whole of it.
 // Leave it out to start on the whole area.
+// firstMode: likewise the mode picked first (an id from rules.jsonc "modes"): what the area is best at. The first one there
+// if left out.
 // roster: the opponent spawns scripted solo runs over the whole area (smoke tests, demos) fill, in this
 // order, so they play out the same every time. Real rounds deal random starts (rules.jsonc "spawning").
 {
@@ -87,6 +89,7 @@
     {
       // The paintball club's own field: small and bright, short rounds, no pickups on the field (you carry what you bring).
       "id": "sports_ground", "displayName": "The Sports Ground", "file": "levels/sports_ground.jsonc",
+      "firstMode": "frontline",
       "tiers": [
         { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 600, "startPods": 3, "botPods": 2, "pickups": false },
         { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 540, "startPods": 2, "botPods": 2, "pickups": false },
