@@ -1,12 +1,33 @@
 # Phase 8 — A better-looking, livelier Pb: plan
 
-> **Status: proposed (2026-12-22), waiting for your OK. Nothing here is built.** Everything in [spec.md](spec.md) still
-> applies: the sim decides every outcome, metric units, original IP, values in data files, tests.
+> **Status: you said go on 2026-12-22, and the build has started** (see "What you decided" below). Everything in
+> [spec.md](spec.md) still applies: the sim decides every outcome, metric units, original IP, values in data files, tests.
 
 ## Your direction
 
 > i want to improve the game, the graphics, characters, design, gameplay,etc. plan first and then lets decide how to move
 > forward (2026-12-22)
+
+> Yes, so maybe more bright and more clear. And then the graphics, I want more detailed, higher quality graphics, like the
+> whole gameplay, like the grass, the walls, the buildings, or the vehicles. I want all of that just to be improved
+> everywhere you can find. I want a mode where you have like teams, and then you have a certain amount of bullets. So both
+> teams start from behind a certain barrier, then they can move closer, and if you get hit, you have to go back to the
+> beginning of the place. So something like that. You're at the moment just free, whatever you can with what you have. I'm
+> not going to pay at the moment, so yeah, just improve what you can. And the characters, I want men only characters, no
+> women in the game. So yeah, that's the plan. Then you can just start building. (2026-12-22)
+
+## What you decided
+
+- **The look**: brighter and clearer.
+- **First**: steps 1 and 2, with more detail everywhere: ground, grass, trees, walls, buildings, props and vehicles.
+- **A new mode, "Front line"**: two teams, each behind its own barrier; a set number of paintballs each; a hit sends you
+  back to your barrier, full again; reach the other side's barrier and hold it for a point, first to three. One life a round
+  stays in the other modes. It takes the place of step 4's "Quick play".
+- **The field from step 6 comes now**, as that mode's home, along with a couple of the places the game already has.
+- **Art**: nothing paid for. Free public-domain photos and models (Poly Haven and ambientCG), and whatever can be made in
+  code or Blender.
+- **Players**: men only. The third character and her two voices go, and a third man takes their place.
+- From step 3, so far as it can be done for free: clothes in side colours, slide and jump animations, a livelier first person.
 
 ## The short version
 
@@ -125,9 +146,9 @@ Sizes compare the steps with each other: small, medium, large.
 - If you want rewards: wins and circuit stops earn colours and patches. Looks only. Every area and everything that affects
   play stays open, as you decided.
 
-## What I'd need you to decide
+## What I asked you to decide
 
-If you just say "go", I'll use the suggestion in each row.
+What you chose is in "What you decided", above.
 
 | Question | My suggestion | The other way |
 |---|---|---|
