@@ -559,7 +559,9 @@ public partial class MainMenu : Control
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         var holder = new VBoxContainer();
         int shown = Math.Max(0, Array.IndexOf(areas, ShownArea()));
-        column.AddChild(UiKit.ChoiceRow("Area", areas.Select(a => a.DisplayName).ToArray(), shown, k =>
+        // All in one line on a computer, so without a name before them (the title says it): a second line would push the card
+        // below off the screen.
+        column.AddChild(UiKit.ChoiceRow(TouchUi.Phone ? "Area" : "", areas.Select(a => a.DisplayName).ToArray(), shown, k =>
         {
             foreach (Node child in holder.GetChildren())
             {
@@ -568,7 +570,7 @@ public partial class MainMenu : Control
             }
 
             holder.AddChild(AreaCard(areas[k]));
-        }, "Area_", buttonWidth: 200, wrap: true));
+        }, "Area_", buttonWidth: TouchUi.Phone ? 200 : 170, wrap: true));
         holder.AddChild(AreaCard(areas[shown]));
         column.AddChild(holder);
         return Screen(column, left: true);
@@ -763,7 +765,7 @@ public partial class MainMenu : Control
             ShowSizes();
             ShowObjectives();
             ShowRecord();
-        }, $"Mode_{entry.Id}_", buttonWidth: 190));
+        }, $"Mode_{entry.Id}_", buttonWidth: 160));
         how.AddChild(modeBlurb);
         ShowSizes();
         how.AddChild(sizes);
