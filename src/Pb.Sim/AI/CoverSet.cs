@@ -100,21 +100,23 @@ public sealed class CoverSet
     {
         var set = new CoverSet { Grid = grid, _standHead = standEyeHeight + HeadMargin, _crouchHead = crouchEyeHeight + HeadMargin };
         float radius = grid.Params.AgentRadius + Standoff;
+        (Dictionary<LevelPrimitive, float> stackTops, HashSet<LevelPrimitive> resting) = Stacks(level);
         foreach (LevelPrimitive prim in level.Primitives)
         {
-            if (!prim.Has(PrimitiveFlags.Cover))
+            if (!prim.Has(PrimitiveFlags.Cover) || resting.Contains(prim))
             {
                 continue;
             }
 
             Aabb bounds = prim.Bounds;
+            float top = stackTops.TryGetValue(prim, out float stacked) ? stacked : bounds.Max.Y;
             if (prim.Kind == PrimitiveKind.Cylinder)
             {
-                set.AddCylinder(grid, prim, bounds, radius);
+                set.AddCylinder(grid, prim, bounds, radius, top);
             }
             else
             {
-                set.AddBox(grid, prim, bounds, radius);
+                set.AddBox(grid, prim, bounds, radius, top);
             }
         }
 
@@ -197,7 +199,43 @@ public sealed class CoverSet
 
     public void ReleaseAll() => _claims.Clear();
 
-    private void AddBox(NavGrid grid, LevelPrimitive prim, Aabb bounds, float radius)
+    /// <summary>
+    /// Roofs on a prop's walls (an inflatable temple: a wedge resting squarely on a box): the walls' top as the roof's, and
+    /// the roofs, whose own points would stand in the air. Only a wedge counts as a roof: other props' stacked pieces keep a
+    /// point of their own each, as they always have.
+    /// </summary>
+    private static (Dictionary<LevelPrimitive, float> Tops, HashSet<LevelPrimitive> Resting) Stacks(LevelLayout level)
+    {
+        var tops = new Dictionary<LevelPrimitive, float>();
+        var resting = new HashSet<LevelPrimitive>();
+        foreach (LevelPrimitive roof in level.Primitives)
+        {
+            if (roof.Kind != PrimitiveKind.Wedge || roof.Role != PrimitiveRole.Prop || !roof.Has(PrimitiveFlags.Cover))
+            {
+                continue;
+            }
+
+            Aabb u = roof.Bounds;
+            foreach (LevelPrimitive walls in level.Primitives)
+            {
+                Aabb l = walls.Bounds;
+                if (walls == roof || walls.Owner != roof.Owner || walls.Role != PrimitiveRole.Prop || !walls.Has(PrimitiveFlags.Cover) ||
+                    MathF.Abs(l.Max.Y - u.Min.Y) > 0.05f ||
+                    u.Min.X < l.Min.X - 0.05f || u.Max.X > l.Max.X + 0.05f || u.Min.Z < l.Min.Z - 0.05f || u.Max.Z > l.Max.Z + 0.05f)
+                {
+                    continue;
+                }
+
+                tops[walls] = u.Max.Y;
+                resting.Add(roof);
+                break;
+            }
+        }
+
+        return (tops, resting);
+    }
+
+    private void AddBox(NavGrid grid, LevelPrimitive prim, Aabb bounds, float radius, float top)
     {
         Vector3 axisX = Vector3.Transform(Vector3.UnitX, prim.Rotation);
         Vector3 axisY = Vector3.Transform(Vector3.UnitY, prim.Rotation);
@@ -212,7 +250,6 @@ public sealed class CoverSet
         var centre = new Vector3(prim.Center.X, bounds.Min.Y, prim.Center.Z);
         Vector3 half = prim.HalfExtents;
         // Faces ±Z run along X, faces ±X run along Z.
-        float top = bounds.Max.Y;
         AddFace(grid, centre + flatZ * half.Z, flatZ, flatX, half.X, top, radius);
         AddFace(grid, centre - flatZ * half.Z, -flatZ, flatX, half.X, top, radius);
         AddFace(grid, centre + flatX * half.X, flatX, flatZ, half.Z, top, radius);
@@ -250,7 +287,7 @@ public sealed class CoverSet
         }
     }
 
-    private void AddCylinder(NavGrid grid, LevelPrimitive prim, Aabb bounds, float radius)
+    private void AddCylinder(NavGrid grid, LevelPrimitive prim, Aabb bounds, float radius, float top)
     {
         Vector3 axis = Vector3.Transform(Vector3.UnitY, prim.Rotation);
         float r = prim.HalfExtents.X;
@@ -265,7 +302,7 @@ public sealed class CoverSet
             float angle = k * MathF.PI * 0.5f;
             var normal = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle));
             var tangent = new Vector3(normal.Z, 0f, -normal.X);
-            AddPoint(grid, centre + normal * (r + radius), normal, tangent, bounds.Max.Y, true);
+            AddPoint(grid, centre + normal * (r + radius), normal, tangent, top, true);
         }
     }
 
