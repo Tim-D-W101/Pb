@@ -508,6 +508,8 @@ void fragment() {
 			float rust = rustiness(col);
 			float kept = 1.0 - smoothstep(weathering - 0.03, weathering + 0.01, fbm2(m * 0.55 + 57.0));
 			col = mix(col, vec3(0.7), rust * (1.0 - kept));
+			// Fresh paint shines as the paint round it does, not dull as the rust did, or it would show as a dark patch.
+			rough = mix(rough, 0.3, rust * (1.0 - kept));
 			col *= mix(vec3(1.0), vec3(1.9, 1.75, 1.6), rust * kept);
 		}
 		if (worn_share > 0.0) {

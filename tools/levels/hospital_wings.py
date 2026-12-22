@@ -137,8 +137,8 @@ walls += [railing(1, [[1.9, 1.4], [1.9, 5.725]]), railing(1, [[37.9, 1.4], [37.9
           railing(2, [[4.7, 5.0], [4.7, 1.35], [6.25, 1.35]]), railing(2, [[40.7, 5.0], [40.7, 1.35], [42.25, 1.35]])]
 
 floors = [
-    {"elevation_m": ST, "rect_m": [0, 0, SLAB[1], 14], "holes_m": [[0.15, 1.4, 1.85, 5.725], [36.15, 1.4, 37.85, 5.725], [20.1, 3.4, 22.4, 5.7]], "material": "lino"},
-    {"elevation_m": 2 * ST, "rect_m": [0, 0, SLAB[2], 14], "holes_m": [[4.75, 1.4, 6.25, 5.0], [40.75, 1.4, 42.25, 5.0], [20.1, 3.4, 22.4, 5.7]], "material": "lino"},
+    {"elevation_m": ST, "rect_m": [0, 0, SLAB[1], 14], "holes_m": [[0.15, 1.4, 1.85, 5.725], [36.15, 1.4, 37.85, 5.725], [20.1, 3.4, 22.4, 5.7]], "material": "lino", "ceilingMaterial": "paint_cream"},
+    {"elevation_m": 2 * ST, "rect_m": [0, 0, SLAB[2], 14], "holes_m": [[4.75, 1.4, 6.25, 5.0], [40.75, 1.4, 42.25, 5.0], [20.1, 3.4, 22.4, 5.7]], "material": "lino", "ceilingMaterial": "paint_cream"},
 ]
 stairs = [
     {"start_m": [1.1, 5.0], "yaw_deg": 0, "width_m": 1.4, "run_m": 3.6, "rise_m": ST, "steps": 18, "material": "concrete_floor"},
@@ -279,8 +279,8 @@ for s in range(3):
         walls.append(wall(s, [[8.275, z], [13.85, z]], "paint_cream", 0.12, [door(0, 2.8, 0.9, 2.1, panel("start", "left"))] if (s == 0 and z == 28) else None))
 walls += [railing(1, [[2.0, 35.4], [2.0, 39.85]]), railing(2, [[3.8, 39.0], [3.8, 35.35], [5.35, 35.35]])]
 floors = [
-    {"elevation_m": ST, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino"},
-    {"elevation_m": 2 * ST, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39.0]], "material": "lino"},
+    {"elevation_m": ST, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino", "ceilingMaterial": "paint_cream"},
+    {"elevation_m": 2 * ST, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39.0]], "material": "lino", "ceilingMaterial": "paint_cream"},
 ]
 stairs = [
     {"start_m": [1.2, 39.0], "yaw_deg": 0, "width_m": 1.4, "run_m": 3.6, "rise_m": ST, "steps": 18, "material": "concrete_floor"},

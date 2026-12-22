@@ -78,7 +78,7 @@
   ],
   "floors": [
     // The upper floor, open over the stairs and the space at their foot.
-    { "elevation_m": 3.2, "rect_m": [0, 0, 16, 10], "holes_m": [[13.67, 3.6, 15.85, 9.85]] }
+    { "elevation_m": 3.2, "rect_m": [0, 0, 16, 10], "holes_m": [[13.67, 3.6, 15.85, 9.85]], "ceilingMaterial": "plaster_peeling" }
   ],
   "roof": {
     "rect_m": [-0.2, -0.2, 16.2, 10.2], "material": "roof_felt", "ceilingMaterial": "plaster_peeling",

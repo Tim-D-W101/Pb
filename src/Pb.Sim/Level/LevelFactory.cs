@@ -906,6 +906,18 @@ public static class LevelFactory
         var unused = new Validator("(kit)");
         MaterialRef Material(string? id) => KitCatalog.ResolveMaterial(materials, unused, "material", id);
 
+        // A slab you walk on: one, or with a ceiling a 2 cm skin of its material on top of the slab that shows from below.
+        void Layers(Vector4 rect, IReadOnlyList<Vector4> holes, float top, float thickness, MaterialRef material, string? ceiling, PrimitiveRole role)
+        {
+            const PrimitiveFlags flags = PrimitiveFlags.Paint | PrimitiveFlags.Walk | PrimitiveFlags.Render | PrimitiveFlags.Occluder;
+            const float skin = 0.02f;
+            KitGeometry.Slab(sink, frame, rect, holes, top, ceiling is null ? thickness : skin, material, flags, role, owner);
+            if (ceiling is not null)
+            {
+                KitGeometry.Slab(sink, frame, rect, holes, top - skin, thickness - skin, Material(ceiling), flags, role, owner);
+            }
+        }
+
         MaterialRef floor = Material(b.FloorMaterial);
         // Ground floor: a thin slab whose top sits 2 mm above the ground, so paint hits the floor
         // material indoors while walking never notices the step.
@@ -920,31 +932,19 @@ public static class LevelFactory
         foreach (SlabDef s in b.Floors ?? Array.Empty<SlabDef>())
         {
             float thickness = float.IsNaN(s.Thickness_m) ? b.SlabThickness_m : s.Thickness_m;
-            KitGeometry.Slab(sink, frame, KitGeometry.Rect(s.Rect_m), KitGeometry.Rects(s.Holes_m), s.Elevation_m, thickness,
-                Material(s.Material ?? b.FloorMaterial),
-                PrimitiveFlags.Paint | PrimitiveFlags.Walk | PrimitiveFlags.Render | PrimitiveFlags.Occluder, PrimitiveRole.Floor, owner);
+            Layers(KitGeometry.Rect(s.Rect_m), KitGeometry.Rects(s.Holes_m), s.Elevation_m, thickness, Material(s.Material ?? b.FloorMaterial),
+                s.CeilingMaterial, PrimitiveRole.Floor);
         }
 
         if (b.Roof is { } roof)
         {
             float thickness = float.IsNaN(roof.Thickness_m) ? b.SlabThickness_m : roof.Thickness_m;
             float top = b.TotalHeight + thickness;
-            const PrimitiveFlags roofFlags = PrimitiveFlags.Paint | PrimitiveFlags.Walk | PrimitiveFlags.Render | PrimitiveFlags.Occluder;
             Vector4 rect = KitGeometry.Rect(roof.Rect_m);
             IReadOnlyList<Vector4> holes = KitGeometry.Rects(roof.Holes_m);
-            if (roof.CeilingMaterial is { } ceiling)
-            {
-                // A 2 cm skin of roofing on top of a structural slab that shows from inside.
-                const float skin = 0.02f;
-                KitGeometry.Slab(sink, frame, rect, holes, top, skin, Material(roof.Material), roofFlags, PrimitiveRole.Roof, owner);
-                KitGeometry.Slab(sink, frame, rect, holes, top - skin, thickness - skin, Material(ceiling), roofFlags, PrimitiveRole.Roof, owner);
-            }
-            else
-            {
-                // Open to the slopes, only the slab's rim is left, closing the eaves over the walls.
-                KitGeometry.Slab(sink, frame, rect, roof.Pitch is { Open: true } ? new[] { KitGeometry.Inside(rect) } : holes, top, thickness,
-                    Material(roof.Material), roofFlags, PrimitiveRole.Roof, owner);
-            }
+            // Open to the slopes, only the slab's rim is left, closing the eaves over the walls.
+            Layers(rect, roof.Pitch is { Open: true } ? new[] { KitGeometry.Inside(rect) } : holes, top, thickness, Material(roof.Material),
+                roof.CeilingMaterial, PrimitiveRole.Roof);
 
             if (roof.Pitch is { Open: true } slopes)
             {

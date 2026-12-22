@@ -80,6 +80,31 @@ public class LevelKitTests
         }
     }
 
+    /// <summary>
+    /// An upper floor with a ceiling is one slab to a ball and to feet, in two materials: its own on top, the ceiling's from the
+    /// room below, and no gap or step between them. A floor too thin to be two is refused, by file and key.
+    /// </summary>
+    [Fact]
+    public void AFloorsCeilingIsItsUnderside()
+    {
+        PlacedBuilding office = Level.Buildings.Single(b => b.Template.Id == "office_block");
+        LevelPrimitive[] floor = Level.Primitives.Where(p => p.Owner == office.Owner && p.Role == PrimitiveRole.Floor && p.Has(PrimitiveFlags.Walk)).ToArray();
+        string Looks(LevelPrimitive p) => Level.Materials[p.Material].Id;
+        LevelPrimitive[] tops = floor.Where(p => Looks(p) == office.Template.Def.FloorMaterial).ToArray();
+        LevelPrimitive[] ceilings = floor.Where(p => Looks(p) == "plaster_peeling").ToArray();
+        Assert.NotEmpty(tops);
+        Assert.Equal(tops.Length, ceilings.Length);
+        Assert.All(tops, p => Assert.Equal(3.2f, p.Bounds.Max.Y, 3));
+        Assert.All(ceilings, p => Assert.Equal(tops[0].Bounds.Min.Y, p.Bounds.Max.Y, 4));
+        Assert.All(ceilings, p => Assert.Equal(3.2f - office.Template.Def.SlabThickness_m, p.Bounds.Min.Y, 3));
+
+        var thin = new EditedDataSource(TestData.Source).Edit("kit/buildings/office_block.jsonc",
+            s => s.Replace("\"elevation_m\": 3.2, \"rect_m\"", "\"elevation_m\": 3.2, \"thickness_m\": 0.04, \"rect_m\""));
+        DataException ex = Assert.Throws<DataException>(() => GameData.Load(thin));
+        Assert.Contains("office_block.jsonc", ex.Message);
+        Assert.Contains("ceilingMaterial", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void DoorLeavesTwoPiersAndALintel()
     {

@@ -922,6 +922,10 @@ public sealed class SlabDef : IValidatable
     [Optional]
     public string? Material { get; set; }
 
+    /// <summary>What it looks like from the room below; <c>material</c> is then just a skin on top.</summary>
+    [Optional]
+    public string? CeilingMaterial { get; set; }
+
     public void Validate(Validator v)
     {
         v.InRange(nameof(Elevation_m), Elevation_m, -10, 200);

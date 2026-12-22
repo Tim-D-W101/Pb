@@ -246,6 +246,21 @@ public sealed class KitCatalog
     private static void CheckBuilding(BuildingDef b, Dictionary<string, KitMaterial> materials, Dictionary<string, PropType> props,
         IReadOnlyDictionary<string, DoorKind> doors, Validator v)
     {
+        // A slab with a ceiling is two: a 2 cm skin on top of the slab that shows from below.
+        void CheckCeiling(string key, string? ceiling, float thickness, string what, Validator scope)
+        {
+            if (ceiling is null)
+            {
+                return;
+            }
+
+            ResolveMaterial(materials, scope, key, ceiling);
+            if ((float.IsNaN(thickness) ? b.SlabThickness_m : thickness) < 0.05f)
+            {
+                scope.Error(key, $"{what} with a ceiling needs to be at least 5 cm thick");
+            }
+        }
+
         ResolveMaterial(materials, v, nameof(BuildingDef.FloorMaterial), b.FloorMaterial);
         if (b.Frames is not null)
         {
@@ -288,24 +303,21 @@ public sealed class KitCatalog
 
         for (int i = 0; b.Floors is not null && i < b.Floors.Length; i++)
         {
-            if (b.Floors[i].Material is { } floorMaterial)
+            SlabDef slab = b.Floors[i];
+            Validator item = v.Item(nameof(BuildingDef.Floors), i);
+            if (slab.Material is { } floorMaterial)
             {
-                ResolveMaterial(materials, v.Item(nameof(BuildingDef.Floors), i), nameof(SlabDef.Material), floorMaterial);
+                ResolveMaterial(materials, item, nameof(SlabDef.Material), floorMaterial);
             }
+
+            CheckCeiling(nameof(SlabDef.CeilingMaterial), slab.CeilingMaterial, slab.Thickness_m, "a floor", item);
         }
 
         if (b.Roof is { } roof)
         {
             Validator scope = v.Scope(nameof(BuildingDef.Roof));
             ResolveMaterial(materials, scope, nameof(RoofDef.Material), roof.Material);
-            if (roof.CeilingMaterial is not null)
-            {
-                ResolveMaterial(materials, scope, nameof(RoofDef.CeilingMaterial), roof.CeilingMaterial);
-                if ((float.IsNaN(roof.Thickness_m) ? b.SlabThickness_m : roof.Thickness_m) < 0.05f)
-                {
-                    scope.Error(nameof(RoofDef.CeilingMaterial), "a roof with a ceiling needs to be at least 5 cm thick");
-                }
-            }
+            CheckCeiling(nameof(RoofDef.CeilingMaterial), roof.CeilingMaterial, roof.Thickness_m, "a roof", scope);
             if (roof.Parapet_m > 0f)
             {
                 ResolveMaterial(materials, scope, nameof(RoofDef.ParapetMaterial), roof.ParapetMaterial ?? roof.Material);
