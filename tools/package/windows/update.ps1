@@ -1,4 +1,7 @@
-# Pb launcher (Play.bat runs this): brings the game up to date with the latest test build, then starts it.
+# Pb launcher (Play.bat runs this): brings the game up to date, then starts it. The newest version comes from the
+# release this copy belongs to (its manifest's "channel"): "test-build", the newest finished build, or
+# "preview-<number>", a try-out of something not finished yet. Once a preview is over (its release is gone), the copy
+# goes back to the finished game by itself. A copy from before there were previews has no channel: the finished game.
 # Only what changed is downloaded: each of the game's own files whose fingerprint (SHA-256) differs from
 # the newest build's (the art comes in packs of its own, one per asset, so a pack only comes down when its
 # asset changed), or the whole game when the engine changed. Any problem (offline, GitHub down) just
@@ -7,7 +10,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # the progress bar makes downloads several times slower
 # GitHub needs TLS 1.2, which Windows PowerShell 5.1 doesn't always offer by default.
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$base = 'https://github.com/Tim-D-W101/Pb/releases/download/test-build'
+# (PB_RELEASES_URL points it at a stand-in, for tools/ci/update-channel-test.sh.)
+$releases = if ($env:PB_RELEASES_URL) { $env:PB_RELEASES_URL } else { 'https://github.com/Tim-D-W101/Pb/releases/download' }
+$finished = 'test-build'
 $here = $PSScriptRoot
 
 # key=value lines, and "file=<sha256> <bytes> <path>" lines listing the game's own files.
@@ -22,6 +27,26 @@ function Read-Manifest([string] $path) {
         }
     }
     return $values
+}
+
+function Get-Channel($manifest) {
+    if ($manifest.channel -match '^preview-\d+$') { return $manifest.channel }
+    return $finished
+}
+
+# Downloads a release's manifest. False if there's no such release any more (GitHub answers 404); any other trouble throws.
+# A release being replaced is without its manifest for a second or two, so it's looked for twice.
+function Get-Manifest([string] $url, [string] $to) {
+    foreach ($again in $true, $false) {
+        try {
+            Invoke-WebRequest "$url/manifest.txt" -OutFile $to -UseBasicParsing -TimeoutSec 15
+            return $true
+        } catch {
+            if ([int]$_.Exception.Response.StatusCode -ne 404) { throw }
+            if ($again) { Start-Sleep -Seconds 5 }
+        }
+    }
+    return $false
 }
 
 function Get-Sha256([string] $path) {
@@ -45,11 +70,18 @@ function Remove-OldArt($files) {
 try {
     # Saved to a file and read back: GitHub serves it as binary, which older PowerShell won't hand back as text.
     $remoteFile = Join-Path $env:TEMP 'Pb-manifest.txt'
-    Invoke-WebRequest "$base/manifest.txt" -OutFile $remoteFile -UseBasicParsing -TimeoutSec 15
-    $remote = Read-Manifest $remoteFile
     $localFile = Join-Path $here 'manifest.txt'
     $local = Read-Manifest $localFile
-    if ($remote.version -and $remote.version -ne $local.version) {
+    $channel = Get-Channel $local
+    if (-not (Get-Manifest "$releases/$channel" $remoteFile)) {
+        if ($channel -eq $finished) { throw 'there is no build to download' }
+        Write-Host 'This preview is over: going back to the finished game.'
+        $channel = $finished
+        if (-not (Get-Manifest "$releases/$channel" $remoteFile)) { throw 'there is no build to download' }
+    }
+    $base = "$releases/$channel"
+    $remote = Read-Manifest $remoteFile
+    if ($remote.version -and ($remote.version -ne $local.version -or $channel -ne (Get-Channel $local))) {
         if ($remote.engine -ne $local.engine -or $remote.files.Count -eq 0) {
             # The engine changed: the whole game.
             Write-Host "Updating Pb to $($remote.version) ($($remote.date)): downloading the whole game..."

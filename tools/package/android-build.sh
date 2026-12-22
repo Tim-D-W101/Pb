@@ -44,7 +44,7 @@ rm -f "$apk" "$apk.idsig"
 
 # The build's stamp goes in its files (res://build.txt), as on Windows; the version name and code go in the preset,
 # put back as it was afterwards.
-printf '%s\n' "$version" > "$root/game/build.txt"
+"$root/tools/package/build-stamp.sh" "$version" > "$root/game/build.txt"
 presets="$root/game/export_presets.cfg"
 cp "$presets" "$out/export_presets.cfg.orig"
 trap 'rm -f "$root/game/build.txt"; mv -f "$out/export_presets.cfg.orig" "$presets"' EXIT

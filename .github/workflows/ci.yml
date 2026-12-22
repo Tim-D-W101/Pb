@@ -32,8 +32,10 @@ jobs:
         run: dotnet test tests/Pb.Sim.Tests -c Release --no-build --logger "console;verbosity=normal"
       - name: Network tests (messages, prediction, lag compensation, whole rounds without the engine)
         run: dotnet test tests/Pb.Net.Tests -c Release --no-build --logger "console;verbosity=normal"
-      - name: The test build's publishing, several builds at once (against a stand-in for the release)
+      - name: Publishing builds, several at once, and pull requests' previews (against a stand-in for the releases)
         run: tools/ci/publish-test-build-test.sh
+      - name: Copies of the game and servers updating from the release they belong to (against a stand-in too)
+        run: tools/ci/update-channel-test.sh
       - name: Ballistics report and tick benchmark (reported, not gating)
         run: dotnet run -c Release --no-build --project tools/Pb.Bench -- --quick | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -126,8 +128,6 @@ jobs:
     name: Windows build (download it from the run's Artifacts)
     needs: godot-smoke
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write # publishes the build as the "test-build" release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -161,8 +161,14 @@ jobs:
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           VERSION_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-          # Reuse each published art pack while its asset is unchanged, so players don't download it again.
-          PB_RELEASE_URL: https://github.com/${{ github.repository }}/releases/download/test-build
+          # The release this build is published on, which its Play.bat (and the servers) then update from: a pull
+          # request's own preview, or the finished game's.
+          PB_CHANNEL: ${{ github.event_name == 'pull_request' && format('preview-{0}', github.event.pull_request.number) || 'test-build' }}
+          # Reuse each published art pack while its asset is unchanged, so players don't download it again. A pull
+          # request looks in its own preview first, then in the finished game's.
+          PB_RELEASE_URL: >-
+            ${{ github.event_name == 'pull_request' && format('https://github.com/{0}/releases/download/preview-{1}', github.repository, github.event.pull_request.number) || '' }}
+            https://github.com/${{ github.repository }}/releases/download/test-build
       - name: Package the dedicated servers (Linux and Windows; the Linux one is started once to check it serves)
         run: tools/package/server-build.sh ~/.local/godot/godot builds/windows/Pb builds/server
       - name: Install Wine
@@ -198,29 +204,14 @@ jobs:
           name: Pb-servers
           path: builds/server/release
           retention-days: 30
-      # One link that always has the newest build, which Play.bat updates from (not for pull requests from forks). One
-      # build at a time: the script takes a lock on the release, so two runs that get here together (two pull requests
-      # updated within a minute of each other) take turns, where they used to fail each other's uploads.
-      - name: Publish it as the latest test build
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: tools/ci/publish-test-build.sh "$HEAD_SHA"
-      # A version tag (v0.5.0): a numbered release that stays as it is, with the whole game, the servers and how to play.
-      - name: Publish the numbered release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          notes="Pb ${GITHUB_REF_NAME} for Windows ($(grep '^date=' builds/windows/release/manifest.txt | cut -d= -f2)).
-          Download Pb-windows.zip, unzip it anywhere and double-click Play.bat (or Pb.exe). No Godot or .NET needed. If Windows says it protected your PC, click More info, then Run anyway: the game isn't signed. HOW-TO-PLAY.txt in the zip has the areas, modes and controls.
-          Play.bat keeps the game up to date from the latest test build. Pb.exe plays this version as it is.
-          Dedicated servers: Pb-server-windows.zip (Server.bat) or Pb-server-linux.tar.gz (run-server.sh); step by step: https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/hosting.md"
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Pb ${GITHUB_REF_NAME}" --notes "$notes"
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber builds/windows/release/Pb-windows.zip \
-            builds/windows/Pb/HOW-TO-PLAY.txt builds/server/release/Pb-server-windows.zip builds/server/release/Pb-server-linux.tar.gz
+      - name: Keep what the release page offers, for the publish job
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pb-release-files
+          path: builds/windows/release
+          # Zips and packs already, and wanted only by this run's last job.
+          compression-level: 0
+          retention-days: 1
 
   android-build:
     name: Android build (download it from the run's Artifacts)
@@ -262,13 +253,83 @@ jobs:
       - name: Import project
         run: tools/ci/import.sh ~/.local/godot/godot
       - name: Export the Android build (arm64, signed with the repository's debug key)
-        # Named by its commit; the version code is the run's number, so each build installs over the one before.
-        run: tools/package/android-build.sh ~/.local/godot/godot builds/android "$(echo "$HEAD_SHA" | cut -c1-7)" "$GITHUB_RUN_NUMBER"
+        # Named as the Windows build is (they play together only on the same name); the version code is the run's number,
+        # so each build installs over the one before.
+        run: tools/package/android-build.sh ~/.local/godot/godot builds/android "${VERSION_TAG:-$(echo "$HEAD_SHA" | cut -c1-7)}" "$GITHUB_RUN_NUMBER"
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          VERSION_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
       - name: Offer it for download
         uses: actions/upload-artifact@v4
         with:
           name: Pb-android
           path: builds/android
           retention-days: 30
+
+  # Every build of one commit on one page, once everything above has passed. main (and a version tag) publishes the
+  # finished game: the "test-build" release, one link that always has the newest build, which Play.bat and the servers
+  # update from. A pull request never touches that: it gets a preview of its own ("preview-<number>"), which only copies
+  # downloaded from it update from, and which preview-cleanup.yml takes down when the pull request closes. (Not for pull
+  # requests from forks, whose runs may not write releases, nor for a run started by hand on another branch.)
+  publish:
+    name: Publish the builds (main and version tags the test build, a pull request a preview of its own)
+    needs: [sim, godot-smoke, net-round, mobile-bench, windows-build, android-build]
+    if: >-
+      github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # makes the releases
+      pull-requests: read # which previews' pull requests are still open
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Windows build's files
+        uses: actions/download-artifact@v4
+        with:
+          name: Pb-release-files
+          path: builds/windows/release
+      - name: The dedicated servers
+        uses: actions/download-artifact@v4
+        with:
+          name: Pb-servers
+          path: builds/server/release
+      - name: The Android build
+        uses: actions/download-artifact@v4
+        with:
+          name: Pb-android
+          path: builds/android
+      # One build at a time: the script takes a lock on the release, so two runs that get here together take turns, where
+      # they used to fail each other's uploads.
+      - name: Publish them (the finished game's page, or the pull request's preview)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ -n "$NUMBER" ]; then
+            tools/ci/publish-test-build.sh "$HEAD_SHA" "$NUMBER" "$TITLE"
+          else
+            tools/ci/publish-test-build.sh "$HEAD_SHA"
+          fi
+      - name: Take down any preview whose pull request has closed
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/ci/remove-previews.sh
+      # A version tag (v0.5.0): a numbered release that stays as it is, with the whole game, the servers and how to play.
+      - name: Publish the numbered release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Pb ${GITHUB_REF_NAME} for Windows and Android ($(grep '^date=' builds/windows/release/manifest.txt | cut -d= -f2)).
+          On a Windows PC: download Pb-windows.zip, unzip it anywhere and double-click Play.bat (or Pb.exe). No Godot or .NET needed. If Windows says it protected your PC, click More info, then Run anyway: the game isn't signed. HOW-TO-PLAY.txt in the zip has the areas, modes and controls.
+          Play.bat keeps the game up to date from the latest test build. Pb.exe plays this version as it is.
+          On an Android phone: open this page on the phone, download Pb.apk and tap it; HOW-TO-INSTALL.txt has the steps.
+          Dedicated servers: Pb-server-windows.zip (Server.bat) or Pb-server-linux.tar.gz (run-server.sh); step by step: https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/hosting.md"
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Pb ${GITHUB_REF_NAME}" --notes "$notes"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber builds/windows/release/Pb-windows.zip \
+            builds/windows/release/HOW-TO-PLAY.txt builds/android/Pb.apk builds/android/HOW-TO-INSTALL.txt \
+            builds/server/release/Pb-server-windows.zip builds/server/release/Pb-server-linux.tar.gz
