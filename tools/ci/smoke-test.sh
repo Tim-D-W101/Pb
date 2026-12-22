@@ -78,6 +78,9 @@
 #          The scoreboard is held up (--show-scoreboard)
 #          and must sit in that same centred safe area; the put-out's other line and the subtitles stay off it (the
 #          card is translucent). The short phone runs a 5 v 5, the tallest board
+#   speed  (Phase 8, --speed-test): the menu's speed test from its Start button to its result card, on a computer and on the
+#          short phone. Fails if anyone's put out in its fight, too little was measured, the card lacks its verdict or its
+#          buttons, or the frame cap isn't put back
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail
@@ -163,6 +166,8 @@ run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
+fps=15 run speed res://scenes/Main.tscn -- --speed-test --no-art
+fps=15 run speed-phone res://scenes/Main.tscn -- --speed-test --no-art --touch --dpi=300 --screen=1600x720
 # The circuit's list: ten stops, and Start inside the safe area, on the three phones from the playthrough.
 run circuit-notch res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
 run circuit-wide res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50

@@ -167,6 +167,9 @@ public partial class LevelMain : Node3D, ISimEventListener
     private string? _hitBy;
     private bool _scripted;
 
+    /// <summary>The speed test (the menu's, or <c>--speed-test</c>) is what this level was loaded for: its numbers, else null.</summary>
+    private SpeedTestDef? _speed;
+
     /// <summary><c>--circuit-tour</c>: both runs, stop by stop. The rounds count for the journey file and not for the records.</summary>
     private bool _circuitTour;
 
@@ -396,6 +399,8 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         bool straightIn = GameSession.StraightIn;
         GameSession.StraightIn = false;
+        bool speedTest = GameSession.SpeedTest;
+        GameSession.SpeedTest = false;
         _building = true;
         // (A round is drawn every frame; a phone's menus aren't: IdleDrawing.)
         IdleDrawing.Idle = false;
@@ -435,6 +440,7 @@ public partial class LevelMain : Node3D, ISimEventListener
             var source = new GodotDataSource();
             _data = GameData.Load(source);
             _view = Jsonc.Load<PresentationDef>(source, PresentationDef.File);
+            _speed = speedTest ? Jsonc.Load<SpeedTestDef>(source, SpeedTestDef.File) : null;
             // The sounds are synthesised on a worker thread: start now, so they're ready by the time the level is built and
             // the round goes live (its start cue would otherwise wait for them).
             Pb.Game.Audio.SoundBank.Warm(_view.Audio.Variations);
@@ -453,11 +459,13 @@ public partial class LevelMain : Node3D, ISimEventListener
             LobbyChoices? hostChoice = _net?.Lobby?.State.Choices;
             (_entry, _tier, _mode, _size, _objective) = _netSetup is { } sent ? JoinedRound(_data, sent)
                 : hostChoice is not null ? HostedRound(_data, hostChoice)
+                : _speed is not null ? SpeedTest.Round(_data, _speed)
                 : PickRound(_data);
             // The whole area, or the part of it chosen: walled in, with its own entries, starts, pickups and objectives.
             LevelLayout area = _data.Levels[_entry.Id];
             string? placeId = _netSetup is not null ? _netSetup.PlaceId
                 : hostChoice is not null ? RoundChoices.Resolve(_data, hostChoice).Place.Id
+                : _speed is not null ? null
                 : GameSession.LevelId is not null ? GameSession.PlaceId : Args.Value("--place");
             if (placeId is not null && area.Places.All(p => p.Id != placeId))
             {
@@ -473,7 +481,7 @@ public partial class LevelMain : Node3D, ISimEventListener
             _round = new RoundInfo(_level, _tier, _mode, _size, _objective);
             // What the card says is loading, now that the round is known: whoever started the level may not have said
             // (started from the command line, or with others), and if they did it should have been this.
-            LoadingCard.What loading = LoadingCard.What.Of(_entry, area.PlaceOf(placeId), _round.Line);
+            LoadingCard.What loading = _speed is not null ? SpeedTest.Loading(_entry) : LoadingCard.What.Of(_entry, area.PlaceOf(placeId), _round.Line);
             if (_loadingWhat is { } told && (told.Name != loading.Name || told.Line != loading.Line) && Args.Has("--menu-play"))
             {
                 GD.PushError($"The menu's loading card said \"{told.Name}: {told.Line}\", and the round is \"{loading.Name}: {loading.Line}\"");
@@ -507,6 +515,11 @@ public partial class LevelMain : Node3D, ISimEventListener
             _settings.ThirdPerson = Args.Has("--third-person");
         }
 
+        if (_speed is not null)
+        {
+            _settings.ThirdPerson = false; // one view for everyone's test (not kept)
+        }
+
         InputSetup.Apply(_settings.Bindings);
         TouchUi.ScaleInterface(GetTree().Root, _view.Touch);
         _view.UseTeamColors(_settings.TeamColors);
@@ -527,7 +540,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         // Headless bot matches with the art on measure the characters' pops (CharacterPoser), printed with the result.
         Pb.Game.Player.CharacterPoser.TrackPops = _botMatch;
         _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
-                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
+                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo || _speed is not null;
         bool roundTour = Args.Has("--round-tour");
         _circuitTour = Args.Has("--circuit-tour");
         // Rounds played with others don't go in your records: they stay your bests alone. Neither does the circuit tour,
@@ -856,7 +869,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else
         {
-            SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || (!_scripted && !roundTour && !_circuitTour));
+            SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || _speed is not null || (!_scripted && !roundTour && !_circuitTour));
         }
 
         clock.Lap("characters and bots");
@@ -1034,7 +1047,14 @@ public partial class LevelMain : Node3D, ISimEventListener
             };
         }
 
-        if (Args.Ticks("--smoke-test", 1800) is { } ticks)
+        if (_speed is not null)
+        {
+            var test = new SpeedTest { Name = "SpeedTest" };
+            AddChild(test);
+            test.Start(new SpeedTest.Stage(_speed, _sim, _level, _player, _pawns, _hud, _maskSpray, _view, _settings, preset.Name, RenderScale()));
+            _driver.AddListener(test);
+        }
+        else if (Args.Ticks("--smoke-test", 1800) is { } ticks)
         {
             _smoke = new LevelSmokeTest(this, _sim, _driver, _player, _world, ticks, _pawns, _bots);
             _player.AutoPilot = _smoke.Pilot;
@@ -2184,7 +2204,11 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         if (victim == _player.State)
         {
-            StartSpectating(victim, shooter);
+            if (_speed is null)
+            {
+                StartSpectating(victim, shooter);
+            }
+
             return;
         }
 
