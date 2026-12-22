@@ -65,6 +65,16 @@ public static partial class PropShapes
         ["fountain"] = Fountain,
         ["boiler"] = Boiler,
         ["chimney"] = Chimney,
+        ["inflatable"] = Inflatable,
+        ["inflatable_rolls"] = InflatableRolls,
+        ["gazebo"] = Gazebo,
+        ["feather_flag"] = FeatherFlag,
+        ["floodlight_mast"] = FloodlightMast,
+        ["scoreboard"] = Scoreboard,
+        ["trestle_table"] = TrestleTable,
+        ["clubhouse"] = Clubhouse,
+        ["club_van"] = ClubVan,
+        ["hedge_row"] = HedgeRow,
     };
 
     public static IEnumerable<string> Kinds => Recipes.Keys;

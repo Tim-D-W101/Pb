@@ -38,6 +38,8 @@ public sealed class PresentationDef : IValidatable
 
     public FxDef Fx { get; set; } = new();
 
+    public InflatablesDef Inflatables { get; set; } = new();
+
     public CameraDef Camera { get; set; } = new();
 
     public ViewModelDef ViewModel { get; set; } = new();
@@ -220,6 +222,7 @@ public sealed class PresentationDef : IValidatable
         Ball.Validate(v.Scope(nameof(Ball)));
         Splat.Validate(v.Scope(nameof(Splat)));
         Fx.Validate(v.Scope(nameof(Fx)));
+        Inflatables.Validate(v.Scope(nameof(Inflatables)));
         Camera.Validate(v.Scope(nameof(Camera)));
         ViewModel.Validate(v.Scope(nameof(ViewModel)));
         MarkerModel.Validate(v.Scope(nameof(MarkerModel)));
@@ -372,6 +375,56 @@ public sealed class SplatDef : IValidatable
         v.InRange(nameof(NormalFade), NormalFade, 0, 1);
         v.InRange(nameof(DistanceFadeBegin_m), DistanceFadeBegin_m, 1, 1000);
         v.InRange(nameof(DistanceFadeLength_m), DistanceFadeLength_m, 0.1, 1000);
+    }
+}
+
+/// <summary>How an inflatable's fabric dents in and shivers where a ball strikes it (game/world/InflatableWobble.cs).</summary>
+public sealed class InflatablesDef : IValidatable
+{
+    /// <summary>How far the fabric dents in at the hit (m).</summary>
+    public float WobbleDepth_m { get; set; }
+
+    /// <summary>How far round the hit the fabric moves (m).</summary>
+    public float WobbleReach_m { get; set; }
+
+    /// <summary>How long it takes to settle (s), and how fast it shivers meanwhile (Hz).</summary>
+    public float WobbleFade_s { get; set; }
+
+    public float WobbleHz { get; set; }
+
+    /// <summary>How much of its own colour the fabric gives off, for the light let through it.</summary>
+    public float Glow { get; set; }
+
+    /// <summary>How much darker it is in the seams (0 to 1), and how deep the puckers along them are (m).</summary>
+    public float SeamShade { get; set; }
+
+    public float Pucker_m { get; set; }
+
+    /// <summary>How thick earlier games' paint marks are on it (0: none, 1: most panels), and their two colours.</summary>
+    public float Marks { get; set; }
+
+    public string[] MarkColors { get; set; } = Array.Empty<string>();
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Glow), Glow, 0, 1);
+        v.InRange(nameof(SeamShade), SeamShade, 0, 1);
+        v.InRange(nameof(Pucker_m), Pucker_m, 0, 0.02);
+        v.InRange(nameof(Marks), Marks, 0, 1);
+        if (MarkColors.Length != 2)
+        {
+            v.Error(nameof(MarkColors), "needs two colours");
+        }
+
+        foreach (string color in MarkColors)
+        {
+            TrainingGroundDef.Colour(v, nameof(MarkColors), color);
+        }
+
+        v.InRange(nameof(WobbleDepth_m), WobbleDepth_m, 0, 0.2);
+        v.InRange(nameof(WobbleReach_m), WobbleReach_m, 0.05, 3);
+        v.InRange(nameof(WobbleFade_s), WobbleFade_s, 0.05, 5);
+        v.InRange(nameof(WobbleHz), WobbleHz, 0, 60);
     }
 }
 

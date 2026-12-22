@@ -42,6 +42,14 @@
     "streakFrom": 1.45
   },
 
+  // Where a ball strikes an inflatable bunker its nylon dents in by wobbleDepth_m and shivers out to wobbleReach_m round
+  // the hit, wobbleHz times a second, settling over wobbleFade_s (presentation only: paint still breaks where it struck).
+  // The nylon itself (inflatable.gdshader): glow is how much of its own colour it gives off, for the light that gets
+  // through it (0 none); seamShade how much darker it is in the seams, pucker_m how deep the cloth gathers along them;
+  // marks how thick earlier games' paint is on it (0 none, 1 most panels, times the material's weathering), in markColors.
+  "inflatables": { "wobbleDepth_m": 0.04, "wobbleReach_m": 0.7, "wobbleFade_s": 0.6, "wobbleHz": 9,
+    "glow": 0.1, "seamShade": 0.4, "pucker_m": 0.0025, "marks": 0.5, "markColors": ["#f07818", "#38c0e0"] },
+
   // Impact bursts. Bursts nearer the camera than minCameraDistance_m are skipped: point-blank spray
   // would fill the screen with flecks (paint on your mask is a separate effect).
   // Bursts where balls break and bounce; splashParticles drops of water (splashColor) where a ball or a

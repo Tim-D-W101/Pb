@@ -10,6 +10,8 @@
 // wheelchair, bench, operating_table, ambulance_wreck, fountain, boiler, chimney), else the colliders as greybox.
 //   box:      center_m, size_m [x, y, z]
 //   cylinder: center_m, radius_m, height_m (axis = +Y, tilt with rotation_deg)
+//   wedge:    center_m, size_m [base width, height, length]: an A-frame prism in that box, its ridge along the top
+//   capsule:  center_m, radius_m, length_m (tip to tip, lying along Z; turn it with rotation_deg)
 //   rotation_deg [about X, about Y, about Z]; walk: false lets characters pass (paint still hits);
 //   paint: false lets paint and sight through (it still blocks walking)
 // Props at least 0.9 m tall count as cover for bots unless "cover": false (colliders paint passes never do).
@@ -447,6 +449,69 @@
         { "shape": "cylinder", "center_m": [0, 13.0, 0], "radius_m": 1.0, "height_m": 26.0, "material": "brick_red" },
         { "shape": "box", "center_m": [0, 1.5, 0], "size_m": [2.8, 3.0, 2.8], "material": "brick_red" }
       ]
-    }
+    },
+
+    // The Sports Ground's inflatable bunkers (PropShapes.Inflatables.cs and BunkerShapes.cs: each collider drawn as an
+    // air-filled one of its shape, its panels puffed out between their seams, tied down with straps and pegs). They're
+    // yellow with white panels here; a field stands its own sides' colours in for the yellow (the level's
+    // field.dressing.fabrics). "inflatable" puffs a box's panels up it, "inflatable_rolls" along it, like stacked rolls.
+    // Low ones hide a crouched player: snakes, cakes, wedges, bricks and the barrier a side starts behind (1.3 m: you can
+    // shoot over it standing). Tall ones hide one standing, and stop anyone seeing the field from end to end: the can, the
+    // tower, the temple and the wing.
+    { "id": "bunker_wedge", "displayName": "Wedge", "shape": "inflatable",
+      "colliders": [ { "shape": "wedge", "center_m": [0, 0.65, 0], "size_m": [1.7, 1.3, 1.5], "material": "nylon_yellow" } ] },
+    { "id": "bunker_brick", "displayName": "Brick", "shape": "inflatable",
+      "colliders": [ { "shape": "box", "center_m": [0, 0.6, 0], "size_m": [1.8, 1.2, 0.9], "material": "nylon_yellow" } ] },
+    { "id": "bunker_can", "displayName": "Can", "shape": "inflatable",
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 0.9, 0], "radius_m": 0.75, "height_m": 1.8, "material": "nylon_yellow" } ] },
+    { "id": "bunker_tower", "displayName": "Tower", "shape": "inflatable",
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 1.15, 0], "radius_m": 0.65, "height_m": 2.3, "material": "nylon_yellow" } ] },
+    { "id": "bunker_cake", "displayName": "Cake", "shape": "inflatable",
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 0.6, 0], "radius_m": 1.1, "height_m": 1.2, "material": "nylon_yellow" } ] },
+    { "id": "bunker_temple", "displayName": "Temple", "shape": "inflatable",
+      "colliders": [
+        { "shape": "box", "center_m": [0, 0.6, 0], "size_m": [1.6, 1.2, 1.0], "material": "nylon_yellow" },
+        { "shape": "wedge", "center_m": [0, 1.65, 0], "size_m": [1.6, 0.9, 1.0], "material": "nylon_yellow" }
+      ] },
+    { "id": "bunker_wing", "displayName": "Wing", "shape": "inflatable",
+      "colliders": [ { "shape": "box", "center_m": [0, 0.95, 0], "size_m": [2.6, 1.9, 0.9], "material": "nylon_yellow" } ] },
+    { "id": "bunker_barrier", "displayName": "Start barrier", "shape": "inflatable_rolls",
+      "colliders": [ { "shape": "box", "center_m": [0, 0.65, 0], "size_m": [2.2, 1.3, 0.7], "material": "nylon_yellow" } ] },
+    { "id": "bunker_snake", "displayName": "Snake", "shape": "inflatable",
+      "colliders": [
+        { "shape": "capsule", "center_m": [0.17, 0.6, -3.0], "radius_m": 0.6, "length_m": 3.6, "rotation_deg": [0, -8, 0], "material": "nylon_yellow" },
+        { "shape": "capsule", "center_m": [0, 0.6, 0], "radius_m": 0.6, "length_m": 3.6, "material": "nylon_yellow" },
+        { "shape": "capsule", "center_m": [0.17, 0.6, 3.0], "radius_m": 0.6, "length_m": 3.6, "rotation_deg": [0, 8, 0], "material": "nylon_yellow" }
+      ] },
+
+    // Round the Sports Ground, outside its nets, where nobody goes (PropShapes.Club.cs): pop-up gazebos over the pits (the
+    // collider is the canopy's box), feather flags, a floodlight mast, the scoreboard on its posts (its face towards +z),
+    // trestle tables with a day's kit on them, a clubhouse (its veranda towards +z), a van and a length of clipped hedge.
+    { "id": "gazebo_orange", "displayName": "Gazebo", "shape": "gazebo", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 2.55, 0], "size_m": [3.0, 0.7, 3.0], "material": "nylon_orange", "walk": false } ] },
+    { "id": "gazebo_blue", "displayName": "Gazebo", "shape": "gazebo", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 2.55, 0], "size_m": [3.0, 0.7, 3.0], "material": "nylon_blue", "walk": false } ] },
+    { "id": "gazebo_yellow", "displayName": "Gazebo", "shape": "gazebo", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 2.55, 0], "size_m": [3.0, 0.7, 3.0], "material": "nylon_yellow", "walk": false } ] },
+    { "id": "feather_flag_orange", "displayName": "Flag", "shape": "feather_flag", "cover": false,
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 2.1, 0], "radius_m": 0.05, "height_m": 4.2, "material": "nylon_orange", "walk": false } ] },
+    { "id": "feather_flag_blue", "displayName": "Flag", "shape": "feather_flag", "cover": false,
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 2.1, 0], "radius_m": 0.05, "height_m": 4.2, "material": "nylon_blue", "walk": false } ] },
+    { "id": "feather_flag_yellow", "displayName": "Flag", "shape": "feather_flag", "cover": false,
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 2.1, 0], "radius_m": 0.05, "height_m": 4.2, "material": "nylon_yellow", "walk": false } ] },
+    { "id": "floodlight_mast", "displayName": "Floodlight", "shape": "floodlight_mast", "cover": false,
+      "colliders": [ { "shape": "cylinder", "center_m": [0, 6.0, 0], "radius_m": 0.14, "height_m": 12.0, "material": "steel_galvanised" } ] },
+    { "id": "scoreboard", "displayName": "Scoreboard", "shape": "scoreboard", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 3.3, 0], "size_m": [5.0, 2.2, 0.25], "material": "container_green" } ] },
+    { "id": "trestle_table", "displayName": "Trestle table", "shape": "trestle_table", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 0.37, 0], "size_m": [1.8, 0.74, 0.7], "material": "wood_planks" } ] },
+    { "id": "clubhouse", "displayName": "Clubhouse", "shape": "clubhouse", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 1.35, 0], "size_m": [10.0, 2.7, 5.0], "material": "boards_green" } ] },
+    { "id": "club_van_white", "displayName": "Van", "shape": "club_van", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 1.1, 0], "size_m": [1.9, 2.0, 4.8], "material": "enamel_white" } ] },
+    { "id": "club_van_blue", "displayName": "Van", "shape": "club_van", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 1.1, 0], "size_m": [1.9, 2.0, 4.8], "material": "enamel_blue" } ] },
+    { "id": "hedge_row", "displayName": "Hedge", "shape": "hedge_row", "cover": false,
+      "colliders": [ { "shape": "box", "center_m": [0, 1.0, 0], "size_m": [8.0, 2.0, 1.4], "material": "hedge" } ] }
   ]
 }

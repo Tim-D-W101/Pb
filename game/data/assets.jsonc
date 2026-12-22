@@ -516,6 +516,22 @@
       "notes": "1024 px, region 0.144097,0.642708,0.208333,0.208333, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.5 ± 0.15"
     },
     {
+      "id": "turf_pitch",
+      "kind": "texture",
+      "job": "ambientcg/Grass005",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Grass005, a photographed surface",
+      "source": "https://ambientcg.com/a/Grass005",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/turf_pitch_albedo.jpg",
+        "res://art/textures/turf_pitch_normal.jpg",
+        "res://art/textures/turf_pitch_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.6 baked in"
+    },
+    {
       "id": "drum_rust",
       "kind": "texture",
       "job": "c87cc2fa-02a1-48ed-8b03-a62fec339714",

@@ -22,6 +22,9 @@ public sealed class ShapeMesh
 
     public int TriangleCount { get; private set; }
 
+    /// <summary>Corners added since the last whole triangle.</summary>
+    private int _corners;
+
     public IEnumerable<int> Materials => _surfaces.Keys;
 
     /// <summary>
@@ -324,6 +327,20 @@ public sealed class ShapeMesh
         TriangleCount++;
     }
 
+    /// <summary>
+    /// One corner of a triangle of inflatable fabric (three make one, clockwise seen from outside): UV2's y is how far it is
+    /// from the nearest seam, m, which inflatable.gdshader creases and stitches by.
+    /// </summary>
+    public void Sewn(int material, Vector3 at, Vector3 normal, Vector2 uv, float toSeam)
+    {
+        float height = _height;
+        _height = toSeam;
+        Add(material, at, normal, uv);
+        _height = height;
+        _corners = (_corners + 1) % 3;
+        TriangleCount += _corners == 0 ? 1 : 0;
+    }
+
     /// <summary>A basis whose +Y runs along <paramref name="axis"/> (a unit vector).</summary>
     public static Basis BasisAlong(Vector3 axis)
     {
@@ -368,6 +385,30 @@ public sealed class ShapeMesh
     {
         _surfaces.Clear();
         TriangleCount = 0;
+    }
+
+    /// <summary>
+    /// Adds every triangle of <paramref name="other"/> (built unplaced), moved by <paramref name="offset"/> and then placed
+    /// as this mesh's parts are, each surface as material <paramref name="material"/>(its own): a shape built for one
+    /// purpose, reused with other materials. <paramref name="sewn"/> keeps its own UV2 y's (a <see cref="Sewn"/> part's).
+    /// </summary>
+    public void Absorb(ShapeMesh other, Transform3D offset, Func<int, int> material, bool sewn = false)
+    {
+        Basis turn = offset.Basis.Inverse().Transposed();
+        float height = _height;
+        foreach ((int id, Surface s) in other._surfaces)
+        {
+            int into = material(id);
+            for (int i = 0; i < s.Positions.Count; i++)
+            {
+                _height = sewn ? s.Uv2s[i].Y : height;
+                AddWorld(into, offset * s.Positions[i], (turn * s.Normals[i]).Normalized(), s.Uvs[i]);
+            }
+
+            TriangleCount += s.Positions.Count / 3;
+        }
+
+        _height = height;
     }
 
     private readonly record struct LatheVertex(Vector3 Direction, Vector2 Point, Vector2 Normal, Vector2 Uv);
