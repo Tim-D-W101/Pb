@@ -548,15 +548,172 @@
     {
       "id": "car_wreck",
       "kind": "model",
-      "job": "1b0f75f4-6326-4815-9ad8-97d2cb682aa4",
-      "generator": "tripo_h3_1_image_to_3d",
-      "prompt": "Product reference sheet (cell: top left): the burnt-out shell of a generic boxy compact hatchback car of no particular make, sitting on bare rusted wheel rims with the tyres burnt away, scorched grey and black paint, rust, empty window frames, no number plates; three-quarter view from slightly above, isolated on plain white, soft even studio lighting, photorealistic product photo, no text, no labels, no logos, no badges. Reference picture: job 1ad003c8-ceed-4e5d-b3d8-5212ff8e9985 (GPT Image 2.5), cut out and uploaded as media 0cc18c10-5a1b-4ae7-a61b-7408f4ac7c8b.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261005_024821_1b0f75f4-6326-4815-9ad8-97d2cb682aa4.glb",
-      "imported": "2026-10-05",
+      "job": "tools/art/vehicles/build.py car_wreck",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A small old saloon car burnt out: sooted and crazed glass, a wheel off, its hub on bricks. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/models/car_wreck.glb"
+        "res://art/models/car_wreck.glb",
+        "res://art/models/car_wreck_albedo.jpg",
+        "res://art/models/car_wreck_normal.jpg",
+        "res://art/models/car_wreck_masks.jpg"
       ],
-      "notes": "3.22 × 1.45 × 1.54 m (x × y × z), base at y = 0.00, centre (-0.00, 0.00); 12.5 MB → 1.4 MB; 3 picture(s) at 1024 px JPEG (were up to 4096 px), scaled ×3.285 to 1.45 m tall and stood on the origin"
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "forklift",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py forklift",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A counterbalance forklift with a mast, forks and a screened driver's place. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/forklift.glb",
+        "res://art/models/forklift_albedo.jpg",
+        "res://art/models/forklift_normal.jpg",
+        "res://art/models/forklift_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "ambulance_wreck",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py ambulance_wreck",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A derelict ambulance: a flat-nosed van with a taller body, its lamps and lettering. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/ambulance_wreck.glb",
+        "res://art/models/ambulance_wreck_albedo.jpg",
+        "res://art/models/ambulance_wreck_normal.jpg",
+        "res://art/models/ambulance_wreck_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "lorry_trailer",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py lorry_trailer",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A refrigerated lorry trailer on its legs, open at both ends, with a ramp. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/lorry_trailer.glb",
+        "res://art/models/lorry_trailer_albedo.jpg",
+        "res://art/models/lorry_trailer_normal.jpg",
+        "res://art/models/lorry_trailer_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "lorry_cab",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py lorry_cab",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A lorry's tractor unit: a flat-fronted cab, its frame with the turntable, tanks and air lines. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/lorry_cab.glb",
+        "res://art/models/lorry_cab_albedo.jpg",
+        "res://art/models/lorry_cab_normal.jpg",
+        "res://art/models/lorry_cab_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "shunter",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py shunter",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A diesel shunting locomotive: a louvred bonnet, a glazed cab, six coupled wheels. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/shunter.glb",
+        "res://art/models/shunter_albedo.jpg",
+        "res://art/models/shunter_normal.jpg",
+        "res://art/models/shunter_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "tank_wagon",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py tank_wagon",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A railway tank wagon: a riveted barrel in its cradles, a dome, a ladder and a walkway. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/tank_wagon.glb",
+        "res://art/models/tank_wagon_albedo.jpg",
+        "res://art/models/tank_wagon_normal.jpg",
+        "res://art/models/tank_wagon_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "flat_wagon",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py flat_wagon",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A flat railway wagon carrying three capped concrete pipes strapped down. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/flat_wagon.glb",
+        "res://art/models/flat_wagon_albedo.jpg",
+        "res://art/models/flat_wagon_normal.jpg",
+        "res://art/models/flat_wagon_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "open_wagon",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py open_wagon",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "An open railway wagon: planked sides, drop doors, sprung running gear. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/open_wagon.glb",
+        "res://art/models/open_wagon_albedo.jpg",
+        "res://art/models/open_wagon_normal.jpg",
+        "res://art/models/open_wagon_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "box_van",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py box_van",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A covered railway van: planked sides in a steel frame, louvred ends, a canvas roof, sprung running gear. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/box_van.glb",
+        "res://art/models/box_van_albedo.jpg",
+        "res://art/models/box_van_normal.jpg",
+        "res://art/models/box_van_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
     },
     {
       "id": "marker",

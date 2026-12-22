@@ -166,6 +166,13 @@ public sealed class PropTypeDef : IValidatable
     [Optional]
     public float ModelYaw_deg { get; set; }
 
+    /// <summary>
+    /// For a <see cref="Model"/> made by script with paint of its own (tools/art/vehicles): the colours it comes in, each
+    /// one a level places taking the next in turn. Left out, the model is drawn as it is.
+    /// </summary>
+    [Optional]
+    public string[]? ModelPaints { get; set; }
+
     public ColliderDef[] Colliders { get; set; } = Array.Empty<ColliderDef>();
 
     /// <summary>Whether bots may use this prop as cover.</summary>
@@ -184,6 +191,11 @@ public sealed class PropTypeDef : IValidatable
         if (ModelOffset_m is not null)
         {
             v.Vector(nameof(ModelOffset_m), ModelOffset_m);
+        }
+
+        for (int i = 0; ModelPaints is not null && i < ModelPaints.Length; i++)
+        {
+            LevelDefChecks.HexColor(v, $"{nameof(ModelPaints)}[{i}]", ModelPaints[i]);
         }
 
         if (Colliders.Length == 0)

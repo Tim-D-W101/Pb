@@ -2,29 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bf55pxuk2vaw8"
-path="res://.godot/imported/car_wreck_ORM.jpg-ad0179e3a931b90a4c98ff849ba5bee9.ctex"
+uid="uid://b1ydbe2ladumn"
+path.s3tc="res://.godot/imported/box_van_masks.jpg-c065b6acb3440ed73343f0701bda84ec.s3tc.ctex"
+path.etc2="res://.godot/imported/box_van_masks.jpg-c065b6acb3440ed73343f0701bda84ec.etc2.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "cdadce0ea25828794487781538c3029d"
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://art/models/car_wreck_ORM.jpg"
-dest_files=["res://.godot/imported/car_wreck_ORM.jpg-ad0179e3a931b90a4c98ff849ba5bee9.ctex"]
+source_file="res://art/models/box_van_masks.jpg"
+dest_files=["res://.godot/imported/box_van_masks.jpg-c065b6acb3440ed73343f0701bda84ec.s3tc.ctex", "res://.godot/imported/box_van_masks.jpg-c065b6acb3440ed73343f0701bda84ec.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -40,4 +39,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

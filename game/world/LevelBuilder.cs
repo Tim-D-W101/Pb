@@ -74,6 +74,10 @@ public partial class LevelBuilder : Node3D
     /// <summary>Where the walls' barbed wire runs, strand by strand, for <see cref="SnaggedBags"/>.</summary>
     public List<WireStrand> Strands { get; } = new();
 
+    /// <summary>The materials of the models that come in colours of their own, by model and colour, and how many of each are placed.</summary>
+    private readonly Dictionary<(string Model, string Paint), ShaderMaterial?> _paints = new();
+    private readonly Dictionary<string, int> _painted = new(StringComparer.Ordinal);
+
     /// <summary>
     /// Builds the level: its primitives, the props, and the buildings' frames and details from their
     /// templates (<see cref="LevelLayout.Buildings"/>).
@@ -121,6 +125,7 @@ public partial class LevelBuilder : Node3D
         Drips.Clear();
         Piers.Clear();
         Strands.Clear();
+        _painted.Clear();
         MeshCount = 0;
         ColliderCount = 0;
         ShapeTriangles = 0;
@@ -468,8 +473,30 @@ public partial class LevelBuilder : Node3D
             : Vector3.Zero);
         model.Rotation = new Vector3(0f, prop.Yaw + Mathf.DegToRad(prop.Type.Def.ModelYaw_deg), 0f);
         model.Scale = Vector3.One * prop.Type.Def.ModelScale;
+        if (prop.Type.Def.ModelPaints is { Length: > 0 } paints)
+        {
+            int placed = _painted.GetValueOrDefault(path!);
+            _painted[path!] = placed + 1;
+            Paint(model, path!, paints[placed % paints.Length]);
+        }
+
         AddChild(model);
         return true;
+    }
+
+    /// <summary>Draws a model made by script in one of its own paint colours, a material for each model and colour.</summary>
+    private void Paint(Node3D model, string path, string paint)
+    {
+        if (!_paints.TryGetValue((path, paint), out ShaderMaterial? material))
+        {
+            material = VehicleModel.Load(path)?.Material(new Color(paint));
+            _paints[(path, paint)] = material;
+        }
+
+        foreach (Node node in model.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+        {
+            ((MeshInstance3D)node).MaterialOverride = material;
+        }
     }
 
     /// <summary>
