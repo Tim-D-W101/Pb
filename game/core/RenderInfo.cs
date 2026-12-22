@@ -40,4 +40,21 @@ public static class RenderInfo
             $"3D at {viewport.Scaling3DScale * 100f:0} % ({scaling}), MSAA {msaa}; window {window.X} × {window.Y}, interface × {contentScale:0.00}; " +
             $"{OS.GetName()} {OS.GetVersion()}, {OS.GetModelName()}");
     }
+
+    /// <summary>
+    /// What the graphics card holds (textures, meshes and the rest), printed as a drawn run ends, so a place that's grown too
+    /// heavy for a phone or a small graphics card shows in its log; null when nothing's drawn.
+    /// </summary>
+    public static string? MemoryLine()
+    {
+        if (DisplayServer.GetName() == "headless")
+        {
+            return null;
+        }
+
+        static double Megabytes(Performance.Monitor what) => Performance.GetMonitor(what) / (1024.0 * 1024.0);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"RENDER: graphics memory {Megabytes(Performance.Monitor.RenderVideoMemUsed):0} MB: textures {Megabytes(Performance.Monitor.RenderTextureMemUsed):0} MB, " +
+            $"meshes and other buffers {Megabytes(Performance.Monitor.RenderBufferMemUsed):0} MB");
+    }
 }

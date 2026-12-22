@@ -5,9 +5,10 @@
 # the asset whose id begins its name (dirt_albedo.jpg to dirt, oil_drum_Image_0.jpg to oil_drum).
 # Each pack's stamp (a hash of its files with their import settings, the project settings and the
 # Godot version) goes into <stamps> as "pack=<stamp> art/Pb-art-<id>.pck". A fresh import doesn't give
-# byte-identical files, so with PB_RELEASE_URL set (CI sets it to the test-build release), a pack whose
-# stamp the published manifest already lists is downloaded from the release and reused as it is, after
-# checking it against the published SHA-256. Needs an imported project (tools/ci/import.sh).
+# byte-identical files, so with PB_RELEASE_URL set, a pack whose stamp a published manifest already lists is
+# downloaded from that release and reused as it is, after checking it against the published SHA-256. It can name
+# several releases, looked in one after another (CI gives a pull request its own preview, then the test build: a
+# preview's first build reuses the test build's packs). Needs an imported project (tools/ci/import.sh).
 #   tools/package/art-packs.sh path/to/godot <game> <stamps>
 set -euo pipefail
 godot="${1:?path to the Godot .NET binary}"
@@ -33,11 +34,27 @@ while IFS= read -r f; do
   owned[$owner]+="$f"$'\n'
 done < <(cd "$root/game" && find art -type f ! -name '*.import' ! -name '.*' | LC_ALL=C sort)
 
-published=""
-if [ -n "${PB_RELEASE_URL:-}" ]; then
-  published="$(mktemp)"
-  curl -fsSL "$PB_RELEASE_URL/manifest.txt" -o "$published" || : > "$published"
-fi
+read -r -a releases <<< "${PB_RELEASE_URL:-}"
+published=()
+for release in "${releases[@]}"; do
+  list="$(mktemp)"
+  curl -fsSL "$release/manifest.txt" -o "$list" || : > "$list"
+  published+=("$list")
+done
+
+# Fetches the pack $1 with the stamp $2 from the first release that has it, or fails.
+reuse() {
+  local pack="$1" stamp="$2" i want
+  for i in "${!releases[@]}"; do
+    grep -qxF "pack=$stamp $pack" "${published[$i]}" || continue
+    want="$(awk -v p="$pack" '$1 ~ /^file=/ && $3 == p { sub(/^file=/, "", $1); print $1 }' "${published[$i]}")"
+    if [ -n "$want" ] && curl -fsSL "${releases[$i]}/$(basename "$pack")" -o "$game/$pack" &&
+       [ "$(sha256sum "$game/$pack" | cut -d' ' -f1)" = "$want" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
 version="$("$godot" --version)"
 reused=0
 made=0
@@ -49,13 +66,9 @@ for id in $(printf '%s\n' "${!owned[@]}" | LC_ALL=C sort); do
       if [ -f "$f.import" ]; then sha256sum "$f.import"; fi
     done && sha256sum project.godot && echo "$version") | sha256sum | cut -c1-16)"
   echo "pack=$stamp $pack" >> "$stamps"
-  if [ -n "$published" ] && grep -qxF "pack=$stamp $pack" "$published"; then
-    want="$(awk -v p="$pack" '$1 ~ /^file=/ && $3 == p { sub(/^file=/, "", $1); print $1 }' "$published")"
-    if [ -n "$want" ] && curl -fsSL "$PB_RELEASE_URL/$(basename "$pack")" -o "$game/$pack" &&
-       [ "$(sha256sum "$game/$pack" | cut -d' ' -f1)" = "$want" ]; then
-      reused=$((reused + 1))
-      continue
-    fi
+  if reuse "$pack" "$stamp"; then
+    reused=$((reused + 1))
+    continue
   fi
   "$root/tools/package/art-pack.sh" "$godot" "$game/$pack" "${files[@]}"
   made=$((made + 1))

@@ -7,15 +7,18 @@
   "slabThickness_m": 0.2,
   "footprint_m": [0, 0, 10, 6],
   "floorMaterial": "concrete_floor",
-  "frames": "steel_painted",
+  "frames": "steel_green",
   "gutters": "steel_painted",
   "fittings": "steel_painted",
   "ceilingLights": "enamel_white",
   "skirting": "enamel_white",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_green", "plinth": "concrete_wall", "plinth_m": 0.35, "coping": "concrete_wall" },
+  "roofPlant": { "material": "steel_galvanised", "units": 1, "vents": 3, "rooflights": 1 },
   "markings": {
     "color": "#d8d4c8",
     "lineWidth_m": 0.1,
-    "stencils": [ { "text": "YARD OFFICE", "at_m": [5, 2.75, 6.16], "size_m": 0.3, "wall": true } ]
+    "stencils": [ { "text": "YARD OFFICE", "at_m": [5, 2.75, 6.16], "size_m": 0.3, "wall": true, "color": "#f2efe4", "board": "steel_green" } ]
   },
   "walls": [
     {

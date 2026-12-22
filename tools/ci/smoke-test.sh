@@ -4,20 +4,25 @@
 #   menu   (game/ui/MainMenu.cs): builds every screen and checks every area offers all its places, all open
 #   range  (game/core/SmokeTest.cs): autopilot, 1,000-ball stress mode and a hot reload
 #   level  (game/core/LevelSmokeTest.cs): walk in through the compound gate, sweeping and firing, up every
-#          flight of stairs and ramp, through a door and a duel; then the same on the Rail Yard, the Cold Store and
-#          the Hospital Wing
+#          flight of stairs and ramp, through a door and a duel; then the same on the Rail Yard, the Cold Store,
+#          the Hospital Wing and the Sports Ground (up the field between the bunkers, and the duel)
 #   match  (--bot-match): a bot plays your slot against Normal bots until the round ends, with random
 #          starts (--random-spawns) and the art ignored (--no-art), so the procedural and greybox
 #          fallbacks keep working, and the round saved to the profile as yours (--record); then a 3 v 3
 #          team round, an eight-player free-for-all, a 3 v 3 retrieve and a solo hold against four; then
 #          on the Rail Yard a solo round, a 3 v 3 retrieve and an eight-player free-for-all, on the Cold Store a
 #          solo round, a 3 v 3 hold and an eight-player free-for-all, and on the Hospital Wing a solo round, a 4 v 4
-#          retrieve and a ten-player free-for-all; and in parts of the areas (walled in and taped off): a
+#          retrieve and a ten-player free-for-all, and on the Sports Ground a 5 v 5 on its Classic layout and a
+#          ten-player free-for-all on Crossfire; and in parts of the areas (walled in and taped off): a
 #          six-player free-for-all in Oxbarrow Works' warehouse, a solo round in the Rail Yard's engine shed,
 #          a 3 v 3 hold inside the Cold Store and a 3 v 3 retrieve in the Hospital Wing's wings
 #   modes  (Phase 5): 4 v 4 capture the flag and VIP escort rounds on Oxbarrow Works, capture the flag on the Rail Yard
 #          and VIP escort in the Hospital Wing, bots in every slot; each must end with a winner or the clock. (Every bot
 #          match also builds its briefing card, unseen: a mode whose card can't be built can't be started by a person.)
+#   match-frontline (Phase 8): the front line mode at each place it's played: 4 v 4 in Oxbarrow Works' yard on fixed
+#          starts, 3 v 3 with fifty balls each on the Rail Yard, and 5 v 5 with the art, in third person, on Thornwick Woods' farm;
+#          then in the yard on a phone's screen. Each fails if anyone hit doesn't come back in, anyone's filled up with more
+#          than the round's number of balls, or your camera isn't where the sim put you
 #   woods  (Phase 5): Thornwick Woods, the big woodsball site: the level walk-through, a 4 v 4 round, a 4 v 4 capture
 #          the flag on a fixed seed that must see bots take the wheel of the buggies (--min-drives), and --vehicle-demo
 #          (you get in a buggy, drive the tracks and get out; fails if your body, the drawn buggy or the HUD go astray)
@@ -77,7 +82,11 @@
 #          wider than that centred safe area. The elimination line and the objective's line must clear the notch too.
 #          The scoreboard is held up (--show-scoreboard)
 #          and must sit in that same centred safe area; the put-out's other line and the subtitles stay off it (the
-#          card is translucent). The short phone runs a 5 v 5, the tallest board
+#          card is translucent). The short phone runs a 5 v 5, the tallest board, and the wide one a front line's (Phase 8), the
+#          widest: there the summary comes once the other side has left, since a hit doesn't end the round for you
+#   speed  (Phase 8, --speed-test): the menu's speed test from its Start button to its result card, on a computer and on the
+#          short phone. Fails if anyone's put out in its fight, too little was measured, the card lacks its verdict or its
+#          buttons, or the frame cap isn't put back
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail
@@ -125,6 +134,9 @@ run level-hospital-wing res://scenes/Level.tscn -- "--smoke-test=$level_ticks" -
 run match-hospital-wing res://scenes/Level.tscn -- --bot-match --time-limit=240 --no-art --random-spawns --level=hospital_wing
 run match-hospital-wing-retrieve res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=retrieve --level=hospital_wing
 run match-hospital-wing-ffa res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=ffa --size=10 --level=hospital_wing
+run level-sports-ground res://scenes/Level.tscn -- "--smoke-test=$level_ticks" --level=sports_ground
+run match-sports-ground res://scenes/Level.tscn -- --bot-match --time-limit=180 --no-art --mode=teams --size=5 --level=sports_ground
+run match-sports-ground-ffa res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=ffa --size=10 --level=sports_ground --place=crossfire
 run role-marksman res://scenes/Level.tscn -- --role-demo=marksman --level=rail_yard --no-art
 run role-flanker res://scenes/Level.tscn -- --role-demo=flanker --level=hospital_wing --no-art
 run match-place res://scenes/Level.tscn -- --bot-match --time-limit=120 --no-art --mode=ffa --size=6 --place=warehouse
@@ -135,6 +147,10 @@ run match-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art 
 run match-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort
 run match-rail-yard-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=flag --level=rail_yard
 run match-hospital-wing-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort --level=hospital_wing
+run match-frontline res://scenes/Level.tscn -- --bot-match --time-limit=240 --no-art --mode=frontline --size=4 --place=yard --seed=5 --record
+run match-frontline-rail-yard res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=frontline --size=3 --balls=50 --level=rail_yard
+run match-frontline-thornwick-woods res://scenes/Level.tscn -- --bot-match --time-limit=90 --mode=frontline --size=5 --level=thornwick_woods --seed=5 --max-pop=15 --third-person
+run match-frontline-touch res://scenes/Level.tscn -- --bot-match --time-limit=60 --no-art --mode=frontline --size=2 --balls=200 --touch --dpi=400 --safe-area=110,0,110,50
 run objective-flag res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=flag --level=rail_yard
 run objective-escort res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=escort --level=hospital_wing
 run level-thornwick-woods res://scenes/Level.tscn -- "--smoke-test=$level_ticks" --level=thornwick_woods
@@ -163,6 +179,8 @@ run menu-play res://scenes/Main.tscn -- --menu-play --bot-match --time-limit=20 
 run menu-touch res://scenes/Main.tscn -- --menu-touch-demo --dpi=400
 run menu-touch-16x9 res://scenes/Main.tscn -- --menu-touch-demo --dpi=480 --screen=1920x1080
 run menu-touch-small res://scenes/Main.tscn -- --menu-touch-demo --dpi=300 --screen=1600x720
+fps=15 run speed res://scenes/Main.tscn -- --speed-test --no-art
+fps=15 run speed-phone res://scenes/Main.tscn -- --speed-test --no-art --touch --dpi=300 --screen=1600x720
 # The circuit's list: ten stops, and Start inside the safe area, on the three phones from the playthrough.
 run circuit-notch res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=480 --screen=1920x1080 --safe-area=0,0,140,0
 run circuit-wide res://scenes/Main.tscn -- --circuit-smoke --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50
@@ -176,6 +194,7 @@ run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --scree
 run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard
 # The two that used to quit at the duel's report, before the summary: a free-for-all in the cold store (the
 # flyby and the mask shot hit a wall) and a 5 v 5 hold on the short phone in the hospital (nobody out in the open).
+run cards-frontline res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=frontline --size=5 --show-scoreboard
 run cards-ffa res://scenes/Level.tscn -- --round-tour --no-art --mode=ffa --size=4 --level=cold_store
 run cards-hospital res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=300 --screen=1600x720 --mode=teams --size=5 --objective=hold --level=hospital_wing
 run art res://tools/ArtImport.tscn -- --selftest

@@ -63,6 +63,18 @@ public sealed class PlayerHitboxes : IHitboxWorld
         }
     }
 
+    /// <summary>
+    /// Forgets player <paramref name="index"/>'s recorded poses (put back behind their barrier): a ball rewound to before it
+    /// meets them as they are now, not where they were hit.
+    /// </summary>
+    public void Forget(int index)
+    {
+        if (index < _history.Count)
+        {
+            Array.Fill(_history[index].Ticks, -1);
+        }
+    }
+
     /// <summary>The history slot holding player <paramref name="index"/>'s pose for <paramref name="tick"/>, or −1.</summary>
     private int SlotOf(int index, int tick)
     {
@@ -168,6 +180,14 @@ public sealed class PlayerHitboxes : IHitboxWorld
         HitboxParams rules = _sim.Config.Hitboxes;
         PlayerState? victim = _sim.FindPlayer(PlayerIdOf(hit.ReceiverId));
         if (victim is not { Alive: true } || !rules.IsLethal(hit.Part))
+        {
+            return false;
+        }
+
+        // Front line: nobody goes back during a countdown, nor just back in under their shield, nor (unless the rules say so)
+        // for a teammate's ball. The ball paints them all the same.
+        if (_sim.Match?.FrontLine is { } front &&
+            (!_sim.IsLive || victim.ShieldedAt(tick) || (!front.Rules.TeammateHitsCount && _sim.FindPlayer(shooterId)?.Team == victim.Team)))
         {
             return false;
         }

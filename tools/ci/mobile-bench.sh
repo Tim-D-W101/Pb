@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The mobile benchmark (Phase 6): Thornwick Woods with the mobile graphics preset, measured by --mobile-bench
-# (game/core/MobileBench.cs) against presentation.jsonc's graphics.mobileBudget, in two scenarios:
+# (game/core/MobileBench.cs) against presentation.jsonc's graphics.mobileBudget, in three scenarios:
 #   drive  the vehicle demo: you get into a buggy, drive it along the tracks (the handbrake, a burst from the wheel) and
 #          get out
 #   round  a 4 v 4 team round, bots fighting each other and taking the buggies' wheels (a fixed seed on which they do),
 #          your slot played by a bot
+#   front  a 4 v 4 front line in the farmyard (Phase 8): everyone in one yard, which is more players in sight than a round has
 # Each is run twice: drawn, as a phone draws it, by Godot's Compatibility renderer on OpenGL ES (Mesa's software GLES,
 # llvmpipe, under a virtual screen where there's no GPU), counting each frame's draw calls and triangles, which are what a
 # phone's GPU is asked to draw, the same on any GPU (the frame rate here means nothing: the CPU draws every pixel); and
@@ -58,8 +59,11 @@ timed() {
 
 drive=(--vehicle-demo --fast)
 round=(--bot-match --fast --time-limit=90 --mode=teams --size=4 --seed=7 --min-drives=1)
+front=(--bot-match --fast --time-limit=60 --mode=frontline --size=4 --seed=7)
 drawn drive "${drive[@]}"
 timed drive "${drive[@]}"
 drawn round "${round[@]}"
 timed round "${round[@]}"
+drawn front "${front[@]}"
+timed front "${front[@]}"
 exit "$failed"

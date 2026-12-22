@@ -50,7 +50,7 @@ On this build the fit prints:
 
 - `opponent_a.glb`: 11.0 cm, drawn a little outside that
 - `opponent_b.glb`: 9.8 cm
-- `opponent_c.glb`: 8.1 cm
+- `opponent_c.glb`: 8.1 cm (the third character of the time, replaced in Phase 8)
 
 The third-person demo, with the art on, fails if the body has no gaiter. Headless, that demo passes, and so
 does the gait check: the gaiter doesn't move the pose.

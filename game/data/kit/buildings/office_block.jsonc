@@ -11,7 +11,7 @@
   "footprint_m": [0, 0, 26, 12],
   "floorMaterial": "concrete_floor",
   // Frames the game draws in the windows and doors (looks only: the openings stay open to paint).
-  "frames": "steel_painted",
+  "frames": "steel_white",
   // Downpipes from rainwater heads on the parapet (looks only; a parapet roof has no eave gutters).
   "gutters": "steel_painted",
   // Lamps over the doors, junction boxes, vents and pipes on the outside walls (looks only).
@@ -20,11 +20,14 @@
   "ceilingLights": "enamel_white",
   // Skirting boards along the foot of the inside walls (looks only).
   "skirting": "enamel_white",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.45, "coping": "concrete_wall" },
+  "roofPlant": { "material": "steel_galvanised", "units": 2, "vents": 5, "ducts": 1, "rooflights": 2 },
   // Its name over the front door, in white paint gone grey (looks only).
   "markings": {
     "color": "#d8d4c8",
     "lineWidth_m": 0.1,
-    "stencils": [ { "text": "OFFICES", "at_m": [12, 2.95, 12.16], "size_m": 0.34, "wall": true } ]
+    "stencils": [ { "text": "OFFICES", "at_m": [12, 2.95, 12.16], "size_m": 0.34, "wall": true, "color": "#f2efe4", "board": "steel_blue" } ]
   },
   "walls": [
     // ---- Ground floor ----
@@ -135,10 +138,10 @@
     }
   ],
   "floors": [
-    { "elevation_m": 3.2, "rect_m": [0, 0, 26, 12], "holes_m": [[20.6, 0.15, 25.1, 1.55], [2.5, 8.5, 4.5, 10.5]] }
+    { "elevation_m": 3.2, "rect_m": [0, 0, 26, 12], "holes_m": [[20.6, 0.15, 25.1, 1.55], [2.5, 8.5, 4.5, 10.5]], "ceilingMaterial": "plaster_peeling" }
   ],
   "roof": {
-    "rect_m": [-0.2, -0.2, 26.2, 12.2], "material": "roof_felt", "ceilingMaterial": "concrete_floor",
+    "rect_m": [-0.2, -0.2, 26.2, 12.2], "material": "roof_felt", "ceilingMaterial": "plaster_peeling",
     "parapet_m": 0.8, "parapetMaterial": "brick_red"
   },
   "stairs": [

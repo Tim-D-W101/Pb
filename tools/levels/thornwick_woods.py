@@ -46,7 +46,7 @@ ROADS = [
 
 # Buildings from the kit (each placed by its footprint's north-west corner) and their footprints' size.
 BUILDINGS = [
-    ("goods_shed", -48, 62, 30, 12),      # the barn
+    ("barn", -48, 62, 30, 12),
     ("depot_office", 12, 70, 16, 10),     # the farmhouse
     ("pump_house", 34, 88, 8, 6),
     ("gatehouse", 7, 114, 6, 4),          # the site office by the south gate
@@ -286,6 +286,23 @@ P("sandbag_wall", -30, 96, 0); P("concrete_barrier", 18, 100, 0); P("concrete_ba
 # The fort's inside: crates and sandbags to fight from.
 P("sandbag_wall", 22, -80, 0); P("crate_large", 40, -96, 10); P("crate_small", 41.2, -95.2); P("pallet_stack", 20, -98)
 P("oil_drum", 38, -80); P("sandbag_wall", 40, -86, 90)
+
+# The front line's own cover in the south field ("frontLine" below): a container and sandbags for each side's barrier, a
+# container in the middle that hides one end from the other, and tall and low cover up the three lanes between them.
+FRONT_LINE_PROPS = [{"prop": prop, "position_m": [x, 0, z], "yaw_deg": yaw} for prop, x, z, yaw in [
+    ("container_green", -36, 103.5, 90), ("sandbag_wall", -36, 98.45, 90), ("sandbag_wall", -36, 108.55, 90),
+    ("container_blue", 24, 103.5, 90), ("sandbag_wall", 24, 98.45, 90), ("sandbag_wall", 24, 108.55, 90),
+    # The middle.
+    ("container_red", -6, 103.5, 90), ("pallet_stack_tall", -6, 94, 5), ("pallet_stack_tall", -6, 115, 0),
+    # The west half, north to south.
+    ("sandbag_wall", -25.5, 91.5, 90), ("crate_large", -16, 90, 12), ("concrete_barrier", -24, 101.5, 90),
+    ("pallet_stack_tall", -15, 98, 0), ("cable_reel", -14.5, 107.5, 20), ("sandbag_wall", -24, 113.5, 90),
+    ("sandbag_wall", -14, 113.5, 90),
+    # The east half, the same the other way about.
+    ("sandbag_wall", 13.5, 91.5, 90), ("crate_large", 4, 90, -12), ("concrete_barrier", 12, 105.5, 90),
+    ("pallet_stack_tall", 3, 109, 0), ("cable_reel", 2.5, 99.5, 0), ("sandbag_wall", 12, 97.5, 90),
+    ("sandbag_wall", 3.5, 115.5, 90),
+]]
 
 FIXED = list(PROPS)
 
@@ -580,6 +597,16 @@ body = {
          "description": "The east of the site: heaps of scrap and wrecks round the old boiler house, the quarry track and the edge of Rookery Wood. You come in at the east gate.",
          "rect_m": [60, -26, 184, 122], "deadZone_m": [178, 0, -2], "spawnScale": 0.6},
     ],
+    # Where a front line can be played (rules.jsonc "frontLine"): the field south of the farmyard, end to end along the
+    # south fence. The props are its barriers and the cover up the middle, there only in a front line.
+    "frontLine": [
+        {"place": "farm", "rect_m": [-52, 84, 34, 121],
+         "ends": [
+             {"barrier_m": [[-36, 109.5], [-36, 97.5]], "depth_m": 5.5},
+             {"barrier_m": [[24, 97.5], [24, 109.5]], "depth_m": 5.5},
+         ],
+         "props": FRONT_LINE_PROPS},
+    ],
     "pickups": PICKUPS,
     "viewpoints": [
         {"name": "over the site", "position_m": [-40, 62, 150], "yaw_deg": -8, "pitch_deg": -30},
@@ -600,7 +627,7 @@ body = {
             {"name": "the west gate", "at_m": [-176, 0, -8]},
             {"name": "the east gate", "at_m": [176, 0, -14]},
         ],
-        "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "goods shed", "pump house"],
+        "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "the barn", "pump house"],
     },
 }
 

@@ -291,16 +291,16 @@ public class LobbyTests
     {
         var state = new LobbyState
         {
-            ServerName = "Ada's game", Phase = LobbyPhase.Vote, TimeLeft = 7.5f, Forced = true, RoundsPlayed = 4, MaxPeople = 10,
+            ServerName = "Abe's game", Phase = LobbyPhase.Vote, TimeLeft = 7.5f, Forced = true, RoundsPlayed = 4, MaxPeople = 10,
             Choices = new LobbyChoices
             {
                 LevelId = "rail_yard", PlaceId = "engine_shed", ModeId = "teams", Size = 4, ObjectiveId = "hold", TierId = "hard", Balance = false,
-                Vote = true,
+                Vote = true, Balls = 50,
             },
         };
         state.SideWins[0] = 3;
         state.SideWins[1] = 1;
-        state.Members.Add(new LobbyMember { Id = 0, Name = "Ada", Look = 2, Side = 1, Ready = true, Host = true, Ping_ms = 0, Eliminations = 9, RoundsWon = 3, Vote = 1 });
+        state.Members.Add(new LobbyMember { Id = 0, Name = "Abe", Look = 2, Side = 1, Ready = true, Host = true, Ping_ms = 0, Eliminations = 9, RoundsWon = 3, Vote = 1 });
         state.Members.Add(new LobbyMember { Id = 7, Name = "Bo ☂", Look = 1, Side = 0, Ping_ms = 143, Vote = -1 });
         state.VoteOptions.Add(new VoteOption("cold_store", null, "The Cold Store"));
         state.VoteOptions.Add(new VoteOption("hospital_wing", "wings", "The Hospital Wing: the wings"));

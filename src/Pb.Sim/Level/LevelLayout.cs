@@ -106,11 +106,75 @@ public sealed class PlaceSpec
     /// <summary>The viewpoint its picture in the menu is taken from (the level file's, or the first inside it).</summary>
     public required Viewpoint Still { get; init; }
 
+    /// <summary>On a field: the layout of bunkers this place plays (null: the field's first).</summary>
+    public string? Layout { get; init; }
+
     public bool Whole => Bounds is null;
 
     /// <summary>Whether <paramref name="point"/> is in the place (on the plan; anywhere for the whole level).</summary>
     public bool Contains(Vector3 point) =>
         Bounds is not { } b || (point.X >= b.Min.X && point.X <= b.Max.X && point.Z >= b.Min.Z && point.Z <= b.Max.Z);
+}
+
+/// <summary>A bunker of a field's layout as it stands: its prop, where, turned how, its tags, and which side's half it's on.</summary>
+public sealed record FieldBunker(PropType Prop, Vector3 Position, float Yaw, IReadOnlyList<string> Tags, int Side, int PropIndex)
+{
+    public bool Has(string tag) => Tags.Contains(tag);
+}
+
+/// <summary>A lane across a field, on one side's half.</summary>
+public sealed record FieldLane(string Name, Vector3 From, Vector3 To, int Side);
+
+/// <summary>One layout of a field: its bunkers' pieces and props (placed after the level's own), the bunkers, and the lanes.</summary>
+public sealed class FieldLayoutSpec
+{
+    public required string Id { get; init; }
+
+    public required FieldSymmetry Symmetry { get; init; }
+
+    /// <summary>Its bunkers' pieces, which follow the level's own (<see cref="FieldSpec.BasePrimitives"/>) in a level built in it.</summary>
+    public required IReadOnlyList<LevelPrimitive> Primitives { get; init; }
+
+    /// <summary>Its bunkers as props, which follow the level's own (<see cref="FieldSpec.BaseProps"/>).</summary>
+    public required IReadOnlyList<PropInstance> Props { get; init; }
+
+    public required IReadOnlyList<FieldBunker> Bunkers { get; init; }
+
+    public required IReadOnlyList<FieldLane> Lanes { get; init; }
+}
+
+/// <summary>
+/// A sports field: its size, centred on the origin, its length along z; side 0 starts at the +z end and side 1 at the −z
+/// end, each in a start box behind its back line and a barrier; and its layouts of bunkers.
+/// </summary>
+public sealed class FieldSpec
+{
+    /// <summary>Width (x) and length (z), m.</summary>
+    public required Vector2 Size { get; init; }
+
+    /// <summary>Each start box's width and depth behind its back line, m.</summary>
+    public required Vector2 StartBox { get; init; }
+
+    /// <summary>The pieces of the barriers the sides start behind (<see cref="FieldBunker.Side"/> says whose), in every layout.</summary>
+    public required IReadOnlyList<FieldBunker> StartWalls { get; init; }
+
+    public required IReadOnlyList<FieldLayoutSpec> Layouts { get; init; }
+
+    /// <summary>How many of a level's pieces and props are its own, before a layout's bunkers.</summary>
+    public required int BasePrimitives { get; init; }
+
+    public required int BaseProps { get; init; }
+
+    /// <summary>The layout called <paramref name="id"/> (null or unknown: the first).</summary>
+    public FieldLayoutSpec Layout(string? id) => Layouts.FirstOrDefault(l => l.Id == id) ?? Layouts[0];
+
+    /// <summary>Side <paramref name="side"/>'s start box on the plan (its back line's middle at its front edge).</summary>
+    public Aabb StartBoxOf(int side, float minY, float maxY)
+    {
+        float back = Size.Y * 0.5f, sign = side == 0 ? 1f : -1f;
+        float z0 = sign * back, z1 = sign * (back + StartBox.Y);
+        return new Aabb(new Vector3(-StartBox.X * 0.5f, minY, MathF.Min(z0, z1)), new Vector3(StartBox.X * 0.5f, maxY, MathF.Max(z0, z1)));
+    }
 }
 
 /// <summary>
@@ -167,6 +231,15 @@ public sealed class LevelLayout
     /// <summary>Paint on the open ground (the level's "markings"), passed through for the game to draw.</summary>
     public MarkingsDef? Markings { get; init; }
 
+    /// <summary>The sports field (the Sports Ground), or null for a compound.</summary>
+    public FieldSpec? Field { get; init; }
+
+    /// <summary>The field's layout this level is built in (null without a field).</summary>
+    public FieldLayoutSpec? FieldLayout { get; init; }
+
+    /// <summary>The field's looks (its nets, banners and signs), passed through for the game to draw.</summary>
+    public FieldDressingDef? FieldDressing { get; init; }
+
     /// <summary>Debug names for primitive owners ("warehouse#0", "prop:oil_drum#3", "wall#1").</summary>
     public required IReadOnlyList<string> Owners { get; init; }
 
@@ -219,6 +292,18 @@ public sealed class LevelLayout
     /// <summary>Where in the level you can choose to play, the menu's order (the whole level among them).</summary>
     public IReadOnlyList<PlaceSpec> Places { get; init; } = Array.Empty<PlaceSpec>();
 
+    /// <summary>Where in the level a front line can be played (none: the mode isn't offered here).</summary>
+    public IReadOnlyList<FrontLineSite> FrontLines { get; init; } = Array.Empty<FrontLineSite>();
+
+    /// <summary>Whether a front line can be played anywhere here.</summary>
+    public bool OffersFrontLine => FrontLines.Count > 0;
+
+    /// <summary>The front line this layout is for, when <see cref="ForFrontLine"/> made it; null for every other round.</summary>
+    public FrontLineSite? FrontLine { get; init; }
+
+    /// <summary>The front line in <paramref name="placeId"/>, or null when none is played there.</summary>
+    public FrontLineSite? FrontLineIn(string? placeId) => FrontLines.FirstOrDefault(f => f.Place.Id == placeId);
+
     /// <summary>The place this layout is for: the whole level, unless <see cref="ForPlace"/> made it for a part.</summary>
     public PlaceSpec? Place { get; init; }
 
@@ -235,12 +320,40 @@ public sealed class LevelLayout
     {
         if (place.Bounds is not { } b)
         {
-            return Place == place ? this : Copy(place, Primitives, Owners, PlayerSpawns, SpawnArea, DeadZone);
+            return Place == place ? this : Copy(place, null, Primitives, Owners, PlayerSpawns, SpawnArea, DeadZone);
         }
 
-        var owners = new List<string>(Owners) { $"place:{place.Id}" };
+        return WalledIn(place, b, null);
+    }
+
+    /// <summary>
+    /// The level for a front line at <paramref name="site"/>: walled in to its ground as a place is, with its barriers and
+    /// any other cover of its own standing there, and no vehicles, pickups or objectives.
+    /// </summary>
+    public LevelLayout ForFrontLine(FrontLineSite site) => WalledIn(site.Place, site.Place.Bounds!.Value, site);
+
+    /// <summary>
+    /// The level cut for a round of <paramref name="mode"/> at <paramref name="placeId"/> (null: the whole of it): a front
+    /// line is played on that place's, or on the level's first when it has none. The same on the server and every copy.
+    /// </summary>
+    public LevelLayout ForRound(Match.GameMode? mode, string? placeId) =>
+        mode is not { IsFrontLine: true } ? ForPlace(PlaceOf(placeId))
+        : FrontLines.Count > 0 ? ForFrontLine(FrontLineIn(placeId) ?? FrontLines[0])
+        : throw new InvalidOperationException($"{Id} has nowhere to play a front line (its file's \"frontLine\")");
+
+    private LevelLayout WalledIn(PlaceSpec place, Aabb b, FrontLineSite? front)
+    {
+        // The front line's own props first: they were numbered to follow the level's.
+        var owners = new List<string>(Owners);
         var sink = new PrimitiveSink();
         sink.Items.AddRange(Primitives);
+        if (front is not null)
+        {
+            owners.AddRange(front.Owners);
+            sink.Items.AddRange(front.Primitives);
+        }
+
+        owners.Add($"place:{place.Id}");
         int owner = owners.Count - 1;
         const float thickness = 0.3f;
         float height = Bounds.Max.Y - Bounds.Min.Y;
@@ -263,8 +376,16 @@ public sealed class LevelLayout
         var area = x1 - x0 > 4f && z1 - z0 > 4f
             ? new Aabb(new Vector3(x0, SpawnArea.Min.Y, z0), new Vector3(x1, SpawnArea.Max.Y, z1))
             : new Aabb(new Vector3(b.Min.X, SpawnArea.Min.Y, b.Min.Z), new Vector3(b.Max.X, SpawnArea.Max.Y, b.Max.Z));
-        return Copy(place, sink.Items, owners, entries, area, place.DeadZone ?? DeadZone);
+        return Copy(place, front, sink.Items, owners, entries, area, place.DeadZone ?? DeadZone);
     }
+
+    /// <summary>
+    /// The level's pieces or props with <paramref name="place"/>'s layout of bunkers where the one it's built in stands: after
+    /// the first <paramref name="own"/>, which are the level's own. As they are, without a field or when it's the same layout.
+    /// </summary>
+    private IReadOnlyList<T> InLayout<T>(IReadOnlyList<T> all, PlaceSpec place, int? own, Func<FieldLayoutSpec, IReadOnlyList<T>> of) =>
+        Field?.Layout(place.Layout) is not { } layout || layout == FieldLayout || FieldLayout is null ? all
+        : all.Take(own!.Value).Concat(of(layout)).Concat(all.Skip(own.Value + of(FieldLayout).Count)).ToArray();
 
     /// <summary>
     /// The objectives a round in <paramref name="place"/> can play: the case spots and rooms to hold inside it (a
@@ -291,8 +412,8 @@ public sealed class LevelLayout
         };
     }
 
-    private LevelLayout Copy(PlaceSpec place, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners, IReadOnlyList<SpawnPoint> entries,
-        Aabb spawnArea, Vector3 deadZone)
+    private LevelLayout Copy(PlaceSpec place, FrontLineSite? front, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners,
+        IReadOnlyList<SpawnPoint> entries, Aabb spawnArea, Vector3 deadZone)
     {
         IReadOnlyList<Viewpoint> views = Viewpoints.Where(v => place.Contains(v.Position)).ToArray();
         return new LevelLayout
@@ -303,15 +424,19 @@ public sealed class LevelLayout
             Bounds = Bounds,
             GroundMaterial = GroundMaterial,
             Materials = Materials,
-            Primitives = primitives,
+            Primitives = InLayout(primitives, place, Field?.BasePrimitives, l => l.Primitives),
             Apertures = Apertures,
             Doors = Doors,
-            Props = Props,
+            Props = front is null ? InLayout(Props, place, Field?.BaseProps, l => l.Props)
+                : InLayout(Props, place, Field?.BaseProps, l => l.Props).Concat(front.Props).ToArray(),
             Ladders = Ladders,
             Buildings = Buildings,
             Walls = Walls,
             Scenery = Scenery,
             Markings = Markings,
+            Field = Field,
+            FieldLayout = Field?.Layout(place.Layout),
+            FieldDressing = FieldDressing,
             Owners = owners,
             PlayerSpawns = entries,
             SpawnArea = spawnArea,
@@ -319,17 +444,19 @@ public sealed class LevelLayout
             Areas = Areas,
             OpponentSpawns = OpponentSpawns.Where(s => place.Contains(s.Position)).ToArray(),
             Patrols = Patrols.Where(r => r.Points.All(place.Contains)).ToArray(),
-            Pickups = Pickups.Where(p => place.Contains(p.Position)).ToArray(),
+            Pickups = front is null ? Pickups.Where(p => place.Contains(p.Position)).ToArray() : Array.Empty<PickupSpec>(),
             Viewpoints = views.Count > 0 ? views : Viewpoints,
-            Objectives = ObjectivesIn(place, entries),
+            Objectives = front is null ? ObjectivesIn(place, entries) : LevelObjectives.None,
             Tracks = Tracks,
             Trees = Trees,
             Roads = Roads,
-            VehicleSpots = VehicleSpots.Where(v => place.Contains(v.Position)).ToArray(),
+            VehicleSpots = front is null ? VehicleSpots.Where(v => place.Contains(v.Position)).ToArray() : Array.Empty<VehicleSpot>(),
             Terrain = Terrain,
             NavCellSize = NavCellSize,
             Places = Places,
             Place = place,
+            FrontLines = FrontLines,
+            FrontLine = front,
         };
     }
 

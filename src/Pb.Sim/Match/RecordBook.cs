@@ -9,6 +9,18 @@ public readonly record struct RoundResult(
     string LevelId, string ModeId, string TierId, RoundOutcome Outcome, float Elapsed, int Shots, int Hits, int Eliminations,
     string ObjectiveId = RecordBook.Eliminate, string PlaceId = RecordBook.WholeArea);
 
+/// <summary>
+/// The bests a round beat, each with what it beat (null: not beaten). The first round somewhere sets a record without
+/// beating one, and so does the first win, or the first round with shots enough to count.
+/// </summary>
+/// <param name="Clear_s">The fastest win before this one (s).</param>
+/// <param name="Accuracy">The best accuracy before this round (0..1).</param>
+/// <param name="Eliminations">The most eliminations before this round.</param>
+public readonly record struct BeatenBests(float? Clear_s, float? Accuracy, int? Eliminations)
+{
+    public bool Any => Clear_s is not null || Accuracy is not null || Eliminations is not null;
+}
+
 /// <summary>Your record in one place of an area, in one mode, objective and difficulty tier.</summary>
 public sealed class LevelRecord
 {
@@ -51,6 +63,9 @@ public sealed class LastChoices
     public string Tier { get; set; } = "";
 
     public string Objective { get; set; } = "";
+
+    /// <summary>Front line: the paintballs each (0: not chosen yet).</summary>
+    public int Balls { get; set; }
 }
 
 /// <summary>
@@ -145,8 +160,8 @@ public sealed class RecordBook
     public bool WonOn(string level, string place, string tier) =>
         Data.Records.Exists(r => r.Level == level && r.Place == place && r.Tier == tier && r.Wins > 0);
 
-    /// <summary>Adds a finished round to the records.</summary>
-    public void Add(RoundResult result)
+    /// <summary>Adds a finished round to the records, and says which of your bests there it beat.</summary>
+    public BeatenBests Add(RoundResult result)
     {
         LevelRecord? record = Record(result.LevelId, result.PlaceId, result.ModeId, result.TierId, result.ObjectiveId);
         if (record is null)
@@ -159,20 +174,31 @@ public sealed class RecordBook
         }
 
         record.Rounds++;
+        int? eliminations = record.MostEliminations > 0 && result.Eliminations > record.MostEliminations ? record.MostEliminations : null;
         record.MostEliminations = Math.Max(record.MostEliminations, result.Eliminations);
+        float? accuracy = null;
         if (result.Shots >= _areas.Records.AccuracyMinShots)
         {
-            record.BestAccuracy = MathF.Max(record.BestAccuracy, (float)result.Hits / result.Shots);
+            float hit = (float)result.Hits / result.Shots;
+            accuracy = record.BestAccuracy > 0f && hit > record.BestAccuracy ? record.BestAccuracy : null;
+            record.BestAccuracy = MathF.Max(record.BestAccuracy, hit);
         }
 
+        float? clear = null;
         if (result.Outcome.IsWin())
         {
             record.Wins++;
+            clear = record.BestClear_s > 0f && result.Elapsed < record.BestClear_s ? record.BestClear_s : null;
             record.BestClear_s = record.BestClear_s <= 0f ? result.Elapsed : MathF.Min(record.BestClear_s, result.Elapsed);
         }
+
+        return new BeatenBests(clear, accuracy, eliminations);
     }
 
-    /// <summary>Remembers the menu's choices.</summary>
-    public void Remember(string level, string place, string mode, int size, string tier, string objective) =>
-        Data.Last = new LastChoices { Level = level, Place = place, Mode = mode, Size = size, Tier = tier, Objective = objective };
+    /// <summary>Remembers the menu's choices (the front line's paintballs stay as they were when <paramref name="balls"/> is 0).</summary>
+    public void Remember(string level, string place, string mode, int size, string tier, string objective, int balls = 0) =>
+        Data.Last = new LastChoices
+        {
+            Level = level, Place = place, Mode = mode, Size = size, Tier = tier, Objective = objective, Balls = balls > 0 ? balls : Data.Last?.Balls ?? 0,
+        };
 }

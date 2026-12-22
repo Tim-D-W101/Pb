@@ -11,7 +11,8 @@ namespace Pb.Game.Core;
 /// After you're eliminated (spec §1.2): a camera above and behind you, turned to follow whoever got you, with a banner
 /// naming them, the part hit and the distance (unless the hit moment says it: Phase 5). Since Phase 5 it can start in
 /// your eyes, hold there for the hit, then ease out to that place over a moment, and it follows you as you put your hand
-/// up and walk off, keeping whoever got you in view. After a few seconds the banner goes and <c>finished</c> runs. Then,
+/// up and walk off, keeping whoever got you in view. After a few seconds the banner goes and <c>finished</c> runs (Phase 8:
+/// or at once, for any key, click or tap; a line at the bottom says so). Then,
 /// while the round goes on without you (teams, free-for-all), <see cref="Follow"/> trails one of the players still in
 /// from behind: Next (Space or a click; a button, on a phone) moves to the next one, and Skip to summary (Enter, or
 /// the button) leaves. A phone's buttons don't name the keys.
@@ -24,6 +25,9 @@ public partial class SpectatorView : Node3D
     private Action _finished = null!;
     private CanvasLayer _layer = null!;
     private float _left;
+    private float _untilSkip;
+    private bool _skippable;
+    private Label? _skipLabel;
     private bool _holding;
     private SpectatorDef _def = null!;
 
@@ -52,6 +56,15 @@ public partial class SpectatorView : Node3D
     public bool Following => _watchable is not null;
 
     /// <summary>
+    /// Who got you has been shown, or skipped: what comes after has been told. (On a front line nothing may come after for
+    /// a while: you're waiting to be put back in.)
+    /// </summary>
+    public bool Finished { get; private set; }
+
+    /// <summary>Whether the pause key is left for the pause menu while you're shown who got you (you'll be back in: a front line).</summary>
+    public bool LeavePause { get; set; }
+
+    /// <summary>
     /// Shows who got <paramref name="victim"/> from above and behind where they stood, kept out of
     /// <paramref name="world"/>'s walls and ceilings, then runs <paramref name="finished"/>.
     /// </summary>
@@ -59,14 +72,17 @@ public partial class SpectatorView : Node3D
     /// there for <paramref name="hold"/>, at <paramref name="fromFov"/>; <paramref name="leftEyes"/> runs once it's out of
     /// your head (your body can be drawn). Without it, the camera starts at its place.</param>
     /// <param name="showBanner">Whether to name who got you (the hit moment does, when there's one).</param>
+    /// <param name="skippable">Whether any key, click or tap goes straight to <paramref name="finished"/>.</param>
     public void Start(PlayerState victim, PlayerState? shooter, SpectatorDef def, float farClip, ICollisionWorld? world, Action finished,
-        Transform3D? from = null, float fromFov = 75f, float hold = 0f, float ease = 0f, Action? leftEyes = null, bool showBanner = true)
+        Transform3D? from = null, float fromFov = 75f, float hold = 0f, float ease = 0f, Action? leftEyes = null, bool showBanner = true, bool skippable = false)
     {
         _victim = victim;
         _shooter = shooter;
         _finished = finished;
         _def = def;
         _left = def.Duration_s + hold + ease;
+        _untilSkip = def.SkipAfter_s;
+        _skippable = skippable;
         _startWorld = world;
         _leftEyes = leftEyes;
 
@@ -119,7 +135,57 @@ public partial class SpectatorView : Node3D
         _layer.AddChild(banner);
         AddChild(_layer);
         banner.Visible = showBanner;
+        if (skippable)
+        {
+            float bottom = TouchUi.Phone ? TouchUi.Screen.Y - TouchUi.SafeArea(GetWindow()).End.Y + 16f : 44f;
+            _skipLabel = new Label
+            {
+                Name = "SkipLine",
+                Text = TouchUi.Phone ? "Tap to go on" : "Click or press any key to go on",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                AnchorLeft = 0f, AnchorRight = 1f, AnchorTop = 1f, AnchorBottom = 1f,
+                OffsetTop = -bottom - 28f, OffsetBottom = -bottom,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                Visible = false,
+            };
+            _skipLabel.AddThemeFontSizeOverride("font_size", TouchUi.Phone ? 16 : 20);
+            _skipLabel.AddThemeColorOverride("font_outline_color", Colors.Black);
+            _skipLabel.AddThemeConstantOverride("outline_size", 6);
+            _layer.AddChild(_skipLabel);
+        }
     }
+
+    /// <summary>
+    /// Straight to what comes after (the summary, or the players still in): out of your head, to where the camera was
+    /// going, so the summary's behind doesn't hold a view from inside your mask.
+    /// </summary>
+    private void SkipOn()
+    {
+        _leftEyes?.Invoke();
+        _leftEyes = null;
+        _entering = false;
+        Vector3 eye = _victim.EyePosition.ToGodot();
+        _camera!.GlobalTransform = Look(_victim.Present ? Clear(_startWorld, eye, eye + _offset) : _camera.GlobalPosition, Focus());
+        _camera.Fov = 62f;
+        Finish();
+    }
+
+    private void Finish()
+    {
+        _left = 0f;
+        _layer.Visible = false;
+        Finished = true;
+        _finished();
+    }
+
+    /// <summary>A key (not one of the F keys, which are the developer's and the screenshot's), a click, a tap or a pad's button, pressed.</summary>
+    private static bool Pressed(InputEvent e) => e switch
+    {
+        InputEventKey { Pressed: true, Echo: false } key => key.Keycode is < Key.F1 or > Key.F35,
+        InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right } => true,
+        InputEventJoypadButton { Pressed: true } => true,
+        _ => false,
+    };
 
     /// <summary>
     /// Trails one of <paramref name="watchable"/> (the players still in that you may watch), coloured by
@@ -299,11 +365,16 @@ public partial class SpectatorView : Node3D
             return;
         }
 
+        _untilSkip -= dt;
+        if (_skipLabel is not null)
+        {
+            _skipLabel.Visible = _untilSkip <= 0f;
+        }
+
         _left -= dt;
         if (_left <= 0f)
         {
-            _layer.Visible = false;
-            _finished();
+            Finish();
         }
     }
 
@@ -311,6 +382,13 @@ public partial class SpectatorView : Node3D
     {
         if (!Following)
         {
+            // (A tap comes as the click made from it: the touch controls leave fingers to the menus once you're out.)
+            if (_skippable && _left > 0f && _untilSkip <= 0f && Pressed(e) && !(LeavePause && e.IsActionPressed("pause")))
+            {
+                GetViewport().SetInputAsHandled();
+                SkipOn();
+            }
+
             return;
         }
 

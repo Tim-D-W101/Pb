@@ -51,8 +51,100 @@
         { "role": "patroller", "weight": 1 }
       ],
       "restlessAfter_s": 40
+    },
+    {
+      // Front line: teams by rules of its own ("frontLine" below). It's offered where a level has a "frontLine".
+      "id": "frontline", "displayName": "Front line", "kind": "teams", "format": "frontLine",
+      "description": "Two sides, a barrier each and a set number of paintballs. Move up and stand behind their barrier for a point. Hit, you go back behind your own.",
+      "sizes": [2, 3, 4, 5], "defaultSize": 4,
+      "roles": [
+        { "role": "hunter", "weight": 5 },
+        { "role": "flanker", "weight": 2 },
+        { "role": "sentry", "weight": 2 },
+        { "role": "rusher", "weight": 1 }
+      ],
+      "restlessAfter_s": 40
     }
   ],
+
+  // The front line mode. Two sides each start behind a barrier of their own (the level's "frontLine" says where), move up
+  // on the other's, and score by standing behind it.
+  "frontLine": {
+    // What everyone leaves their barrier with, all of it in the loader and no pods: the numbers offered, and the one
+    // picked first.
+    "balls": [50, 100, 200],
+    "defaultBalls": 100,
+    // Everyone waits behind their barrier for countdown_s (looking round, but not moving or firing) before the go; after a
+    // point everyone's back behind their own, for countdownAfterPoint_s.
+    "countdown_s": 5,
+    "countdownAfterPoint_s": 3,
+    // The first side to pointsToWin wins. After matchTime_s of play (countdowns left out) it's the side with more points,
+    // then the one that has sent more opponents back, then a draw.
+    "pointsToWin": 3,
+    "matchTime_s": 600,
+    // Hit, you're out of the fight for sendBack_s (hand up), then back behind your own barrier with a full load. For
+    // shield_s after that balls don't count on you, or until you fire or cross your barrier. A teammate's ball doesn't send
+    // you back unless teammateHitsCount.
+    "sendBack_s": 3,
+    // The longer nobody scores, the longer you're out: sendBackGrow_s more for every sendBackGrowEvery_s of play since the
+    // last point (or the go), up to sendBackMost_s. A point puts it back to sendBack_s.
+    "sendBackGrow_s": 1,
+    "sendBackGrowEvery_s": 30,
+    "sendBackMost_s": 10,
+    "shield_s": 3,
+    "teammateHitsCount": false,
+    // Behind your own barrier with less than a full load you're filled up again after refill_s there without firing. At
+    // lowPaint of a full load the game says you're low.
+    "refill_s": 2,
+    "lowPaint": 0.25,
+    // A point: someone of a side stands in the other's start area for hold_s without a break, with none of its defenders in
+    // there (and in). takenKeepsOut: while an opponent stands in a start area, whoever was sent back to it waits till
+    // there's none, so it's for those still in to clear it; otherwise someone coming back every few seconds means a hold
+    // hardly ever lasts.
+    "hold_s": 3,
+    "takenKeepsOut": true,
+    // Everyone starts, and comes back, startBehind_m behind their barrier, startSpacing_m apart along it (closer behind a
+    // short one).
+    "startBehind_m": 2.2,
+    "startSpacing_m": 1.4,
+    // The bots. For guardFor_s after each go, holdBackShare of a side (rounded) stays at cover guardAhead_m in front of its
+    // barrier; then they go up too, as whoever's sent back is there to cover it. (Kept back all match, neither side had
+    // the numbers to get through: one point in ten minutes on the big sites, and most matches ended on time.) The rest
+    // press, each up a lane of its own, dealt afresh after every point (the lanes at the sides swing out laneWidth_m halfway). They
+    // move up boundMin_m to boundMax_m at a time, to cover within boundCoverWithin_m of there, and look out from it for
+    // boundPauseMin_s to boundPauseMax_s. boldShare of those bounds are bold: they sprint on to the end of one even with an
+    // opponent in sight, unless within fightWithin_m; on the others they stop and fight whoever they see. In a fight, an
+    // opponent out of sight for pressAfter_s is left, and a fight that settles nothing is broken off after fightMin_s to
+    // fightMax_s with a bold bound, so two sides behind cover don't stand shooting at each other all day. Back behind its
+    // barrier, a presser waits for a teammate due back within waveWait_s, so they leave together. From rushWithin_m
+    // of the other start area they go straight in; with at most rushWhenIn of the other side in, they don't stop to look.
+    // At or under refillBelow of a load, with nobody in sight, they go back to be filled up. An opponent within
+    // alarmWithin_m of a start area is after it: the chasers of that side nearest go for them, told where they are every
+    // alarmInterval_s.
+    "bots": {
+      "holdBackShare": 0.25,
+      "guardAhead_m": 3,
+      "guardFor_s": 30,
+      "refillBelow": 0.12,
+      "pressAfter_s": 2.5,
+      "boundMin_m": 7,
+      "boundMax_m": 13,
+      "boundCoverWithin_m": 6,
+      "boundPauseMin_s": 0.6,
+      "boundPauseMax_s": 2.2,
+      "boldShare": 0.8,
+      "fightWithin_m": 9,
+      "fightMin_s": 3,
+      "fightMax_s": 7,
+      "waveWait_s": 2,
+      "laneWidth_m": 6,
+      "rushWithin_m": 14,
+      "rushWhenIn": 0.75,
+      "alarmWithin_m": 9,
+      "alarmInterval_s": 1.5,
+      "chasers": 2
+    }
+  },
 
   // The most people in one round, you included (the sim's benchmark budget is for ten).
   "maxPlayers": 10,

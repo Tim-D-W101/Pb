@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Godot;
@@ -88,10 +89,10 @@ public partial class Hud : CanvasLayer, ISimEventListener
     private Label? _connection;
 
     /// <summary>
-    /// The developer's read-out (frame time, the sim's tick, balls, splats, draw calls), F4 on a computer. Not on a phone,
-    /// which has no key to put it away: Settings, Video has the frame rate alone there.
+    /// The developer's read-out (frame time, the sim's tick, balls, splats, draw calls): off until F4 is pressed (it used to
+    /// be up from the start on a computer, over the corner of every round). Settings, Video has the frame rate alone.
     /// </summary>
-    public bool ShowPerf { get; set; } = !TouchUi.Phone;
+    public bool ShowPerf { get; set; }
 
     /// <summary>Where you're looking (the camera's yaw, which turns between ticks), for the incoming-fire arcs.</summary>
     public Func<float>? ViewYaw { get; set; }
@@ -136,14 +137,31 @@ public partial class Hud : CanvasLayer, ISimEventListener
     /// </summary>
     public void OutOfTheRound()
     {
+        _hidden.Clear();
         foreach (Node child in GetNode<Control>("Root").GetChildren())
         {
-            if (child is CanvasItem item)
+            if (child is CanvasItem { Visible: true } item)
             {
                 item.Visible = false;
+                _hidden.Add(item);
             }
         }
     }
+
+    /// <summary>In again (a front line, back behind your barrier): what <see cref="OutOfTheRound"/> put away comes back.</summary>
+    public void BackInTheRound()
+    {
+        foreach (CanvasItem item in _hidden)
+        {
+            item.Visible = true;
+        }
+
+        _hidden.Clear();
+        _toast.Visible = _toastTimer > 0;
+        Visible = true;
+    }
+
+    private readonly List<CanvasItem> _hidden = new();
 
     public bool ShowHelp
     {
@@ -305,7 +323,8 @@ public partial class Hud : CanvasLayer, ISimEventListener
         }
 
         _objective?.Under(line);
-        _linesEnd = _objective is null ? under : line + 28f;
+        LineTop = line;
+        _linesEnd = _reserved > 0f ? line + _reserved : _objective is null ? under : line + 28f;
         Place(_toast, Control.LayoutPreset.CenterBottom, new Vector2(0, compact ? -104 : -170), Vector2.Zero);
         Place(_warning, Control.LayoutPreset.CenterBottom, new Vector2(0, compact ? -134 : -210), Vector2.Zero);
         _connection?.SetDeferred(Control.PropertyName.OffsetTop, compact ? under + 22f : 58f);
@@ -469,6 +488,18 @@ public partial class Hud : CanvasLayer, ISimEventListener
     private Label? _hint;
     private double _hintTimer;
 
+    /// <summary>Where a line under the top bar goes (px from the top).</summary>
+    public float LineTop { get; private set; } = 58f;
+
+    private float _reserved;
+
+    /// <summary>Keeps this much of the screen under the top bar for lines drawn by something else (a front line's score).</summary>
+    public void ReserveLines(float height)
+    {
+        _reserved = height;
+        LayOutLines();
+    }
+
     /// <summary>Where the lines under the top bar end (px from the top): the hint goes under them.</summary>
     private float _linesEnd;
 
@@ -539,7 +570,8 @@ public partial class Hud : CanvasLayer, ISimEventListener
                 Toast((FireMode)e.Extra == FireMode.Ramping ? "Fire mode: RAMPING" : "Fire mode: SEMI");
                 break;
             case SimEventType.RefillDenied:
-                Toast(_player.Marker.Paint.LoaderFull ? "Loader already full" : "No paint left in pods");
+                Toast(_player.Marker.Paint.LoaderFull ? "Loader already full"
+                    : _player.Marker.Paint.AllInLoader ? "No pods in this one: go back behind your barrier to be filled up" : "No paint left in pods");
                 break;
             case SimEventType.RefillCancelled:
                 Toast("Refill cancelled");
@@ -679,7 +711,9 @@ public partial class Hud : CanvasLayer, ISimEventListener
                     left += p.Alive && p.Team != _player.Team ? 1 : 0;
                 }
 
-                _markers.Show(HitMarkKind.Out, $"{victim.Name} · {part}{distance} · {(left == 0 ? "none" : left.ToString())} left", "HIT");
+                // (In a front line nobody's out for good: they go back behind their barrier.)
+                string then = _sim.Match?.FrontLine is not null ? "sent back" : $"{(left == 0 ? "none" : left.ToString())} left";
+                _markers.Show(HitMarkKind.Out, $"{victim.Name} · {part}{distance} · {then}", "HIT");
             }
         }
     }
@@ -755,6 +789,7 @@ public partial class Hud : CanvasLayer, ISimEventListener
         bool touch = _touchPlace is not null;
         _warning.Text = !m.Air.CanFire ? (round ? "TANK EMPTY - find an air tank" : touch ? "TANK EMPTY" : "TANK EMPTY - F6 to reset gear")
             : m.Paint.Loader == 0 ? (m.Paint.PodsRemaining > 0 ? (!touch ? "LOADER EMPTY - press R to refill" : m.Refill.Active ? string.Empty : "LOADER EMPTY - tap RELOAD")
+                : m.Paint.AllInLoader ? "OUT OF PAINT - back behind your barrier"
                 : round ? "OUT OF PAINT - find a pod" : touch ? "OUT OF PAINT" : "OUT OF PAINT - F6 to reset gear")
             : m.Air.BelowRegulator ? "LOW AIR - velocity dropping"
             // Compact, the stick's own ring says you're sprinting; the line would come and go with every dash.

@@ -45,6 +45,7 @@ public partial class MenuBackdrop : Node3D
         }
 
         GraphicsPresetDef preset = view.Graphics.Effective(settings.GraphicsPreset, settings.Graphics);
+        LightingDef light = view.LightingAt(level.Id, PresentationDef.MenuPlace);
         var environment = new WorldEnvironment { Name = "WorldEnvironment", Environment = new Godot.Environment() };
         var sun = new DirectionalLight3D { Name = "Sun", ShadowEnabled = true };
         var collision = new CollisionWorld();
@@ -57,8 +58,10 @@ public partial class MenuBackdrop : Node3D
             {
                 watch.Start();
                 AddChild(world);
-                world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods);
+                world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods, view.TerrainView, view.GroundEdges, light.Rooms);
+                world.ApplyPreset(preset);
                 level.BuildCollision(collision);
+                world.Materials.DressInflatables(view.Inflatables);
             },
             () =>
             {
@@ -67,7 +70,7 @@ public partial class MenuBackdrop : Node3D
                 paths.Plan(level, collision, view.WornPaths);
                 var weeds = new WeedField { Name = "Weeds", Wind = view.GroundWind };
                 AddChild(weeds);
-                weeds.Build(level, collision, view.Weeds, paths.Clear);
+                weeds.Build(level, collision, view.Weeds, view.Turf, paths.Clear);
                 paths.Draw(level, collision, view.WornPaths);
                 weeds.ApplyPreset(preset);
                 var cracks = new Cracks { Name = "Cracks" };
@@ -127,8 +130,8 @@ public partial class MenuBackdrop : Node3D
             {
                 AddChild(environment);
                 AddChild(sun);
-                Atmosphere.ApplyLighting(environment, sun, view.Lighting);
-                Atmosphere.ApplyPreset(environment, sun, GetViewport(), preset);
+                Atmosphere.ApplyLighting(environment, sun, light);
+                Atmosphere.ApplyPreset(environment, sun, GetViewport(), preset, view.Graphics.CornerShading);
                 Atmosphere.ApplyRenderScale(GetViewport(), settings.RenderScale, view.Graphics);
                 _camera = new Camera3D { Name = "Camera", Fov = _def.Fov_deg, Near = 0.1f, Far = view.Camera.FarClip_m };
                 AddChild(_camera);

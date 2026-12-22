@@ -16,6 +16,7 @@ public class AnimationDataTests
         "idle", "crouch_idle", "sprint_f", "lean_l", "lean_r", "refill", "hit", "hands_up",
         "walk_f", "walk_r", "walk_b", "walk_l", "jog_f", "jog_r", "jog_b", "jog_l",
         "run_f", "run_r", "run_b", "run_l", "crouch_f", "crouch_r", "crouch_b", "crouch_l",
+        "sit_drive", "sit_ride", "air", "land", "slide",
     };
 
     private static string Presentation => TestData.Source.ReadAllText("presentation.jsonc");

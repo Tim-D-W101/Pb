@@ -35,10 +35,13 @@ public sealed class WorldFields
     /// <summary>The highest revs sent (rpm), and the fastest a tyre is sent as scrubbing (m/s).</summary>
     private const float MaxRpm = 12000f, MaxSlide = 12f;
 
-    private const int MatchCount = 29;
+    private const int MatchCount = 38;
 
     /// <summary>Where capture the flag's flags start among the round's fields (after the pickups), five fields each.</summary>
     private const int FlagsAt = 19;
+
+    /// <summary>Where a front line's fields start: the countdown, who scored last, then each side's points, hits and hold.</summary>
+    private const int FrontAt = 29;
 
     private readonly byte[] _widths;
 
@@ -120,6 +123,16 @@ public sealed class WorldFields
             m[FlagsAt + f * 5 + 3] = 5; // carrier + 1
             m[FlagsAt + f * 5 + 4] = 1; // at home
         }
+
+        m[FrontAt] = 32; // front line: the countdown left (float)
+        m[FrontAt + 1] = 2; // the side that scored last + 1
+        m[FrontAt + 2] = 2; // which sides have someone in the other's start area
+        for (int s = 0; s < 2; s++)
+        {
+            m[FrontAt + 3 + s] = 6; // points
+            m[FrontAt + 5 + s] = 10; // hits
+            m[FrontAt + 7 + s] = 32; // holding (float)
+        }
     }
 
     public int Players { get; }
@@ -149,7 +162,7 @@ public sealed class WorldFields
     {
         for (int i = 0; i < Players; i++)
         {
-            PuppetFields.Capture(sim.Players[i], Grid, Puppet(into, i));
+            PuppetFields.Capture(sim.Players[i], Grid, Puppet(into, i), sim.Match?.FrontLine);
         }
 
         for (int d = 0; d < Doors; d++)
@@ -207,6 +220,20 @@ public sealed class WorldFields
                     Grid.Quantize(flag.Position, out m[FlagsAt + f * 5], out m[FlagsAt + f * 5 + 1], out m[FlagsAt + f * 5 + 2]);
                     m[FlagsAt + f * 5 + 3] = (uint)(flag.Carrier + 1);
                     m[FlagsAt + f * 5 + 4] = flag.AtHome ? 1u : 0;
+                }
+            }
+
+            if (match.FrontLine is { } front)
+            {
+                m[FrontAt] = BitConverter.SingleToUInt32Bits(front.CountdownLeft);
+                m[FrontAt + 1] = (uint)(front.LastScorer + 1);
+                m[FrontAt + 2] = (front.Sides[0].InTheirs ? 1u : 0) | (front.Sides[1].InTheirs ? 2u : 0);
+                for (int s = 0; s < 2; s++)
+                {
+                    FrontLineSide side = front.Sides[s];
+                    m[FrontAt + 3 + s] = (uint)Math.Min(side.Points, 63);
+                    m[FrontAt + 5 + s] = (uint)Math.Min(side.Hits, 1023);
+                    m[FrontAt + 7 + s] = BitConverter.SingleToUInt32Bits(side.Holding);
                 }
             }
         }
@@ -315,6 +342,15 @@ public sealed class WorldFields
             }
 
             match.Objective?.ApplyServerExtra((int)m[17] - 1, m[18] != 0, flags);
+            if (match.FrontLine is { } front)
+            {
+                front.ApplyServer(BitConverter.UInt32BitsToSingle(m[FrontAt]), (int)m[FrontAt + 1] - 1);
+                for (int s = 0; s < 2; s++)
+                {
+                    front.ApplyServer(s, (int)m[FrontAt + 3 + s], (int)m[FrontAt + 5 + s], BitConverter.UInt32BitsToSingle(m[FrontAt + 7 + s]),
+                        (m[FrontAt + 2] & (1u << s)) != 0);
+                }
+            }
         }
 
         PickupSet pickups = sim.Pickups;

@@ -65,7 +65,12 @@ public partial class RefereeCalls : Node, ISimEventListener
         switch (e.Type)
         {
             case SimEventType.MatchPhaseChanged when (MatchPhase)e.Extra == MatchPhase.Live:
-                _oneMinute = _thirty = false;
+                // (A front line goes live again after every point: its clock carries on, and so do the time calls made.)
+                if (_sim.Match is not { FrontLine: not null, Elapsed: > 0f })
+                {
+                    _oneMinute = _thirty = false;
+                }
+
                 _roomPending = null;
                 _roomSaid.Clear();
                 if (_pacing.StartCue == "horn")
@@ -96,7 +101,8 @@ public partial class RefereeCalls : Node, ISimEventListener
                 }
 
                 break;
-            case SimEventType.PlayerEliminated when e.TargetId == _player.Id:
+            // (In a front line you're only sent back: "off the field" would be wrong.)
+            case SimEventType.PlayerEliminated when e.TargetId == _player.Id && _sim.Match?.FrontLine is null:
                 Say(_lines.YoureOut, always: true);
                 break;
             case SimEventType.HoldChanged:
@@ -153,7 +159,9 @@ public partial class RefereeCalls : Node, ISimEventListener
         RoundOutcome.Captured or RoundOutcome.Escorted or RoundOutcome.VipStopped => _lines.Won,
         RoundOutcome.Eliminated or RoundOutcome.CaseLost or RoundOutcome.RoomLost or RoundOutcome.FlagLost or RoundOutcome.VipEscaped
             or RoundOutcome.VipLost => _lines.Lost,
-        RoundOutcome.TimeUp => _lines.TimeUp,
+        RoundOutcome.FrontLineWon => _lines.Won,
+        RoundOutcome.FrontLineLost => _lines.Lost,
+        RoundOutcome.TimeUp or RoundOutcome.FrontLineDrawn => _lines.TimeUp,
         _ => null,
     };
 

@@ -27,10 +27,13 @@ public sealed class PropColliderTemplate
 
     public required Quaternion Rotation { get; init; }
 
-    /// <summary>Box half extents, or (radius, half height, radius) for cylinders.</summary>
+    /// <summary>Box (or wedge) half extents, (radius, half height, radius) for cylinders, (radius, radius, half length) for capsules.</summary>
     public required Vector3 HalfExtents { get; init; }
 
     public required MaterialRef Material { get; init; }
+
+    /// <summary>The kit material's id (what a shape built in code picks its trim by).</summary>
+    public string MaterialId { get; init; } = "";
 
     public required bool Walk { get; init; }
 
@@ -105,6 +108,7 @@ public sealed class KitCatalog
         for (int i = 0; i < materialsDef.Materials.Length; i++)
         {
             MaterialDef m = materialsDef.Materials[i];
+            m.Grain ??= materialsDef.Grain;
             if (!surfaces.TryGet(m.Surface, out SurfaceId surface))
             {
                 materialErrors.Item(nameof(MaterialsDef.Materials), i).Error(nameof(MaterialDef.Surface),
@@ -131,13 +135,23 @@ public sealed class KitCatalog
                 MaterialRef material = ResolveMaterial(byId, item.Item(nameof(PropTypeDef.Colliders), c), nameof(ColliderDef.Material), cd.Material);
                 colliders.Add(new PropColliderTemplate
                 {
-                    Kind = cd.Shape == ColliderShape.Cylinder ? PrimitiveKind.Cylinder : PrimitiveKind.Box,
+                    Kind = cd.Shape switch
+                    {
+                        ColliderShape.Cylinder => PrimitiveKind.Cylinder,
+                        ColliderShape.Wedge => PrimitiveKind.Wedge,
+                        ColliderShape.Capsule => PrimitiveKind.Capsule,
+                        _ => PrimitiveKind.Box,
+                    },
                     Center = Validator.ToVector3(cd.Center_m),
                     Rotation = EulerDegrees(cd.Rotation_deg),
-                    HalfExtents = cd.Shape == ColliderShape.Cylinder
-                        ? new Vector3(cd.Radius_m, cd.Height_m * 0.5f, cd.Radius_m)
-                        : Validator.ToVector3(cd.Size_m) * 0.5f,
+                    HalfExtents = cd.Shape switch
+                    {
+                        ColliderShape.Cylinder => new Vector3(cd.Radius_m, cd.Height_m * 0.5f, cd.Radius_m),
+                        ColliderShape.Capsule => new Vector3(cd.Radius_m, cd.Radius_m, cd.Length_m * 0.5f),
+                        _ => Validator.ToVector3(cd.Size_m) * 0.5f,
+                    },
                     Material = material,
+                    MaterialId = cd.Material,
                     Walk = cd.Walk,
                     Paint = cd.Paint,
                 });
@@ -232,6 +246,21 @@ public sealed class KitCatalog
     private static void CheckBuilding(BuildingDef b, Dictionary<string, KitMaterial> materials, Dictionary<string, PropType> props,
         IReadOnlyDictionary<string, DoorKind> doors, Validator v)
     {
+        // A slab with a ceiling is two: a 2 cm skin on top of the slab that shows from below.
+        void CheckCeiling(string key, string? ceiling, float thickness, string what, Validator scope)
+        {
+            if (ceiling is null)
+            {
+                return;
+            }
+
+            ResolveMaterial(materials, scope, key, ceiling);
+            if ((float.IsNaN(thickness) ? b.SlabThickness_m : thickness) < 0.05f)
+            {
+                scope.Error(key, $"{what} with a ceiling needs to be at least 5 cm thick");
+            }
+        }
+
         ResolveMaterial(materials, v, nameof(BuildingDef.FloorMaterial), b.FloorMaterial);
         if (b.Frames is not null)
         {
@@ -274,27 +303,65 @@ public sealed class KitCatalog
 
         for (int i = 0; b.Floors is not null && i < b.Floors.Length; i++)
         {
-            if (b.Floors[i].Material is { } floorMaterial)
+            SlabDef slab = b.Floors[i];
+            Validator item = v.Item(nameof(BuildingDef.Floors), i);
+            if (slab.Material is { } floorMaterial)
             {
-                ResolveMaterial(materials, v.Item(nameof(BuildingDef.Floors), i), nameof(SlabDef.Material), floorMaterial);
+                ResolveMaterial(materials, item, nameof(SlabDef.Material), floorMaterial);
             }
+
+            CheckCeiling(nameof(SlabDef.CeilingMaterial), slab.CeilingMaterial, slab.Thickness_m, "a floor", item);
         }
 
         if (b.Roof is { } roof)
         {
             Validator scope = v.Scope(nameof(BuildingDef.Roof));
             ResolveMaterial(materials, scope, nameof(RoofDef.Material), roof.Material);
-            if (roof.CeilingMaterial is not null)
-            {
-                ResolveMaterial(materials, scope, nameof(RoofDef.CeilingMaterial), roof.CeilingMaterial);
-                if ((float.IsNaN(roof.Thickness_m) ? b.SlabThickness_m : roof.Thickness_m) < 0.05f)
-                {
-                    scope.Error(nameof(RoofDef.CeilingMaterial), "a roof with a ceiling needs to be at least 5 cm thick");
-                }
-            }
+            CheckCeiling(nameof(RoofDef.CeilingMaterial), roof.CeilingMaterial, roof.Thickness_m, "a roof", scope);
             if (roof.Parapet_m > 0f)
             {
                 ResolveMaterial(materials, scope, nameof(RoofDef.ParapetMaterial), roof.ParapetMaterial ?? roof.Material);
+            }
+
+            if (roof.Pitch is { } pitch)
+            {
+                Validator slopes = scope.Scope(nameof(RoofDef.Pitch));
+                ResolveMaterial(materials, slopes, nameof(PitchDef.Material), pitch.Material);
+                ResolveMaterial(materials, slopes, nameof(PitchDef.Gables), pitch.Gables);
+                if (pitch.Trim is not null)
+                {
+                    ResolveMaterial(materials, slopes, nameof(PitchDef.Trim), pitch.Trim);
+                }
+            }
+        }
+
+        if (b.Trim is { } trim)
+        {
+            Validator scope = v.Scope(nameof(BuildingDef.Trim));
+            foreach ((string key, string? id) in new[]
+            {
+                (nameof(TrimDef.Sills), trim.Sills), (nameof(TrimDef.Lintels), trim.Lintels), (nameof(TrimDef.Doors), trim.Doors),
+                (nameof(TrimDef.Guards), trim.Guards), (nameof(TrimDef.Plinth), trim.Plinth), (nameof(TrimDef.Coping), trim.Coping), (nameof(TrimDef.Fascia), trim.Fascia),
+                (nameof(TrimDef.Flashings), trim.Flashings),
+            })
+            {
+                if (id is not null)
+                {
+                    ResolveMaterial(materials, scope, key, id);
+                }
+            }
+        }
+
+        if (b.RoofPlant is not null)
+        {
+            ResolveMaterial(materials, v.Scope(nameof(BuildingDef.RoofPlant)), nameof(RoofPlantDef.Material), b.RoofPlant.Material);
+        }
+
+        for (int i = 0; i < (b.Markings?.Stencils?.Length ?? 0); i++)
+        {
+            if (b.Markings!.Stencils![i].Board is { } board)
+            {
+                ResolveMaterial(materials, v.Scope(nameof(BuildingDef.Markings)).Item(nameof(MarkingsDef.Stencils), i), nameof(StencilDef.Board), board);
             }
         }
 

@@ -48,7 +48,7 @@
     ]
   },
   "buildings": [
-    { "building": "goods_shed", "position_m": [-48, 0, 62] },
+    { "building": "barn", "position_m": [-48, 0, 62] },
     { "building": "depot_office", "position_m": [12, 0, 70] },
     { "building": "pump_house", "position_m": [34, 0, 88] },
     { "building": "gatehouse", "position_m": [7, 0, 114] },
@@ -419,6 +419,9 @@
     { "id": "camp", "displayName": "The camp", "still": "the camp", "description": "The west of the site: containers, the guardhouse and the camp office in a square of sandbags, Hazel Copse to the south and the west track to the crossroads. You come in at the west gate, where a buggy stands.", "rect_m": [-184, -20, -60, 122], "deadZone_m": [-178, 0, 2], "spawnScale": 0.6 },
     { "id": "scrapyard", "displayName": "The scrapyard", "still": "the scrapyard", "description": "The east of the site: heaps of scrap and wrecks round the old boiler house, the quarry track and the edge of Rookery Wood. You come in at the east gate.", "rect_m": [60, -26, 184, 122], "deadZone_m": [178, 0, -2], "spawnScale": 0.6 }
   ],
+  "frontLine": [
+    { "place": "farm", "rect_m": [-52, 84, 34, 121], "ends": [{ "barrier_m": [[-36, 109.5], [-36, 97.5]], "depth_m": 5.5 }, { "barrier_m": [[24, 97.5], [24, 109.5]], "depth_m": 5.5 }], "props": [{ "prop": "container_green", "position_m": [-36, 0, 103.5], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [-36, 0, 98.45], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [-36, 0, 108.55], "yaw_deg": 90 }, { "prop": "container_blue", "position_m": [24, 0, 103.5], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [24, 0, 98.45], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [24, 0, 108.55], "yaw_deg": 90 }, { "prop": "container_red", "position_m": [-6, 0, 103.5], "yaw_deg": 90 }, { "prop": "pallet_stack_tall", "position_m": [-6, 0, 94], "yaw_deg": 5 }, { "prop": "pallet_stack_tall", "position_m": [-6, 0, 115], "yaw_deg": 0 }, { "prop": "sandbag_wall", "position_m": [-25.5, 0, 91.5], "yaw_deg": 90 }, { "prop": "crate_large", "position_m": [-16, 0, 90], "yaw_deg": 12 }, { "prop": "concrete_barrier", "position_m": [-24, 0, 101.5], "yaw_deg": 90 }, { "prop": "pallet_stack_tall", "position_m": [-15, 0, 98], "yaw_deg": 0 }, { "prop": "cable_reel", "position_m": [-14.5, 0, 107.5], "yaw_deg": 20 }, { "prop": "sandbag_wall", "position_m": [-24, 0, 113.5], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [-14, 0, 113.5], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [13.5, 0, 91.5], "yaw_deg": 90 }, { "prop": "crate_large", "position_m": [4, 0, 90], "yaw_deg": -12 }, { "prop": "concrete_barrier", "position_m": [12, 0, 105.5], "yaw_deg": 90 }, { "prop": "pallet_stack_tall", "position_m": [3, 0, 109], "yaw_deg": 0 }, { "prop": "cable_reel", "position_m": [2.5, 0, 99.5], "yaw_deg": 0 }, { "prop": "sandbag_wall", "position_m": [12, 0, 97.5], "yaw_deg": 90 }, { "prop": "sandbag_wall", "position_m": [3.5, 0, 115.5], "yaw_deg": 90 }] }
+  ],
   "pickups": [
     { "id": "pod_tower", "kind": "pod", "position_m": [32.5, 3.2, -90.6] },
     { "id": "pod_camp", "kind": "pod", "position_m": [-110, 0, 38.5] },
@@ -448,6 +451,6 @@
       { "name": "the west gate", "at_m": [-176, 0, -8] },
       { "name": "the east gate", "at_m": [176, 0, -14] }
     ],
-    "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "goods shed", "pump house"]
+    "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "the barn", "pump house"]
   }
 }

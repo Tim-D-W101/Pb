@@ -29,6 +29,8 @@ namespace Pb.Game.Ui;
 /// can't be told which scene to run, so that's how a build starts a round, or a scripted run, from the command line.
 /// <c>-- --menu-play</c> (with the level's options, say <c>--bot-match</c>) starts the round the level list offers by
 /// its Start button, as a click would: the way a person gets into a round, for CI.
+/// <c>-- --speed-test</c> runs the speed test from its Start button and checks its result and that the frame cap and
+/// v-sync are as they were (<c>SMOKE PASS</c> or <c>FAIL</c>).
 /// </summary>
 public partial class MainMenu : Control
 {
@@ -41,9 +43,11 @@ public partial class MainMenu : Control
     private Control _settingsScreen = null!;
     private Control _others = null!;
     private Control _circuit = null!;
+    private Control _speed = null!;
     private int _tourFrame = -1;
     private int _circuitFrame = -1;
     private TextureRect _backdrop = null!;
+    private TextureRect? _wash;
     private static bool _skippedToLevel;
     private static bool _runtimeLogged;
 
@@ -115,6 +119,7 @@ public partial class MainMenu : Control
             GameSession.Size = last.Size;
             GameSession.TierId = last.Tier;
             GameSession.ObjectiveId = last.Objective.Length > 0 ? last.Objective : null;
+            GameSession.Balls = last.Balls > 0 ? last.Balls : null;
         }
 
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -126,14 +131,14 @@ public partial class MainMenu : Control
             !(Args.Has("--level") && !_skippedToLevel) &&
             _view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics).MenuBackdrop)
         {
-            var shade = new TextureRect
+            _wash = new TextureRect
             {
-                Name = "Shade", Texture = Shade(_view.MenuBackdrop.Shade), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                Name = "Shade", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
             };
-            shade.SetAnchorsPreset(LayoutPreset.FullRect);
-            AddChild(shade);
-            MoveChild(shade, _backdrop.GetIndex() + 1);
+            _wash.SetAnchorsPreset(LayoutPreset.FullRect);
+            AddChild(_wash);
+            MoveChild(_wash, _backdrop.GetIndex() + 1);
             var scene = new MenuBackdrop { Name = "Backdrop3D" };
             AddChild(scene);
             scene.Shown += () => CreateTween().TweenProperty(_backdrop, "modulate:a", 0f, 1.2);
@@ -146,7 +151,8 @@ public partial class MainMenu : Control
         _settingsScreen = SettingsScreen();
         _others = OthersScreen();
         _circuit = MakeCircuit(GameSession.StopId is null || GameSession.JourneySolo);
-        foreach (Control screen in new[] { _title, _levels, _settingsScreen, _others, _circuit })
+        _speed = SpeedScreen();
+        foreach (Control screen in new[] { _title, _levels, _settingsScreen, _others, _circuit, _speed })
         {
             AddChild(screen);
         }
@@ -160,6 +166,10 @@ public partial class MainMenu : Control
         {
             Open(_circuit);
         }
+        else if (GameSession.ReturnTo == "speed")
+        {
+            Open(_speed);
+        }
         else
         {
             Open(_title);
@@ -170,6 +180,10 @@ public partial class MainMenu : Control
         if (Args.Has("--smoke-test"))
         {
             SmokeTest();
+        }
+        else if (Args.Has("--speed-test"))
+        {
+            CheckSpeedTest();
         }
         else if (Args.Has("--circuit-smoke"))
         {
@@ -204,7 +218,7 @@ public partial class MainMenu : Control
         {
             var demo = new MenuTouchDemo { Name = "MenuTouchDemo" };
             AddChild(demo);
-            demo.Start(_title, () => _levels, _settingsScreen, _others, () => _circuit);
+            demo.Start(_title, () => _levels, _settingsScreen, _others, () => _circuit, _speed);
         }
         else if ((Args.Has("--host") || Args.Has("--join")) && !_skippedToLevel)
         {
@@ -257,7 +271,7 @@ public partial class MainMenu : Control
             return;
         }
 
-        foreach (Control screen in new[] { _levels, _settingsScreen, _others, _circuit })
+        foreach (Control screen in new[] { _levels, _settingsScreen, _others, _circuit, _speed })
         {
             if (screen.Visible && screen.FindChild("Back", recursive: true, owned: false) is Button { Visible: true } back)
             {
@@ -405,9 +419,15 @@ public partial class MainMenu : Control
 
     private void Open(Control screen, Button? focus = null)
     {
-        foreach (Control s in new[] { _title, _levels, _settingsScreen, _others, _circuit })
+        foreach (Control s in new[] { _title, _levels, _settingsScreen, _others, _circuit, _speed })
         {
             s.Visible = s == screen;
+        }
+
+        // The title leaves the place behind it in full light on the right; the others have words all the way across.
+        if (_wash is not null)
+        {
+            _wash.Texture = Wash(_view.MenuBackdrop.Shade, screen == _title ? _view.MenuBackdrop.ShadeRight : _view.MenuBackdrop.ShadeScreens);
         }
 
         // Keyboard and pad navigation start on the first button, not a Back up in the corner (or the one asked for).
@@ -469,6 +489,9 @@ public partial class MainMenu : Control
         buttons.AddChild(others);
         buttons.AddChild(UiKit.Button("Training ground", () => Load(GameSession.RangeScene, new LoadingCard.What("Training ground", "Setting out the targets…", null))));
         buttons.AddChild(UiKit.Button("Settings", () => Open(_settingsScreen)));
+        Button speed = UiKit.Button("Speed test", () => Open(_speed));
+        speed.Name = "SpeedTest";
+        buttons.AddChild(speed);
         buttons.AddChild(UiKit.Button("Quit", () => GetTree().QuitCleanly()));
         // A phone's screen is wide and short: the buttons go beside the title, all of them in sight.
         HBoxContainer? side = null;
@@ -493,7 +516,23 @@ public partial class MainMenu : Control
             GameSession.Notice = null;
         }
 
-        return Screen(side ?? (Control)column, left: true);
+        // Which build this is, small in the bottom corner, on a computer and a phone alike: the two can be seen to match.
+        var whole = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        whole.SetAnchorsPreset(LayoutPreset.FullRect);
+        whole.AddChild(Screen(side ?? (Control)column, left: true));
+        Rect2 safe = TouchUi.SafeArea(GetTree().Root);
+        Vector2 inset = GetTree().Root.GetVisibleRect().Size - safe.End;
+        float corner = TouchUi.Phone ? 10f : 22f;
+        Label build = UiKit.Body(Pb.Game.Net.BuildStamp.Line, TouchUi.Phone ? 13 : 15, UiKit.Dim);
+        build.Name = "BuildLine";
+        build.MouseFilter = MouseFilterEnum.Ignore;
+        build.SetAnchorsPreset(LayoutPreset.BottomRight);
+        build.GrowHorizontal = GrowDirection.Begin;
+        build.GrowVertical = GrowDirection.Begin;
+        build.OffsetLeft = build.OffsetRight = -inset.X - corner;
+        build.OffsetTop = build.OffsetBottom = -inset.Y - corner * 0.7f;
+        whole.AddChild(build);
+        return whole;
     }
 
     /// <summary>
@@ -520,7 +559,9 @@ public partial class MainMenu : Control
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         var holder = new VBoxContainer();
         int shown = Math.Max(0, Array.IndexOf(areas, ShownArea()));
-        column.AddChild(UiKit.ChoiceRow("Area", areas.Select(a => a.DisplayName).ToArray(), shown, k =>
+        // All in one line on a computer, so without a name before them (the title says it): a second line would push the card
+        // below off the screen.
+        column.AddChild(UiKit.ChoiceRow(TouchUi.Phone ? "Area" : "", areas.Select(a => a.DisplayName).ToArray(), shown, k =>
         {
             foreach (Node child in holder.GetChildren())
             {
@@ -529,7 +570,7 @@ public partial class MainMenu : Control
             }
 
             holder.AddChild(AreaCard(areas[k]));
-        }, "Area_", buttonWidth: 200, wrap: true));
+        }, "Area_", buttonWidth: TouchUi.Phone ? 200 : 170, wrap: true));
         holder.AddChild(AreaCard(areas[shown]));
         column.AddChild(holder);
         return Screen(column, left: true);
@@ -579,24 +620,27 @@ public partial class MainMenu : Control
 
     /// <summary>
     /// Where in the area (left), then the mode, size, objective and difficulty (right), with what each means, your
-    /// record and Start: last round's choices, else the whole area, the first mode at its default size, eliminate, on
-    /// Normal. Picking a mode offers its sizes; picking a place offers the objectives it has room for (none in
+    /// record and Start: last round's choices, else one of a big area's smaller places (levels/areas.jsonc "firstPlace"),
+    /// the first mode at its default size, eliminate, on Normal. Picking a mode offers its sizes; picking a place offers the objectives it has room for (none in
     /// free-for-all, which is always last one standing).
     /// </summary>
     private void AddRoundChoices(VBoxContainer card, AreaEntryDef entry, LevelLayout level)
     {
         TierDef[] tiers = entry.Tiers;
-        IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
+        IReadOnlyList<GameMode> modes = ModesFor(level);
+        FrontLineRules front = _data.Config.Rules.FrontLine;
+        int balls = front.BallsFor(GameSession.Balls ?? 0);
         bool again = GameSession.LevelId == entry.Id;
         IReadOnlyList<PlaceSpec> places = level.Places;
-        int placeIndex = Math.Max(0, again ? places.ToList().FindIndex(p => p.Id == GameSession.PlaceId) : 0);
+        int placeIndex = Math.Max(0, places.ToList().FindIndex(p => p.Id == (again ? GameSession.PlaceId : _data.FirstPlace(entry).Id)));
         PlaceSpec place = places[placeIndex];
-        int modeIndex = Math.Max(0, again ? modes.ToList().FindIndex(m => m.Id == GameSession.ModeId) : 0);
+        int modeIndex = Math.Max(0, modes.ToList().FindIndex(m => m.Id == (again ? GameSession.ModeId : entry.FirstMode)));
         GameMode mode = modes[modeIndex];
         int size = again && GameSession.Size is { } last && mode.Sizes.Contains(last) ? last : mode.DefaultSize;
         // The objectives the place has room for and the mode plays (capture the flag and the VIP: two teams).
         ObjectiveChoice[] Offered(PlaceSpec p) =>
-            _data.Config.Rules.Objectives.Kinds.Where(k => level.ForPlace(p).Objectives.Offers(k.Kind) && k.PlayableIn(mode.Kind)).ToArray();
+            mode.IsFrontLine ? new[] { _data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)! }
+                : _data.Config.Rules.Objectives.Kinds.Where(k => level.ForPlace(p).Objectives.Offers(k.Kind) && k.PlayableIn(mode.Kind)).ToArray();
         ObjectiveChoice[] objectives = Offered(place);
         ObjectiveChoice objective = objectives.FirstOrDefault(o => again && RecordBook.IdOf(o.Kind) == GameSession.ObjectiveId) ?? objectives[0];
         int tierIndex = Array.FindIndex(tiers, t => again && t.Id == GameSession.TierId);
@@ -675,6 +719,21 @@ public partial class MainMenu : Control
             int selected = Math.Max(0, mode.Sizes.ToList().IndexOf(size));
             sizes.AddChild(UiKit.ChoiceRow(mode.Kind == MatchModeKind.Solo ? "Opponents" : "Players", labels, selected,
                 k => size = mode.Sizes[k], $"Size_{entry.Id}_", buttonWidth: 140));
+            if (mode.IsFrontLine)
+            {
+                sizes.AddChild(UiKit.ChoiceRow("Paintballs", front.Balls.Select(n => $"{n} each").ToArray(), Math.Max(0, front.Balls.ToList().IndexOf(balls)),
+                    k => balls = front.Balls[k], $"Balls_{entry.Id}_", buttonWidth: 140));
+            }
+        }
+
+        // A front line is played where the level has barriers for it: picking the mode goes there, and picking anywhere
+        // else goes back to a plain round of teams.
+        void Press(string button)
+        {
+            if (columns.FindChild(button, recursive: true, owned: false) is Button b)
+            {
+                b.ButtonPressed = true;
+            }
         }
 
         where.AddChild(UiKit.ChoiceColumn("WHERE", places.Select(p => p.DisplayName).ToArray(), placeIndex, k =>
@@ -682,6 +741,11 @@ public partial class MainMenu : Control
             place = places[k];
             placeBlurb.Text = place.Description;
             still.Texture = PlaceStills.For(entry.Id, place.Id);
+            if (mode.IsFrontLine && level.FrontLineIn(place.Id) is null)
+            {
+                Press($"Mode_{entry.Id}_{Math.Max(0, modes.ToList().FindIndex(m => m.Kind == MatchModeKind.Teams && !m.IsFrontLine))}");
+            }
+
             ShowObjectives();
             ShowRecord();
         }, $"Place_{entry.Id}_", buttonWidth: 360));
@@ -693,10 +757,15 @@ public partial class MainMenu : Control
             mode = modes[k];
             size = mode.DefaultSize;
             modeBlurb.Text = mode.Description;
+            if (mode.IsFrontLine && level.FrontLineIn(place.Id) is null)
+            {
+                Press($"Place_{entry.Id}_{places.ToList().FindIndex(p => p.Id == level.FrontLines[0].Place.Id)}");
+            }
+
             ShowSizes();
             ShowObjectives();
             ShowRecord();
-        }, $"Mode_{entry.Id}_", buttonWidth: 190));
+        }, $"Mode_{entry.Id}_", buttonWidth: 160));
         how.AddChild(modeBlurb);
         ShowSizes();
         how.AddChild(sizes);
@@ -715,12 +784,15 @@ public partial class MainMenu : Control
         record.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         record.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         finish.AddChild(record);
-        Button start = UiKit.Button("Start", () => Play(entry, place, mode, size, mode.Kind == MatchModeKind.FreeForAll ? objectives[0] : objective, tier), 260);
+        Button start = UiKit.Button("Start", () => Play(entry, place, mode, size, mode.Kind == MatchModeKind.FreeForAll ? objectives[0] : objective, tier, balls), 260);
         start.Name = $"Start_{entry.Id}";
         start.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         finish.AddChild(start);
         how.AddChild(finish);
     }
+
+    /// <summary>The modes an area offers: a front line only where it has one.</summary>
+    private GameMode[] ModesFor(LevelLayout level) => _data.Config.Rules.Modes.Where(m => !m.IsFrontLine || level.OffersFrontLine).ToArray();
 
     private static string TierDetails(TierDef tier) =>
         $"{tier.DisplayName}: {RoundScreens.Clock(tier.TimeLimit_s)} on the clock · you start with {tier.StartPods} spare " +
@@ -740,12 +812,162 @@ public partial class MainMenu : Control
         VBoxContainer column = UiKit.Column(16);
         var menu = new SettingsMenu { Name = "SettingsMenu" };
         // Graphics changes show from the next scene (the backdrop keeps the look it was built with).
-        menu.Build(_settings, _view);
+        menu.Build(_settings, _view, speedTest: () => Open(_speed));
         column.AddChild(menu);
         Button back = UiKit.Button("Back", () => Open(_title), 200);
         back.Name = "Back";
         column.AddChild(back);
         return Screen(UiKit.Panel(column, TouchUi.Room(940f)), left: false);
+    }
+
+    /// <summary>The speed test: what it does and its Start, or the last one's result.</summary>
+    private Control SpeedScreen()
+    {
+        SpeedTestDef def;
+        try
+        {
+            def = Jsonc.Load<SpeedTestDef>(new GodotDataSource(), SpeedTestDef.File);
+        }
+        catch (DataException ex)
+        {
+            GD.PushError(ex.Message);
+            return Screen(UiKit.Panel(UiKit.Body(ex.Message, 18, UiKit.Bad, wrap: true), TouchUi.Room(900f)), left: false);
+        }
+
+        var screen = new SpeedTestScreen { Name = "SpeedTestScreen" };
+        screen.Build(def, _settings, start: () =>
+        {
+            GameSession.SpeedTest = true;
+            Load(GameSession.LevelScene, SpeedTest.Loading(_data.Areas.Areas.First(a => a.Id == def.Level)));
+        }, back: () => Open(_title), changed: RenewSettings);
+        return Screen(UiKit.Panel(screen, TouchUi.Room(900f)), left: false);
+    }
+
+    /// <summary>The settings built afresh, showing what the speed test's result has changed.</summary>
+    private void RenewSettings()
+    {
+        int index = _settingsScreen.GetIndex();
+        RemoveChild(_settingsScreen);
+        _settingsScreen.QueueFree();
+        _settingsScreen = SettingsScreen();
+        _settingsScreen.Visible = false;
+        AddChild(_settingsScreen);
+        MoveChild(_settingsScreen, index);
+    }
+
+    /// <summary><c>--speed-test</c>: from its Start button to its result, then what's on the card, what its buttons do, and the cap and v-sync.</summary>
+    private async void CheckSpeedTest()
+    {
+        if (!_skippedToLevel)
+        {
+            _skippedToLevel = true;
+            // (A few frames on the title first, for a film of the build's line; then the test's own screen.)
+            for (int i = 0; i < 4; i++)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+
+            Open(_speed);
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            StepShots.Take(this, "--speed-shots", 20, "before");
+            if (_speed.FindChild("Start", recursive: true, owned: false) is Button start)
+            {
+                start.EmitSignal(BaseButton.SignalName.Pressed);
+            }
+            else
+            {
+                GD.Print("SMOKE FAIL speed test: no Start button");
+                GetTree().QuitCleanly(1);
+            }
+
+            return;
+        }
+
+        for (int i = 0; i < 12; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        StepShots.Take(this, "--speed-shots", 21, "result");
+        var problems = new List<string>();
+        if (SpeedTest.Last is not { } report)
+        {
+            problems.Add("no result");
+        }
+        else
+        {
+            if (!_speed.Visible || _speed.FindChild("Verdict", recursive: true, owned: false) is not Label { Text.Length: > 0 })
+            {
+                problems.Add("its result isn't on the screen");
+            }
+
+            if (report.Numbers.Frames < 20 || report.Numbers.Average_fps <= 0f || report.Numbers.Fight_fps <= 0f || report.Numbers.Fly_fps <= 0f)
+            {
+                problems.Add($"too little measured ({report.Numbers})");
+            }
+
+            if (!report.Text().Contains(Pb.Game.Net.BuildStamp.Line, StringComparison.Ordinal))
+            {
+                problems.Add("the copied text doesn't say which build");
+            }
+
+            if (report.Change is not null && _speed.FindChild("Apply", recursive: true, owned: false) is not Button)
+            {
+                problems.Add("no button for what it suggests");
+            }
+
+            if (_speed.FindChild("Copy", recursive: true, owned: false) is not Button copy)
+            {
+                problems.Add("no Copy button");
+            }
+            else if (DisplayServer.GetName() != "headless")
+            {
+                copy.EmitSignal(BaseButton.SignalName.Pressed);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (DisplayServer.ClipboardGet().ReplaceLineEndings("\n") != report.Text())
+                {
+                    problems.Add("Copy didn't put the result on the clipboard");
+                }
+            }
+        }
+
+        (int balls, int outs) = SpeedTest.LastFight;
+        if (balls < 100 || outs > 0)
+        {
+            problems.Add($"the fight had {balls} balls and {outs} people put out");
+        }
+
+        if (Engine.MaxFps != _settings.FrameCap)
+        {
+            problems.Add($"the frame cap was left at {Engine.MaxFps}, not {_settings.FrameCap}");
+        }
+
+        if (DisplayServer.GetName() != "headless" && (DisplayServer.WindowGetVsyncMode() == DisplayServer.VSyncMode.Disabled) == _settings.Vsync)
+        {
+            problems.Add($"v-sync was left {DisplayServer.WindowGetVsyncMode()}");
+        }
+
+        if (OffTheScreen(_speed) is { } off)
+        {
+            problems.Add(off);
+        }
+
+        if (_speed.FindChild("Back", recursive: true, owned: false) is not Button last || last.GetGlobalRect().End.Y > _speed.GetViewportRect().Size.Y)
+        {
+            problems.Add("its buttons are below the screen");
+        }
+
+        GD.Print(problems.Count == 0 ? $"SMOKE PASS speed test: {SpeedTest.Last!.Verdict} ({balls} balls)" : $"SMOKE FAIL speed test: {string.Join("; ", problems)}");
+        GetTree().QuitCleanly(problems.Count == 0 ? 0 : 1);
+    }
+
+    /// <summary>A button of <paramref name="screen"/> past the screen's sides (a page scrolls up and down, never across), or null.</summary>
+    private static string? OffTheScreen(Control screen)
+    {
+        float right = screen.GetViewportRect().Size.X + 1f;
+        Button? off = screen.FindChildren("*", nameof(Button), owned: false).OfType<Button>()
+            .FirstOrDefault(b => b.IsVisibleInTree() && (b.GetGlobalRect().Position.X < -1f || b.GetGlobalRect().End.X > right));
+        return off is null ? null : $"{off.Text} is off the screen";
     }
 
     private Control MakeCircuit(bool solo)
@@ -812,7 +1034,7 @@ public partial class MainMenu : Control
         Load(GameSession.LevelScene, LoadingCard.What.Of(round.Entry, round.Place, CircuitLaunch.Line(round)));
     }
 
-    private void Play(AreaEntryDef entry, PlaceSpec place, GameMode mode, int size, ObjectiveChoice objective, TierDef tier)
+    private void Play(AreaEntryDef entry, PlaceSpec place, GameMode mode, int size, ObjectiveChoice objective, TierDef tier, int balls)
     {
         // Free play is not a circuit round, even if the last one was.
         GameSession.StopId = null;
@@ -823,9 +1045,11 @@ public partial class MainMenu : Control
         GameSession.Size = size;
         GameSession.TierId = tier.Id;
         GameSession.ObjectiveId = objectiveId;
-        _records.Remember(entry.Id, place.Id, mode.Id, size, tier.Id, objectiveId);
+        GameSession.Balls = balls;
+        _records.Remember(entry.Id, place.Id, mode.Id, size, tier.Id, objectiveId, balls);
         Profile.Save(_records);
-        string what = objective.Kind == ObjectiveKind.Eliminate || mode.Kind == MatchModeKind.FreeForAll ? "" : $" · {objective.DisplayName}";
+        string what = mode.IsFrontLine ? $" · {balls} paintballs each"
+            : objective.Kind == ObjectiveKind.Eliminate || mode.Kind == MatchModeKind.FreeForAll ? "" : $" · {objective.DisplayName}";
         Load(GameSession.LevelScene, LoadingCard.What.Of(entry, place, $"{mode.DisplayName} · {ModeText.Size(mode, size)}{what} · {tier.DisplayName}"));
     }
 
@@ -838,7 +1062,7 @@ public partial class MainMenu : Control
     private async void Load(string scene, LoadingCard.What what)
     {
         // The card stands alone, and nothing under it takes a second click.
-        foreach (Control s in new[] { _title, _levels, _settingsScreen, _circuit, _others })
+        foreach (Control s in new[] { _title, _levels, _settingsScreen, _circuit, _others, _speed })
         {
             s.Visible = false;
         }
@@ -905,12 +1129,12 @@ public partial class MainMenu : Control
         return margin;
     }
 
-    /// <summary>A wash over the level behind the menu: darkest on the left, where the panels sit.</summary>
-    private static GradientTexture2D Shade(float shade)
+    /// <summary>A wash over the level behind the menu: as dark as <paramref name="shade"/> on the left, where the panels sit.</summary>
+    private static GradientTexture2D Wash(float shade, float right)
     {
         var gradient = new Gradient();
         gradient.SetColor(0, new Color(0.05f, 0.05f, 0.06f, shade));
-        gradient.SetColor(1, new Color(0.05f, 0.05f, 0.06f, shade * 0.25f));
+        gradient.SetColor(1, new Color(0.05f, 0.05f, 0.06f, right));
         return new GradientTexture2D
         {
             Gradient = gradient, FillFrom = new Vector2(0.15f, 0f), FillTo = new Vector2(0.85f, 0f), Width = 256, Height = 16,
@@ -928,7 +1152,6 @@ public partial class MainMenu : Control
 
         await CheckCircuit(problems);
 
-        IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         if (areas.Length != _data.Areas.Areas.Length)
         {
@@ -941,6 +1164,7 @@ public partial class MainMenu : Control
             // Every area is open: picking it shows its card, with all its places and the round choices.
             AreaEntryDef entry = areas[a];
             LevelLayout level = _data.Levels[entry.Id];
+            IReadOnlyList<GameMode> modes = ModesFor(level);
             if (_levels.FindChild($"Area_{a}", recursive: true, owned: false) is not Button areaButton)
             {
                 problems.Add($"{entry.Id}: no button to pick it");
@@ -979,8 +1203,8 @@ public partial class MainMenu : Control
 
                 for (int m = 0; m < modes.Count; m++)
                 {
-                    int objectives = _data.Config.Rules.Objectives.Kinds.Count(k => level.ForPlace(level.Places[p]).Objectives.Offers(k.Kind) &&
-                                                                                    k.PlayableIn(modes[m].Kind));
+                    int objectives = modes[m].IsFrontLine ? 0
+                        : _data.Config.Rules.Objectives.Kinds.Count(k => level.ForPlace(level.Places[p]).Objectives.Offers(k.Kind) && k.PlayableIn(modes[m].Kind));
                     buttons.First(b => b.Name == $"Mode_{entry.Id}_{m}").ButtonPressed = true;
                     int offered = _levels.FindChildren($"Size_{entry.Id}_*", nameof(Button), owned: false).Count(b => !b.IsQueuedForDeletion());
                     if (offered != modes[m].Sizes.Count)
@@ -1040,6 +1264,25 @@ public partial class MainMenu : Control
             problems.Add($"Play with others is {tall:0} px too tall for the screen");
         }
 
+        // The title with all its buttons, which build this is, and the speed test.
+        Open(_title);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (Overflow(_title) is > 0.5f and var high)
+        {
+            problems.Add($"the title is {high:0} px too tall for the screen");
+        }
+
+        if (_title.FindChild("BuildLine", recursive: true, owned: false) is not Label { Text.Length: > 0 })
+        {
+            problems.Add("the title doesn't say which build this is");
+        }
+
+        if (_speed.FindChild("Start", recursive: true, owned: false) is not Button ||
+            _settingsScreen.FindChild("SpeedTest", recursive: true, owned: false) is not Button)
+        {
+            problems.Add("no speed test, or no way to it from the settings");
+        }
+
         // Each area's card fits on a 1600 × 900 screen, Start and all, whichever place is picked: measured once laid out.
         ShowLevels();
         for (int a = 0; a < areas.Length; a++)
@@ -1068,7 +1311,7 @@ public partial class MainMenu : Control
 
         bool ok = areas.Length >= 1 && problems.Count == 0;
         GD.Print($"SMOKE {(ok ? "PASS" : "FAIL")}: menu shows {areas.Length} area{(areas.Length == 1 ? "" : "s")} with {places} places to play, all open, each card on one screen, " +
-                 $"{modes.Count} modes with their sizes, objectives and the difficulty tiers, {settingsNote}, Play with others, " +
+                 $"{_data.Config.Rules.Modes.Count} modes with their sizes, objectives and the difficulty tiers, {settingsNote}, Play with others, " +
                  $"and the circuit's {_data.Journey.Stops.Count} stops" +
                  $"{(problems.Count > 0 ? ": " + string.Join("; ", problems) : "")}");
         GetTree().QuitCleanly(ok ? 0 : 1);

@@ -1,14 +1,15 @@
+using System;
 using Godot;
 using Pb.Game.Core;
 
 namespace Pb.Game.World;
 
 /// <summary>
-/// Rings of distant tree lines round a place (presentation.jsonc "horizon"): jagged silhouettes
-/// broken by open country, with a few buildings far off among them (chimneys, sheds, a gasholder,
-/// flats), smoke drifting off the chimneys marked to smoke. They're lit like the ground (normals up)
-/// so they don't flash where the sun faces them, and fog does the rest. Used by the compound levels
-/// and the training ground.
+/// The country round a place (presentation.jsonc "horizon"): fields and woods rising into low hills, and rings of distant
+/// tree lines standing on them, broken by open country, from a picture of a wood's edge (tools/art/foliage.py; jagged
+/// silhouettes without it); with a few buildings far off among them (chimneys, sheds, a gasholder, flats), smoke drifting
+/// off the chimneys marked to smoke. They're lit like the ground (normals up) so they don't flash where the sun faces them,
+/// and fog does the rest. Used by the compound levels and the training ground.
 /// </summary>
 public static class Horizon
 {
@@ -23,7 +24,25 @@ public static class Horizon
         };
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
+        Texture2D? picture = ArtFiles.Load<Texture2D>(horizon.Picture);
+        var trees = new SurfaceTool();
+        trees.Begin(Mesh.PrimitiveType.Triangles);
         Color baseColor = Color.FromHtml(horizon.Color);
+
+        // How high the country has risen at a point.
+        HillsDef? hills = horizon.Hills;
+        float Rise(Vector3 p)
+        {
+            if (hills is null)
+            {
+                return 0f;
+            }
+
+            float d = new Vector2(p.X - center.X, p.Z - center.Z).Length();
+            float t = Mathf.Clamp((d - hills.From_m) / (hills.To_m - hills.From_m), 0f, 1f);
+            float roll = 0.5f + 0.5f * noise.GetNoise3D(p.X * 100f / hills.Size_m, p.Z * 100f / hills.Size_m, 311f);
+            return Mathf.Pow(t, 0.7f) * Mathf.Lerp(hills.Height_m[0], hills.Height_m[1], Mathf.Clamp(roll * 1.3f - 0.15f, 0f, 1f));
+        }
 
         for (int r = 0; r < horizon.Rings.Length; r++)
         {
@@ -42,6 +61,12 @@ public static class Horizon
                 return edge * Mathf.Lerp(ring.MinHeight_m, ring.MaxHeight_m, tall);
             }
 
+            if (picture is not null)
+            {
+                TreeLine(trees, ring, picture, noise, layer, At, segments, Rise);
+                continue;
+            }
+
             for (int i = 0; i < segments; i++)
             {
                 Vector3 p0 = At(i), p1 = At(i + 1);
@@ -53,6 +78,8 @@ public static class Horizon
 
                 Color shade = baseColor * (0.85f + 0.2f * (0.5f + 0.5f * noise.GetNoise3D(p0.X * 0.05f, p0.Z * 0.05f, layer + 80f)));
                 shade.A = 1f;
+                p0.Y += Rise(p0);
+                p1.Y += Rise(p1);
                 Vector3 t0 = p0 + Vector3.Up * h0, t1 = p1 + Vector3.Up * h1;
                 Quad(tool, p0, t0, t1, p1, shade);
             }
@@ -61,7 +88,7 @@ public static class Horizon
         Color landmark = Color.FromHtml(horizon.LandmarkColor ?? horizon.Color);
         foreach (LandmarkDef l in horizon.Landmarks ?? System.Array.Empty<LandmarkDef>())
         {
-            Landmark(tool, center, l, landmark);
+            Landmark(tool, center + Vector3.Up * Rise(center + Toward(l) * l.Distance_m), l, landmark);
         }
 
         var rings = new MeshInstance3D
@@ -80,11 +107,119 @@ public static class Horizon
         {
             if (l.Smoke && horizon.Smoke is { } smoke)
             {
-                rings.AddChild(Plume(center, l, smoke));
+                rings.AddChild(Plume(center + Vector3.Up * Rise(center + Toward(l) * l.Distance_m), l, smoke));
             }
         }
 
+        if (picture is not null && horizon.Rings.Length > 0)
+        {
+            var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/treeline.gdshader") };
+            material.SetShaderParameter("picture", picture);
+            rings.AddChild(new MeshInstance3D { Name = "TreeLines", Mesh = trees.Commit(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
+        if (hills is not null)
+        {
+            rings.AddChild(Hills(center, hills, Rise));
+        }
+
         return rings;
+    }
+
+    private static Vector3 Toward(LandmarkDef l) => new(Mathf.Sin(Mathf.DegToRad(l.Bearing_deg)), 0f, -Mathf.Cos(Mathf.DegToRad(l.Bearing_deg)));
+
+    /// <summary>
+    /// A ring's woods and hedgerows: the picture bent round it, a dozen metres to a face, standing as tall as the ring's trees
+    /// are there and sinking away where there's open country.
+    /// </summary>
+    private static void TreeLine(SurfaceTool tool, HorizonRingDef ring, Texture2D picture, FastNoiseLite noise, float layer, Func<int, Vector3> at, int segments,
+        Func<Vector3, float> rise)
+    {
+        const int Stride = 4;
+        // The picture keeps its shape at the ring's middling height, and goes round a whole number of times.
+        float long_ = (ring.MinHeight_m + ring.MaxHeight_m) * 0.5f * picture.GetWidth() / picture.GetHeight();
+        float repeats = Mathf.Max(1f, Mathf.Round(Mathf.Tau * ring.Radius_m / long_));
+        int faces = segments / Stride;
+        (Vector3 Foot, float Tall, Color Shade) Post(int f)
+        {
+            Vector3 p = at(f % faces * segments / faces);
+            float woods = 0.5f + 0.5f * noise.GetNoise3D(p.X * 0.012f, p.Z * 0.012f, layer);
+            float edge = Mathf.Clamp((woods - ring.Gaps) / 0.06f, 0f, 1f);
+            float tall = edge * Mathf.Lerp(ring.MinHeight_m, ring.MaxHeight_m, Mathf.Clamp(0.35f + 1.3f * (woods - 0.4f), 0f, 1f));
+            float tone = 0.88f + 0.24f * (0.5f + 0.5f * noise.GetNoise3D(p.X * 0.05f, p.Z * 0.05f, layer + 80f));
+            // Its foot a little into the ground.
+            return (p + Vector3.Up * (rise(p) - 0.4f), tall, new Color(tone, tone, tone));
+        }
+
+        for (int f = 0; f < faces; f++)
+        {
+            (Vector3 p0, float h0, Color c0) = Post(f);
+            (Vector3 p1, float h1, Color c1) = Post(f + 1);
+            if (h0 <= 0.5f && h1 <= 0.5f)
+            {
+                continue;
+            }
+
+            float u0 = repeats * f / faces + layer, u1 = repeats * (f + 1) / faces + layer;
+            foreach ((Vector3 p, float u, float v, Color c) in new[]
+                     {
+                         (p0, u0, 1f, c0), (p0 + Vector3.Up * h0, u0, 0f, c0), (p1 + Vector3.Up * h1, u1, 0f, c1),
+                         (p0, u0, 1f, c0), (p1 + Vector3.Up * h1, u1, 0f, c1), (p1, u1, 1f, c1),
+                     })
+            {
+                tool.SetNormal(Vector3.Up);
+                tool.SetColor(c);
+                tool.SetUV(new Vector2(u, v));
+                tool.AddVertex(p);
+            }
+        }
+    }
+
+    /// <summary>The rising country itself: a broad ring of ground, finer near its inner edge.</summary>
+    private static MeshInstance3D Hills(Vector3 center, HillsDef hills, Func<Vector3, float> rise)
+    {
+        const int Around = 120, Out = 16;
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 At(int i, int j)
+        {
+            float a = Mathf.Tau * (i % Around) / Around, t = j / (float)Out;
+            var p = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Mathf.Lerp(hills.From_m, hills.To_m, Mathf.Pow(t, 1.4f));
+            // Its inner edge comes up out of the level ground; its outer one is the skyline.
+            return p + Vector3.Up * (j == 0 ? -0.6f : rise(p));
+        }
+
+        for (int j = 0; j <= Out; j++)
+        {
+            for (int i = 0; i <= Around; i++)
+            {
+                tool.SetSmoothGroup(0);
+                tool.AddVertex(At(i, j));
+            }
+        }
+
+        const int Row = Around + 1;
+        for (int j = 0; j < Out; j++)
+        {
+            for (int i = 0; i < Around; i++)
+            {
+                int a = j * Row + i, b = a + 1, c = a + Row, d = c + 1;
+                foreach (int k in new[] { a, c, d, a, d, b })
+                {
+                    tool.AddIndex(k);
+                }
+            }
+        }
+
+        tool.GenerateNormals();
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/hills.gdshader") };
+        material.SetShaderParameter("field_a", Color.FromHtml(hills.FieldColors[0]));
+        material.SetShaderParameter("field_b", Color.FromHtml(hills.FieldColors[1]));
+        material.SetShaderParameter("field_c", Color.FromHtml(hills.FieldColors[2]));
+        material.SetShaderParameter("woods", Color.FromHtml(hills.WoodColor));
+        material.SetShaderParameter("field_size", hills.Fields_m);
+        material.SetShaderParameter("wood_share", hills.Woods);
+        return new MeshInstance3D { Name = "Hills", Mesh = tool.Commit(), MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }
 
     /// <summary>

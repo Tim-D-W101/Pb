@@ -1,30 +1,34 @@
 #!/usr/bin/env bash
 # Exports the ready-to-run Windows build: unzip, double-click Play.bat (or Pb.exe), no Godot or .NET
-# needed (the .NET runtime is bundled). Play.bat keeps the game up to date from the latest test build
-# (tools/package/windows/update.ps1). Needs the Windows export templates for the Godot version
-# (tools/package/fetch-templates.py) and an imported project (tools/ci/import.sh). CI builds this on
-# every run, offers it as the "Pb-windows" artifact and publishes it as the "test-build" release.
+# needed (the .NET runtime is bundled). Play.bat keeps the game up to date (tools/package/windows/update.ps1) from
+# the release this build belongs to, PB_CHANNEL: "test-build" (the default), the newest finished build, which main
+# and version tags publish, or "preview-<number>", a pull request's own. It's written into the manifest ("channel").
+# Needs the Windows export templates for the Godot version (tools/package/fetch-templates.py) and an imported
+# project (tools/ci/import.sh). CI builds this on every run, offers it as the "Pb-windows" artifact and publishes it
+# (tools/ci/publish-test-build.sh).
 #   tools/package/windows-build.sh path/to/godot [out-dir] [version]
 # The game lands in <out>/Pb (default out: builds/windows). The art is in packs of its own, one per asset
 # in art/ (tools/package/art-packs.sh), so code and data changes don't make anyone download it again, and
 # new art costs just its own packs. A fresh import doesn't give byte-identical files, so with
-# PB_RELEASE_URL set (CI sets it to the test-build release) a published pack is reused as it is while its
-# asset hasn't changed (the "pack" stamps in the manifest).
+# PB_RELEASE_URL set (CI sets it to the test-build release, and a pull request's own preview before that) a
+# published pack is reused as it is while its asset hasn't changed (the "pack" stamps in the manifest).
 # <out>/release gets what the release offers: Pb-windows.zip (the whole game), each of the game's own
 # files on its own (what Play.bat downloads, only those that changed), Pb-update.zip (all of the game's
-# own files, for launchers from before per-file updates) and manifest.txt (version, date, engine stamp,
+# own files, for launchers from before per-file updates) and manifest.txt (version, date, channel, engine stamp,
 # the art packs' stamps, and each game file's SHA-256 and size).
 set -euo pipefail
 godot="${1:?path to the Godot .NET binary}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$(mkdir -p "${2:-$root/builds/windows}" && cd "${2:-$root/builds/windows}" && pwd)"
 version="${3:-$(git -C "$root" rev-parse --short HEAD)}"
+channel="${PB_CHANNEL:-test-build}"
+[[ "$channel" =~ ^(test-build|preview-[0-9]+)$ ]] || { echo "::error::PB_CHANNEL is '$channel', not test-build or preview-<number>"; exit 1; }
 rm -rf "$out/Pb" "$out/release"
 mkdir -p "$out/Pb" "$out/release"
 
 # The build's stamp goes in its pack (res://build.txt): only copies with the same stamp and data play together.
 # Run from the source, the game has none and calls itself "dev".
-printf '%s\n' "$version" > "$root/game/build.txt"
+"$root/tools/package/build-stamp.sh" "$version" > "$root/game/build.txt"
 trap 'rm -f "$root/game/build.txt"' EXIT
 
 log="$(mktemp)"
@@ -72,7 +76,7 @@ done
 engine="$(cd "$out/Pb" && find . -type f | sed 's|^\./||' | grep -vxF -f <(printf '%s\n' "${game_files[@]}" manifest.txt) \
   | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)"
 {
-  printf 'version=%s\ndate=%s\nengine=%s\n' "$version" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$engine"
+  printf 'version=%s\ndate=%s\nchannel=%s\nengine=%s\n' "$version" "$(date -u '+%Y-%m-%d %H:%M UTC')" "$channel" "$engine"
   cat "$stamps"
   for f in "${game_files[@]}"; do
     printf 'file=%s %s %s\n' "$(sha256sum "$out/Pb/$f" | cut -d' ' -f1)" "$(stat -c %s "$out/Pb/$f")" "$f"
@@ -87,5 +91,5 @@ done
 (cd "$out/Pb" && zip -q -9 -X ../release/Pb-update.zip "${game_files[@]}" manifest.txt)
 code_kb=$(( ($(stat -c %s "$out/Pb/Pb.pck") + $(stat -c %s "$out/Pb/data_Pb_windows_x86_64/Pb.dll") + $(stat -c %s "$out/Pb/data_Pb_windows_x86_64/Pb.Sim.dll") \
   + $(stat -c %s "$out/Pb/data_Pb_windows_x86_64/Pb.Net.dll")) / 1024 ))
-echo "Windows build $version: $out/Pb ($(du -sh "$out/Pb" | cut -f1)); whole game $(du -h "$out/release/Pb-windows.zip" | cut -f1)," \
+echo "Windows build $version ($channel): $out/Pb ($(du -sh "$out/Pb" | cut -f1)); whole game $(du -h "$out/release/Pb-windows.zip" | cut -f1)," \
   "${#art_packs[@]} art packs $(du -sh "$out/Pb/art" | cut -f1), a code and data update about ${code_kb} KB"

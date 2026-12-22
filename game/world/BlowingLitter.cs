@@ -62,6 +62,11 @@ public partial class BlowingLitter : Node3D
 
         _pieces.Clear();
         _multimesh = null;
+        if (level.Field is not null)
+        {
+            return; // a pitch is picked clean, and nothing blows in through its nets
+        }
+
         _survey = new GroundSurvey(level, world);
         _world = world;
         _def = def;

@@ -51,7 +51,7 @@ public sealed class ServerConfig
             RotationDef r = def.Rotation[i];
             rotation[i] = RoundChoices.Fit(data, new LobbyChoices
             {
-                LevelId = r.Level, PlaceId = r.Place, ModeId = r.Mode, Size = r.Size, ObjectiveId = r.Objective, TierId = r.Tier, Vote = def.Vote,
+                LevelId = r.Level, PlaceId = r.Place, ModeId = r.Mode, Size = r.Size, Balls = r.Balls, ObjectiveId = r.Objective, TierId = r.Tier, Vote = def.Vote,
             });
             warnings.AddRange(Unfitted(i + 1, r, rotation[i]));
         }
@@ -66,22 +66,33 @@ public sealed class ServerConfig
     /// <summary>What round <paramref name="n"/> of the rotation asked for that it doesn't get (a misspelt id, a size too big).</summary>
     private static IEnumerable<string> Unfitted(int n, RotationDef asked, LobbyChoices played)
     {
+        bool front = played.Balls > 0; // (only a front line has a number of paintballs)
         if (asked.Level != played.LevelId)
         {
             yield return $"round {n}: there's no area \"{asked.Level}\", so it's {played.LevelId}";
         }
-        else if (asked.Place is { Length: > 0 } place && place != "whole" && place != played.PlaceId)
+        else if (front && (asked.Place is { Length: > 0 } wanted ? wanted : "whole") != (played.PlaceId ?? "whole"))
+        {
+            // The place is there, but only some are set out with two barriers.
+            yield return $"round {n}: {asked.Level}'s {(asked.Place is { Length: > 0 } and not "whole" ? $"\"{asked.Place}\"" : "whole area")} isn't set out for a front line, so it's played at \"{played.PlaceId ?? "whole"}\"";
+        }
+        else if (!front && asked.Place is { Length: > 0 } place && place != "whole" && place != played.PlaceId)
         {
             yield return $"round {n}: {asked.Level} has no place \"{place}\", so it's the whole area";
         }
 
         if (asked.Mode != played.ModeId)
         {
-            yield return $"round {n}: there's no mode \"{asked.Mode}\", so it's {played.ModeId}";
+            yield return $"round {n}: \"{asked.Mode}\" isn't a mode, or can't be played there, so it's {played.ModeId}";
         }
         else if (asked.Size != played.Size)
         {
             yield return $"round {n}: size {asked.Size} doesn't fit ten players, so it's {played.Size}";
+        }
+
+        if (front && asked.Balls > 0 && asked.Balls != played.Balls)
+        {
+            yield return $"round {n}: a front line isn't played with {asked.Balls} paintballs each, so it's {played.Balls}";
         }
 
         if (asked.Objective != played.ObjectiveId)

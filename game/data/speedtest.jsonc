@@ -1,0 +1,71 @@
+// The speed test (Phase 8; the main menu's Speed test, and Settings, Video): about a minute on one place that never
+// changes, drawn at the player's own settings with the frame cap and v-sync lifted, then what it measured in words.
+//   -- --speed-test on the main scene runs it from its button to its result and checks both.
+{
+  // Where: the biggest, heaviest place, the whole of it, with a full round of bots thinking and fighting.
+  "level": "thornwick_woods",
+  "mode": "teams",
+  "size": 5,
+  "tier": "normal",
+
+  // The first settle_s aren't counted (a place compiles its shaders and fills its memory as it's first drawn), nor the
+  // first cut_s after the view changes from the fight to the fly-round.
+  "settle_s": 5,
+  "cut_s": 1,
+
+  // The fight, through your own eyes with the HUD up: both sides stand on their marks in the farmyard and fire at the
+  // gaps between each other, so paint flies past the whole time, nobody's put out, and every computer draws the same.
+  // Marks are [x, z] (m); you and yours look north (yaw 0), they look south.
+  "fight": {
+    "length_s": 25,
+    "you_m": [0.5, 78],
+    "mates_m": [[-7.5, 74], [-3.5, 70.5], [4.5, 70], [8.5, 74.5]],
+    "opponents_m": [[-9, 48], [-4.5, 45.5], [0.5, 47], [5.5, 45], [10, 48.5]],
+    // Each steps from side to side of their mark this far, there and back in this long.
+    "sway_m": 0.7,
+    "sway_s": 3.2,
+    // The trigger: pulled this often in bursts this long, with this long between them.
+    "pulls_hz": 7,
+    "burst_s": 1.1,
+    "rest_s": 0.8,
+    // How high the balls are sent as they pass the other side (m above the ground there).
+    "aim_m": 0.9
+  },
+
+  // The fly-round: these points in order ([x, metres above the ground, z]), smoothly and at one speed, looking along the
+  // way: from the farmyard over the crossroads to the fort, along Blackthorn Wood, the camp, and back by the brook. The
+  // bots carry on with the round below. A test (SpeedTestTests) holds the way clear of everything in the place.
+  "fly": {
+    "length_s": 32,
+    "path_m": [
+      [20, 2.4, 52], [3, 2.6, 38], [0, 2.4, 24], [3, 2.6, 4], [10, 3.0, -18], [9, 4.2, -40], [2, 4.4, -58], [-4, 4.6, -76],
+      [-20, 4.2, -88], [-40, 3.6, -78], [-55, 3.4, -62], [-58, 3.0, -40], [-60, 2.6, -20], [-72, 2.4, -9], [-92, 2.4, -5],
+      [-104, 2.8, 6], [-98, 3.0, 22], [-80, 3.4, 40], [-60, 3.2, 46], [-40, 3.0, 42], [-18, 2.8, 42]
+    ],
+    // How far ahead along the way it looks (m), and how far down (degrees).
+    "lookAhead_m": 9,
+    "lookDown_deg": 3
+  },
+
+  // What it calls smooth: this many frames a second on a computer. A phone is held to its frame cap, or to
+  // phoneBest_fps where that's off.
+  "smooth_fps": 60,
+  "phoneBest_fps": 60,
+  // The slowest 1% of frames may come at this share of that and it's still smooth.
+  "slowestShare": 0.6,
+  // An average this many times the smooth rate, and still a rough slowest 1%: lighter graphics won't cure that (it's
+  // something else holding frames up now and then), so the test says so and leaves the graphics alone.
+  "plenty": 1.5,
+  // A frame counts as a spike when it takes this many times as long as the usual one, and at least this long: what's
+  // seen as a jerk.
+  "spikeTimes": 2.5,
+  "spike_ms": 25,
+  // Within this share of the screen's own refresh rate, the test says the screen held it there (many phones can't draw
+  // faster than their screen shows).
+  "heldWithin": 0.04,
+  // What each graphics preset takes of the one below it in presentation.jsonc's list (2: frames twice as long), by
+  // which the test says how many presets up or down suit: estimates on the careful side, so what it offers holds.
+  // A preset not named here counts as "otherwise".
+  "presetCost": { "low": 1.3, "medium": 1.35, "high": 1.6, "ultra": 3.0 },
+  "presetCostOtherwise": 2.0
+}

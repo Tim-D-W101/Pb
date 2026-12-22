@@ -21,19 +21,21 @@ public partial class MenuTouchDemo : Node
     private Control _title = null!, _settings = null!, _others = null!;
     private Func<Control> _levelSelect = null!;
     private Func<Control> _circuit = null!;
+    private Control _speed = null!;
     private int _at;
     private int _wait;
     private bool _done;
 
     /// <param name="levels">The level select as it is now (it's built afresh each time it's shown).</param>
     /// <param name="circuit">The circuit, likewise rebuilt when it's shown.</param>
-    public void Start(Control title, Func<Control> levels, Control settings, Control others, Func<Control> circuit)
+    public void Start(Control title, Func<Control> levels, Control settings, Control others, Func<Control> circuit, Control speed)
     {
         _title = title;
         _levelSelect = levels;
         _settings = settings;
         _others = others;
         _circuit = circuit;
+        _speed = speed;
         // As on a phone, the screen takes touches (headless and on a computer it says it has none), so pages scroll by drag.
         Input.EmulateTouchFromMouse = true;
         Script();
@@ -121,6 +123,10 @@ public partial class MenuTouchDemo : Node
         Step("tap Play with others", () => TapButton(_title, "Play with others"), () => _others.Visible ? TooWide(_others) : "no Play with others");
         Step("tap your name", () => Tap(Named(_others, "Name")), () => Named(_others, "Name") is LineEdit { } name && name.HasFocus() ? null : "the name box didn't take the tap");
         Step("back button again", Back, () => _title.Visible ? null : "not back on the title");
+        // (Not started: it's a minute of a level.)
+        Step("tap Speed test", () => TapButton(_title, "Speed test"), () => !_speed.Visible ? "no speed test" : TooWide(_speed) ??
+            (Named(_speed, "Start") is { } start && OnScreen(start) ? null : "its Start is off the screen"));
+        Step("back from the speed test", Back, () => _title.Visible ? null : "not back on the title");
     }
 
     private void Step(string name, Action act, Func<string?> check, int frames = 20) => _steps.Add((name, act, check, frames));

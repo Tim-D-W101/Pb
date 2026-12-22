@@ -137,8 +137,8 @@ walls += [railing(1, [[1.9, 1.4], [1.9, 5.725]]), railing(1, [[37.9, 1.4], [37.9
           railing(2, [[4.7, 5.0], [4.7, 1.35], [6.25, 1.35]]), railing(2, [[40.7, 5.0], [40.7, 1.35], [42.25, 1.35]])]
 
 floors = [
-    {"elevation_m": ST, "rect_m": [0, 0, SLAB[1], 14], "holes_m": [[0.15, 1.4, 1.85, 5.725], [36.15, 1.4, 37.85, 5.725], [20.1, 3.4, 22.4, 5.7]], "material": "lino"},
-    {"elevation_m": 2 * ST, "rect_m": [0, 0, SLAB[2], 14], "holes_m": [[4.75, 1.4, 6.25, 5.0], [40.75, 1.4, 42.25, 5.0], [20.1, 3.4, 22.4, 5.7]], "material": "lino"},
+    {"elevation_m": ST, "rect_m": [0, 0, SLAB[1], 14], "holes_m": [[0.15, 1.4, 1.85, 5.725], [36.15, 1.4, 37.85, 5.725], [20.1, 3.4, 22.4, 5.7]], "material": "lino", "ceilingMaterial": "paint_cream"},
+    {"elevation_m": 2 * ST, "rect_m": [0, 0, SLAB[2], 14], "holes_m": [[4.75, 1.4, 6.25, 5.0], [40.75, 1.4, 42.25, 5.0], [20.1, 3.4, 22.4, 5.7]], "material": "lino", "ceilingMaterial": "paint_cream"},
 ]
 stairs = [
     {"start_m": [1.1, 5.0], "yaw_deg": 0, "width_m": 1.4, "run_m": 3.6, "rise_m": ST, "steps": 18, "material": "concrete_floor"},
@@ -178,14 +178,14 @@ props += [P("medical_trolley", 9.0, y1, 1.0), P("medical_trolley", 11.0, y1, 1.2
 props += [P("operating_table", 29, y1, 2.6, 90), P("medical_trolley", 26.2, y1, 1.0), P("medical_trolley", 32.6, y1, 4.6, 15), P("locker_bank", 34.9, y1, 1.2, -90)]  # theatre
 props += beds_along_south(8.4, 27.8, y1)                                                                       # recovery ward
 props += [P("medical_trolley", 30.0, y1, 12.8)]                                                                 # sluice
-props += beds_along_south(32.2, 41.5, y1) + [P("rubble_pile", 44.6, y1, 7.0, 15)]                              # men's ward, and the broken floor
+props += beds_along_south(32.2, 41.5, y1) + [P("rubble_pile", 44.6, y1, 7.0, 15)]                              # the long ward, and the broken floor
 props += [P("crate_large", 2.0, y1, 12.6), P("crate_small", 3.4, y1, 12.8, 20)]                                 # linen room
 # Top floor.
 y2 = 2 * ST
 props += [P("desk", 10.0, y2, 3.6), P("desk", 13.2, y2, 3.6, 180), P("filing_cabinet", 7.6, y2, 0.6, 180), P("locker_bank", 17.5, y2, 0.45, 180)]  # nurses' station
 props += [P("hospital_bed", 24.8, y2, 1.2, 0), P("hospital_bed", 27.8, y2, 1.2, 0), P("hospital_bed", 30.8, y2, 1.2, 0), P("hospital_bed", 33.8, y2, 1.2, 0),
           P("curtain_screen", 26.3, y2, 1.4, 90), P("curtain_screen", 32.3, y2, 1.4, 90)]                      # children's ward
-props += beds_along_south(8.4, 27.8, y2)                                                                       # women's ward
+props += beds_along_south(8.4, 27.8, y2)                                                                       # the upper ward
 props += [P("bench", 30.0, y2, 13.2, 180), P("desk_flipped", 29.6, y2, 10.4, 15)]                              # day room
 props += beds_along_south(32.2, 38.5, y2, curtains=False) + [P("rubble_pile", 40.4, y2, 9.0, 40)]              # the broken ward
 props += [P("crate_small", 2.0, y2, 12.8), P("crate_small", 2.6, y2, 13.2, 30)]                                 # top floor store
@@ -205,9 +205,9 @@ areas = [
     A("the pharmacy", [32, 8.2, 43, 14], 0, 0.5), A("the fallen end", [43, 0, 56, 14], 0, 1.0, indoor=False),
     A("the north corridor, first floor", [0, 5.8, 43, 8.2], 1, 0.3), A("the anaesthetic room", [7, 0, 22.5, 5.8], 1, 0.45),
     A("the operating theatre", [22.5, 0, 36, 5.8], 1, 0.4), A("the linen room", [0, 8.2, 5.8, 14], 1, 0.35), A("the recovery ward", [8.2, 8.2, 28, 14], 1, 0.6),
-    A("the sluice", [28, 8.2, 32, 14], 1, 0.45), A("the men's ward", [32, 8.2, 43, 14], 1, 0.6), A("the broken floor", [43, 0, 46, 14], 1, 1.0, indoor=False),
+    A("the sluice", [28, 8.2, 32, 14], 1, 0.45), A("the long ward", [32, 8.2, 43, 14], 1, 0.6), A("the broken floor", [43, 0, 46, 14], 1, 1.0, indoor=False),
     A("the north corridor, top floor", [0, 5.8, 42.5, 8.2], 2, 0.3), A("the nurses' station", [7, 0, 22.5, 5.8], 2, 0.5),
-    A("the children's ward", [22.5, 0, 36, 5.8], 2, 0.55), A("the top floor store", [0, 8.2, 5.8, 14], 2, 0.35), A("the women's ward", [8.2, 8.2, 28, 14], 2, 0.65),
+    A("the children's ward", [22.5, 0, 36, 5.8], 2, 0.55), A("the top floor store", [0, 8.2, 5.8, 14], 2, 0.35), A("the upper ward", [8.2, 8.2, 28, 14], 2, 0.65),
     A("the day room", [28, 8.2, 32, 14], 2, 0.6), A("the broken ward", [32, 8.2, 42.5, 14], 2, 0.75),
 ]
 
@@ -225,8 +225,10 @@ areas = toned(areas)
 
 north = {
     "id": "north_wing", "displayName": "North wing", "storeys_m": [ST, ST, ST], "slabThickness_m": 0.25, "footprint_m": [0, 0, 56, 14],
-    "floorMaterial": "lino", "frames": "steel_painted", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
+    "floorMaterial": "lino", "frames": "steel_white", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
     "skirting": "paint_green",
+    "trim": {"sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.6, "coping": "concrete_wall"},
+    "roofPlant": {"material": "steel_galvanised", "units": 4, "vents": 8, "ducts": 2, "rooflights": 3},
     "markings": {"color": "#3d6b52", "lineWidth_m": 0.1, "stencils": [
         {"text": "THEATRE", "at_m": [29, 5.4, 5.71], "size_m": 0.3, "yaw_deg": 180, "wall": True},
         {"text": "OUTPATIENTS", "at_m": [18, 2.3, 8.29], "size_m": 0.3, "wall": True},
@@ -277,8 +279,8 @@ for s in range(3):
         walls.append(wall(s, [[8.275, z], [13.85, z]], "paint_cream", 0.12, [door(0, 2.8, 0.9, 2.1, panel("start", "left"))] if (s == 0 and z == 28) else None))
 walls += [railing(1, [[2.0, 35.4], [2.0, 39.85]]), railing(2, [[3.8, 39.0], [3.8, 35.35], [5.35, 35.35]])]
 floors = [
-    {"elevation_m": ST, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino"},
-    {"elevation_m": 2 * ST, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39.0]], "material": "lino"},
+    {"elevation_m": ST, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino", "ceilingMaterial": "paint_cream"},
+    {"elevation_m": 2 * ST, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39.0]], "material": "lino", "ceilingMaterial": "paint_cream"},
 ]
 stairs = [
     {"start_m": [1.2, 39.0], "yaw_deg": 0, "width_m": 1.4, "run_m": 3.6, "rise_m": ST, "steps": 18, "material": "concrete_floor"},
@@ -339,8 +341,10 @@ areas = [
 areas = toned(areas)
 west = {
     "id": "west_wing", "displayName": "West wing", "storeys_m": [ST, ST, ST], "slabThickness_m": 0.25, "footprint_m": [0, 0, 14, 40],
-    "floorMaterial": "lino", "frames": "steel_painted", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
+    "floorMaterial": "lino", "frames": "steel_white", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
     "skirting": "paint_green",
+    "trim": {"sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.6, "coping": "concrete_wall"},
+    "roofPlant": {"material": "steel_galvanised", "units": 4, "vents": 8, "ducts": 2, "rooflights": 3},
     "markings": {"color": "#3d6b52", "lineWidth_m": 0.1, "stencils": [
         {"text": "CASUALTY", "at_m": [10, 2.7, 40.16], "size_m": 0.4, "wall": True, "color": "#b33a32"},
         {"text": "MAIN ENTRANCE", "at_m": [10, 3.05, 40.16], "size_m": 0.22, "wall": True}]},

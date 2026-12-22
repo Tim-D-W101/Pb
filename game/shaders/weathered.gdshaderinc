@@ -6,6 +6,7 @@
 // at the foot of walls, rain streaks and moss, so the compound looks abandoned rather than new.
 // Mesh contract (LevelBuilder): UV = world-space metres along the face's axes (v up on walls),
 // UV2 = (height above the piece's base, piece height).
+// COLOR (props' shapes; white where a mesh has none): red falls to 0 on an edge that knocks wear, green to 0 deep in a recess.
 // Colour literals below are sRGB, converted with srgb(); multipliers are plain factors.
 
 uniform vec3 base_color : source_color = vec3(0.6);
@@ -21,9 +22,28 @@ uniform bool has_roughness_tex = false;
 uniform bool break_up = false;
 // Multiplied with the albedo texture (materials.jsonc "tint"), so one photo serves several materials.
 uniform vec3 texture_tint : source_color = vec3(1.0);
+// Tint the photo's grey paint only, not its rust ("tintPaintOnly"): one photo of worn white paint, any colour of door.
+uniform bool tint_paint_only = false;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// On a phone every paint colour that shares a photo is one surface, one draw call: each corner's COLOR is then its tint
+// (sRGB, its recess already in it) instead of wear and light (MaterialLibrary.SharedAs).
+uniform bool corner_tint = false;
+#endif
+// How deep the photo's bumps look ("bumps"), and how much of the surface shows its further-gone second photo ("worn").
+uniform float bumps = 1.0;
+uniform float worn_share = 0.0;
+// The fine grain close up (materials.jsonc "grain"): faded out once a pixel covers grain_fade_px_m metres of surface.
+uniform float grain_tile_m = 0.4;
+uniform float grain_light = 0.0;
+uniform float grain_bumps = 0.0;
+uniform float grain_fade_px_m = 0.005;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D worn_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grain_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D roughness_tex : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
+
+#include "res://shaders/ground_tone.gdshaderinc"
 
 const int PLAIN = 0;
 const int CONCRETE = 1;
@@ -70,7 +90,8 @@ void vertex() {
 #ifdef EDGE_DITHER
 	// Drawn over the ground it lies on, at the same height (splats and things on the ground stay on top of it).
 	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
-	POSITION.z *= 1.0 + edge_nudge;
+	// The phone's renderer has depth from 1 at the eye to -1 far off, the others from 1 to 0.
+	POSITION.z += edge_nudge * (CURRENT_RENDERER == RENDERER_COMPATIBILITY ? POSITION.z + POSITION.w : POSITION.z);
 #endif
 }
 
@@ -358,11 +379,9 @@ void surface_pattern(vec2 m, vec3 wp, float px, out vec3 col, out float rough, o
 		col = c * (0.88 + 0.24 * fine);
 		h = fine * 0.0008;
 	} else if (pattern == GRASS) {
-		// Dry scrub: green and straw patches at two scales, so it doesn't tile in the distance.
-		float patchy = fbm2(m * 0.6) * 0.6 + fbm2(m * 0.03 + 40.0) * 0.8 - 0.2;
+		// Turf without a photo: blades close by, its colour wandering as the photographed turf's does.
 		float blade = mix(0.5, hash12(floor(m * 90.0)), detail_fade(px, 0.011));
-		col = mix(c, srgb(vec3(0.52, 0.48, 0.32)), smoothstep(0.3, 0.75, patchy)) * (0.82 + 0.34 * blade);
-		col = mix(col, c * 0.6, smoothstep(0.55, 0.8, fbm2(m * 0.12 + 9.0)) * 0.5); // darker clumps
+		col = c * turf_tone(wp.xz) * (0.8 + 0.4 * blade) * (0.86 + 0.28 * noise2(m * 1.7));
 		h = blade * 0.003;
 		rough = 0.98;
 	} else {
@@ -381,6 +400,11 @@ vec4 look(sampler2D tex, vec2 uv, vec2 off_a, vec2 off_b, float blend) {
 	vec2 dx = dFdx(uv);
 	vec2 dy = dFdy(uv);
 	return mix(textureGrad(tex, uv + off_a, dx, dy), textureGrad(tex, uv + off_b, dx, dy), blend);
+}
+
+// How rusty a photo's colour is here: 0 for grey paint and bare zinc, 1 for rust brown (far more red than blue).
+float rustiness(vec3 c) {
+	return smoothstep(0.25, 0.6, (c.r - c.b) / max(c.r, 0.01));
 }
 
 // Bump mapping without tangents (Mikkelsen 2010): perturbs the view-space normal by the screen-space
@@ -402,7 +426,7 @@ void fragment() {
 	// The rolling ground's cover where it meets other ground (M5.8, TerrainMesh draws it over the ground under it): drawn
 	// where its share at this point (the vertex colour's alpha: 1 at its own grid points, 0 at the others') beats a ragged
 	// threshold, so the edge wanders like a real one instead of following the grid's triangles.
-	float ragged = 0.65 * noise2(world_pos.xz * 1.3) + 0.35 * noise2(world_pos.xz * 4.1 + vec2(17.0, 5.0));
+	float ragged = 0.5 * noise2(world_pos.xz * 1.3) + 0.3 * noise2(world_pos.xz * 4.1 + vec2(17.0, 5.0)) + 0.2 * noise2(world_pos.xz * 15.0 + vec2(3.0, 41.0));
 	if (COLOR.a < mix(0.15, 0.85, ragged)) {
 		discard;
 	}
@@ -410,10 +434,15 @@ void fragment() {
 	vec2 m = UV;
 	float px = length(fwidth(m));
 	vec3 col;
-	float rough;
-	float metal;
-	float h;
-	surface_pattern(m, world_pos, px, col, rough, metal, h);
+	float rough = roughness_base;
+	float metal = metallic_base;
+	float h = 0.0;
+	// Level ground with a photo (DIRT, GRAVEL, GRASS or ASPHALT, facing up): its colour wanders with the place, below.
+	bool ground = use_textures && has_roughness_tex && break_up && (pattern == GRASS || pattern == DIRT || pattern == GRAVEL || pattern == ASPHALT) &&
+		world_normal.y > 0.6;
+	if (!use_textures) {
+		surface_pattern(m, world_pos, px, col, rough, metal, h);
+	}
 
 	// A picture's rows run down it, while the level's UVs run up its walls: v is flipped so photos
 	// stand the right way up (rust and damp run down), and the normal map's green with it below.
@@ -434,19 +463,119 @@ void fragment() {
 			vec3 a = textureGrad(albedo_tex, tuv + off_a, dx, dy).rgb;
 			vec3 b = textureGrad(albedo_tex, tuv + off_b, dx, dy).rgb;
 			blend = smoothstep(0.3, 0.7, fract(l) - 0.15 * dot(a - b, vec3(1.0)));
+			if (tint_paint_only) {
+				// Rust over paint would blend to a dark grey, take the paint's tint and look like mould: plain paint meets
+				// plain paint without a join, so the change can be sharp.
+				blend = smoothstep(0.47, 0.53, blend);
+			}
 			col = mix(a, b, blend);
 		} else {
 			col = texture(albedo_tex, tuv).rgb;
 		}
-		col *= texture_tint;
-		// Broad light and dark patches tens of metres across, so a photo repeating every couple of
-		// metres doesn't read as a grid over a yard or a long wall.
-		col *= mix(0.84, 1.12, fbm2(world_pos.xz * 0.045 + vec2(world_pos.y * 0.03)));
-		h = 0.0;
+		if (ground) {
+			// The ground reaches to the horizon, where a photo a couple of metres across shows as a grid however it's
+			// shuffled. Further off its light and dark are taken more and more from the same photo laid out several times
+			// bigger and turned, whose own repeat is too far apart to see (its smallest mipmap is its average), and its
+			// colour wanders with the place (ground_tone.gdshaderinc; the grass on it goes the same way).
+			float far = smoothstep(3.0, 26.0, length(VERTEX));
+			vec2 wide = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * tuv * 0.137;
+			vec3 grey = vec3(0.3, 0.59, 0.11);
+			float swathe = dot(texture(albedo_tex, wide).rgb, grey) / max(dot(textureLod(albedo_tex, wide, 12.0).rgb, grey), 0.004);
+			col *= mix(1.0, clamp(swathe, 0.4, 1.9), 0.25 + 0.45 * far);
+			col *= pattern == GRASS ? turf_tone(world_pos.xz) : soil_tone(world_pos.xz);
+			if (pattern == GRASS) {
+				// Close by you look down between the blades standing on it (Turf), where it's in their shade.
+				col *= mix(0.8, 1.0, smoothstep(1.5, 13.0, length(VERTEX)));
+			}
+			if (pattern == ASPHALT) {
+				// Old tarmac goes grey in the sun, but for where it has been patched with new.
+				float patched = smoothstep(0.66, 0.68, tone_noise(world_pos.xz * 0.16 + vec2(7.0, 31.0)) + 0.05 * tone_noise(world_pos.xz * 3.0));
+				col *= mix(1.42, 0.92, patched);
+			}
+		}
 		if (has_roughness_tex) {
 			rough = look(roughness_tex, tuv, off_a, off_b, blend).r;
+			if (ground) {
+				// Open ground is all grain: a low sun along it would shine off a photo's smoother patches like a wet floor.
+				rough = mix(rough, 1.0, pattern == GRASS ? 0.8 : 0.5) * mix(1.0, roughness_base, 0.6);
+			}
+		}
+		if (tint_paint_only) {
+			// Painted metal's photo repeats its rust every couple of metres: here and there it's painted over, the more the
+			// less weathered the material is, so no two stretches of a container or a wall match. The change is quick: rust
+			// half painted over would come out as mould. What's left is lifted from the photo's near black, which reads as a
+			// hole in a dim room.
+			float rust = rustiness(col);
+			float kept = 1.0 - smoothstep(weathering - 0.03, weathering + 0.01, fbm2(m * 0.55 + 57.0));
+			col = mix(col, vec3(0.7), rust * (1.0 - kept));
+			// Fresh paint shines as the paint round it does, not dull as the rust did, or it would show as a dark patch.
+			rough = mix(rough, 0.3, rust * (1.0 - kept));
+			col *= mix(vec3(1.0), vec3(1.9, 1.75, 1.6), rust * kept);
+		}
+		if (worn_share > 0.0) {
+			// The further-gone photo in a few broad patches, its own rust showing first and most of it low on the sheet, where
+			// the wet sits. Drawn larger than the paint's photo, so the two don't repeat in step.
+			vec3 gone = texture(worn_tex, tuv * vec2(0.37, 0.58)).rgb;
+			float rust = rustiness(gone);
+			float low = 1.0 - smoothstep(0.0, 1.1, UV2.x);
+			float patches = fbm2(vec2(m.x * 0.33, m.y * 0.14) + 21.0) + (worn_share - 0.5) * 0.6 + low * 0.1;
+			float k = smoothstep(0.5, 0.64, patches + 0.14 * (rust - 0.5));
+			col = mix(col, gone, k);
+			rough = mix(rough, 0.85, k * rust);
+		}
+		vec3 tint = texture_tint;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		if (corner_tint) {
+			tint = srgb(COLOR.rgb);
+		}
+#endif
+		if (tint_paint_only) {
+			float rust = rustiness(col);
+			col *= mix(tint, vec3(1.0), rust);
+			metal *= 1.0 - rust;
+		} else {
+			col *= tint;
+		}
+		if (!ground) {
+			// Broad light and dark patches tens of metres across, so a photo repeating every couple of
+			// metres doesn't read as a grid over a yard or a long wall.
+			col *= mix(0.88, 1.10, fbm2(world_pos.xz * 0.045 + vec2(world_pos.y * 0.03)));
 		}
 	}
+
+	vec2 grain_slope = vec2(0.0);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// Grain close up, where the photo has run out of pixels. A phone's screen is too small to show it and its GPU does without.
+	float near = grain_light > 0.0 ? 1.0 - smoothstep(grain_fade_px_m * 0.35, grain_fade_px_m, px) : 0.0;
+	if (near > 0.0) {
+		vec3 grain = texture(grain_tex, vec2(m.x, -m.y) / grain_tile_m).rgb;
+		// Smooth paint and glaze show less of it than concrete or timber.
+		near *= smoothstep(0.1, 0.75, rough);
+		col *= 1.0 + (grain.r - 0.5) * 2.0 * grain_light * near;
+		grain_slope = (grain.gb - 0.5) * grain_bumps * near;
+	}
+#endif
+
+#ifndef EDGE_DITHER
+	vec2 wear_light = COLOR.rg;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (corner_tint) {
+		wear_light = vec2(1.0);
+	}
+#endif
+	// Worn edges and recesses (COLOR, above): paint knocked off a metal edge to the rust, other edges paler for their
+	// chips, in broken runs; and little light deep between a pallet's boards.
+	// Gone by the time a worn edge is finer than a pixel, where its breaks would only sparkle.
+	float knocked = (1.0 - wear_light.r) * (1.0 - smoothstep(0.005, 0.018, px));
+	if (knocked > 0.0) {
+		knocked *= smoothstep(0.32, 0.55, noise3(world_pos * 13.0) + 0.25 * noise3(world_pos * 47.0) - 0.12);
+		bool painted = metallic_base > 0.0;
+		vec3 bare = painted ? srgb(vec3(0.44, 0.33, 0.26)) : min(col * 1.45 + 0.015, vec3(1.0));
+		col = mix(col, bare, knocked * (painted ? 0.75 : 0.6));
+		rough = mix(rough, painted ? 0.7 : 0.95, knocked);
+	}
+	col *= mix(0.45, 1.0, wear_light.g);
+#endif
 
 	// Weathering: grime at the foot of walls, moss where they meet the ground outside, rain
 	// streaks from their tops, dust on ledges. Pieces that start well above the ground (lintels,
@@ -458,7 +587,7 @@ void fragment() {
 	float vertical = 1.0 - abs(wn.y);
 	float grime = weathering * vertical * (1.0 - smoothstep(0.0, 0.9 + 0.8 * fbm3(world_pos * 0.7), above));
 	grime *= mix(0.3, 1.0, grounded);
-	col = mix(col, col * vec3(0.55, 0.53, 0.47), grime * 0.85);
+	col = mix(col, col * vec3(0.58, 0.555, 0.50), grime * 0.75);
 	float moss = weathering * vertical * grounded * (1.0 - smoothstep(0.0, 0.35, above)) * smoothstep(0.5, 0.7, fbm3(world_pos * 2.0 + 7.0));
 	col = mix(col, srgb(vec3(0.27, 0.31, 0.18)), moss * 0.6);
 	float to_top = UV2.y - above;
@@ -466,19 +595,28 @@ void fragment() {
 	streak *= 0.5 + 0.5 * (1.0 - smoothstep(0.0, 3.0, to_top));
 	col *= 1.0 - streak * 0.28;
 	rough = mix(rough, 1.0, grime * 0.5);
+	// Where rain runs down it stays damp longest, and shines a little.
+	rough *= 1.0 - 0.3 * streak;
 	float ledge = smoothstep(0.7, 0.95, wn.y) * step(0.05, world_pos.y);
 	col = mix(col, col * 1.08 + srgb(vec3(0.12)), ledge * weathering * 0.3);
 
 	// Fade the procedural bump with distance so far surfaces don't shimmer.
-	h *= 1.0 - smoothstep(18.0, 45.0, length(VERTEX));
-	NORMAL = perturb_normal(NORMAL, VERTEX, h);
+	if (!use_textures) {
+		h *= 1.0 - smoothstep(18.0, 45.0, length(VERTEX));
+		NORMAL = perturb_normal(NORMAL, VERTEX, h);
+	}
+	vec2 slope = vec2(0.0);
 	if (use_textures && has_normal_tex) {
 		vec3 nm = look(normal_tex, tuv, off_a, off_b, blend).rgb;
-		NORMAL_MAP = vec3(nm.r, 1.0 - nm.g, nm.b);
-	} else {
-		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+		slope = vec2(nm.r - 0.5, 0.5 - nm.g) * bumps;
 	}
+	// The engine works the third part of the normal out from these two.
+	NORMAL_MAP = vec3(0.5 + slope + vec2(grain_slope.x, -grain_slope.y), 1.0);
 
+#ifdef EDGE_DITHER
+	// A track's ruts are darker than the rest of it (GroundEdges).
+	col *= COLOR.rgb;
+#endif
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
 	METALLIC = clamp(metal, 0.0, 1.0);

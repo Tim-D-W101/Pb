@@ -1,7 +1,7 @@
-// Provenance of every imported art asset (spec: original IP only), written by tools/art/import.sh:
-// the Higgsfield job that made it, the generator and prompt, where it was downloaded from, and the
-// files the import produced. A sim test checks that every texture and model the kit uses is listed.
-// Art made by a script in this repository (the animation set) names the script as its job and source.
+// Provenance of every imported art asset (spec: original IP only), written by tools/art/import.sh (generated for
+// this game: the Higgsfield job, the generator and prompt) and tools/art/cc0.py (free libraries: the asset, who made
+// it, and its licence, public domain), with where it was downloaded from and the files the import produced. A record
+// with no licence is of generated art. A sim test checks that every texture and model the kit uses is listed.
 {
   "assets": [
     {
@@ -9,13 +9,13 @@
       "kind": "clip",
       "job": "tools/anim/build_clips.py",
       "generator": "blender-4.2-script",
-      "prompt": "The characters' animation set, keyframed by script on the generator's biped rig (clip_walk's): idle and crouched idle; walk, jog, run and the crouched walk forward, right, back and left; sprint; lean left and right; the refill; the flinch; hands up",
+      "prompt": "The characters' animation set, keyframed by script on the generator's biped rig (clip_walk's): idle and crouched idle; walk, jog, run and the crouched walk forward, right, back and left; sprint; lean left and right; the refill; the flinch; hands up; sitting in a buggy, driving and riding; the legs in the air, the landing and the slide",
       "source": "tools/anim/build_clips.py",
       "imported": "2026-11-01",
       "files": [
         "res://art/models/anim_set.glb"
       ],
-      "notes": "blender -b --factory-startup -P tools/anim/build_clips.py -- game/art/models/clip_walk.glb game/art/models/anim_set.glb (the rig only, 24 clips at 30 frames a second)"
+      "notes": "blender -b --factory-startup -P tools/anim/build_clips.py -- game/art/models/clip_walk.glb game/art/models/anim_set.glb (the rig only, 29 clips at 30 frames a second)"
     },
     {
       "id": "oil_drum",
@@ -33,15 +33,18 @@
     {
       "id": "opponent_a",
       "kind": "model",
-      "job": "2ce3f0a2-3b24-49e9-8943-d47700e0754f",
-      "generator": "image_to_3d",
-      "prompt": "Full-body photograph of a single paintball player standing in a neutral A-pose, arms held slightly away from the body, front view, centred, on a plain light grey studio background. Empty hands. Generic unbranded gear: dark full-face paintball mask with a clear goggle lens, loose padded jersey in olive green and charcoal, dark cargo pants with knee pads, black gloves, a harness belt with three short pod tubes. No logos, no text, no weapon. Even soft studio lighting, sharp focus, realistic.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261001_035212_2ce3f0a2-3b24-49e9-8943-d47700e0754f.glb",
-      "imported": "2026-10-01",
+      "job": "tools/art/players.sh",
+      "generator": "made for this game",
+      "prompt": "The first man: a race jersey and helmet shell in the side's colour, black panels, a scarf at the neck, dark trousers, a smoked lens. From tools/art/players/source_a.glb, generated for this game in Phase 2 (record player_source_a).",
+      "source": "tools/art/players.sh",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/models/opponent_a.glb"
+        "res://art/models/opponent_a.glb",
+        "res://art/models/opponent_a_color.jpg",
+        "res://art/models/opponent_a_orm.jpg",
+        "res://art/models/opponent_a_normal.jpg"
       ],
-      "notes": "1.05 × 1.78 × 0.38 m (x × y × z), base at y = -0.00, centre (0.00, -0.00); 9.2 MB → 2.8 MB; emissive removed, roughness 0.85, 1 picture(s) at 2048 px JPEG (were up to 2048 px)"
+      "notes": "27920 triangles, modelled gloves, the side's colour through the red of _orm"
     },
     {
       "id": "asphalt_cracked",
@@ -61,32 +64,34 @@
     {
       "id": "concrete_floor",
       "kind": "texture",
-      "job": "5e6153e9-1825-46b2-9506-3356c8facc50",
-      "generator": "gpt_image_2_5",
-      "prompt": "Seamless tileable texture, top-down orthographic photo of an old dusty grey concrete warehouse floor slab with oil stains, scuffs and fine cracks, flat even light, no shadows, no perspective, no objects, no text, fills the whole frame edge to edge, high detail",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261001_111205_5e6153e9-1825-46b2-9506-3356c8facc50.png",
-      "imported": "2026-10-01",
+      "job": "ambientcg/Concrete036",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Concrete036, a photographed surface",
+      "source": "https://ambientcg.com/a/Concrete036",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/concrete_floor_albedo.jpg",
         "res://art/textures/concrete_floor_normal.jpg",
         "res://art/textures/concrete_floor_roughness.jpg"
       ],
-      "notes": "1024 px, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.85 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in; imported with --saturation=0.65 --brightness=1.16"
     },
     {
       "id": "concrete_wall",
       "kind": "texture",
-      "job": "3cc53c8f-0c54-4cde-81f4-02ff19f2d93e",
-      "generator": "gpt_image_2_5",
-      "prompt": "Seamless tileable texture, flat front-on view filling the whole frame: weathered grey concrete wall with water stains, fine cracks, small pits and patches of faded peeling pale green paint. Even diffuse lighting, no shadows, no perspective, no objects. Photorealistic material scan for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20260930_112506_3cc53c8f-0c54-4cde-81f4-02ff19f2d93e.png",
-      "imported": "2026-10-01",
+      "job": "polyhaven/concrete_wall_009",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Concrete Wall 009 by Charlotte Baglioni: rough, old, concrete, wall, exterior, discolored, damaged, chipped, plasterconcrete, worn",
+      "source": "https://polyhaven.com/a/concrete_wall_009",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/concrete_wall_albedo.jpg",
         "res://art/textures/concrete_wall_normal.jpg",
         "res://art/textures/concrete_wall_roughness.jpg"
       ],
-      "notes": "1024 px, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.9 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
     },
     {
       "id": "brick_red",
@@ -106,17 +111,18 @@
     {
       "id": "dirt",
       "kind": "texture",
-      "job": "ec5db4ff-06a0-4015-994e-21215cf40696",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat top-down orthographic photo of one ground surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels. Top left: dry packed brown dirt with small pebbles and fine dust, about 3 m across. Top right: loose grey crushed gravel and small stones, about 2 m across. Bottom left: dry patchy yellowed grass and bare earth, neglected scrubland, about 3 m across. Bottom right: old black tar roofing felt covered in fine grey mineral granules, worn and patched, about 2 m across. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ec5db4ff-06a0-4015-994e-21215cf40696.png",
-      "imported": "2026-10-02",
+      "job": "polyhaven/brown_mud_dry",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Brown Mud Dry by Rob Tuytel: mud, dirt, stones, dry, ground",
+      "source": "https://polyhaven.com/a/brown_mud_dry",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/dirt_albedo.jpg",
         "res://art/textures/dirt_normal.jpg",
         "res://art/textures/dirt_roughness.jpg"
       ],
-      "notes": "1024 px, region 0.002778,0.002778,0.488889,0.488889, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.98 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in; imported with --saturation=0.8 --brightness=1.08"
     },
     {
       "id": "gravel",
@@ -136,17 +142,18 @@
     {
       "id": "grass_dry",
       "kind": "texture",
-      "job": "ec5db4ff-06a0-4015-994e-21215cf40696",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat top-down orthographic photo of one ground surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels. Top left: dry packed brown dirt with small pebbles and fine dust, about 3 m across. Top right: loose grey crushed gravel and small stones, about 2 m across. Bottom left: dry patchy yellowed grass and bare earth, neglected scrubland, about 3 m across. Bottom right: old black tar roofing felt covered in fine grey mineral granules, worn and patched, about 2 m across. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ec5db4ff-06a0-4015-994e-21215cf40696.png",
-      "imported": "2026-10-02",
+      "job": "polyhaven/forrest_ground_01",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Forest Ground 01 by Rob Tuytel: grass, twigs, forest, leaves, sticks, foliage, dead grass, plant litter, underbrush, underbrush",
+      "source": "https://polyhaven.com/a/forrest_ground_01",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/grass_dry_albedo.jpg",
         "res://art/textures/grass_dry_normal.jpg",
         "res://art/textures/grass_dry_roughness.jpg"
       ],
-      "notes": "1024 px, region 0.002778,0.506944,0.488889,0.488889, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.98 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in; imported with --brightness=0.95 --saturation=1.1"
     },
     {
       "id": "roof_felt",
@@ -166,17 +173,18 @@
     {
       "id": "plaster_peeling",
       "kind": "texture",
-      "job": "fccca974-0db0-4d37-be64-cc62d3d27ac1",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat straight-on orthographic photo of one wall surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels. Top left: weathered grey concrete block wall, plain rectangular blocks in running bond with recessed mortar joints, exactly four blocks across and eight courses high, grime and small chips. Top right: old brick wall painted off-white, the paint flaking away to show red brick in places, grimy mortar, exactly four bricks across and twelve courses high. Bottom left: weathered beige plaster wall with patches fallen away revealing brick underneath, damp stains running down and hairline cracks. Bottom right: weathered grey-brown wooden planks laid horizontally, exactly six planks high, cracked old timber with nail holes and worn edges. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_fccca974-0db0-4d37-be64-cc62d3d27ac1.png",
-      "imported": "2026-10-02",
+      "job": "ambientcg/PaintedPlaster015",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "PaintedPlaster015, a photographed surface",
+      "source": "https://ambientcg.com/a/PaintedPlaster015",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/plaster_peeling_albedo.jpg",
         "res://art/textures/plaster_peeling_normal.jpg",
         "res://art/textures/plaster_peeling_roughness.jpg"
       ],
-      "notes": "1024 px, region 0.002778,0.506944,0.488889,0.488889, flatten 0.4, seam band 0.12, normal strength 2, roughness 0.9 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in; imported with --brightness=1.42"
     },
     {
       "id": "steel_rust",
@@ -299,51 +307,6 @@
       "notes": "1024 px, region 0.5070313,0.0028646,0.4820313,0.4820313, pattern repeats 16,0, flatten 0.6, seam band 0.12, normal strength 3, roughness 0.6 ± 0.15"
     },
     {
-      "id": "container_red",
-      "kind": "texture",
-      "job": "ad1b81b9-5301-4498-bfc1-52afb4e39fd3",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat straight-on orthographic photo of one painted steel surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels, no logos, no numbers. Top left: side wall of an old shipping container with exactly two wide vertical trapezoidal corrugations across, faded oxide-red paint with rust patches, scratches and small dents. Top right: the same container wall in faded steel-blue paint with rust patches and scratches. Bottom left: the same container wall in faded dark green paint with rust patches and scratches. Bottom right: flat steel plate painted safety yellow, heavily worn and scratched, grime and rust at the chips. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ad1b81b9-5301-4498-bfc1-52afb4e39fd3.png",
-      "imported": "2026-10-02",
-      "files": [
-        "res://art/textures/container_red_albedo.jpg",
-        "res://art/textures/container_red_normal.jpg",
-        "res://art/textures/container_red_roughness.jpg"
-      ],
-      "notes": "1024 px, region 0.0004340,0.0004340,0.4966146,0.4966146, pattern repeats 2,0, flatten 0.2, seam band 0.12, normal strength 3, roughness 0.65 ± 0.15"
-    },
-    {
-      "id": "container_blue",
-      "kind": "texture",
-      "job": "ad1b81b9-5301-4498-bfc1-52afb4e39fd3",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat straight-on orthographic photo of one painted steel surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels, no logos, no numbers. Top left: side wall of an old shipping container with exactly two wide vertical trapezoidal corrugations across, faded oxide-red paint with rust patches, scratches and small dents. Top right: the same container wall in faded steel-blue paint with rust patches and scratches. Bottom left: the same container wall in faded dark green paint with rust patches and scratches. Bottom right: flat steel plate painted safety yellow, heavily worn and scratched, grime and rust at the chips. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ad1b81b9-5301-4498-bfc1-52afb4e39fd3.png",
-      "imported": "2026-10-02",
-      "files": [
-        "res://art/textures/container_blue_albedo.jpg",
-        "res://art/textures/container_blue_normal.jpg",
-        "res://art/textures/container_blue_roughness.jpg"
-      ],
-      "notes": "1024 px, region 0.5032118,0.0004340,0.4966146,0.4966146, pattern repeats 2,0, flatten 0.2, seam band 0.12, normal strength 3, roughness 0.65 ± 0.15"
-    },
-    {
-      "id": "container_green",
-      "kind": "texture",
-      "job": "ad1b81b9-5301-4498-bfc1-52afb4e39fd3",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat straight-on orthographic photo of one painted steel surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels, no logos, no numbers. Top left: side wall of an old shipping container with exactly two wide vertical trapezoidal corrugations across, faded oxide-red paint with rust patches, scratches and small dents. Top right: the same container wall in faded steel-blue paint with rust patches and scratches. Bottom left: the same container wall in faded dark green paint with rust patches and scratches. Bottom right: flat steel plate painted safety yellow, heavily worn and scratched, grime and rust at the chips. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ad1b81b9-5301-4498-bfc1-52afb4e39fd3.png",
-      "imported": "2026-10-02",
-      "files": [
-        "res://art/textures/container_green_albedo.jpg",
-        "res://art/textures/container_green_normal.jpg",
-        "res://art/textures/container_green_roughness.jpg"
-      ],
-      "notes": "1024 px, region 0.0004340,0.5025174,0.4966146,0.4966146, pattern repeats 2,0, flatten 0.2, seam band 0.12, normal strength 3, roughness 0.65 ± 0.15"
-    },
-    {
       "id": "clip_walk",
       "kind": "clip",
       "job": "5ea6374f-1777-4fb0-a7a1-794549f01368",
@@ -372,43 +335,34 @@
     {
       "id": "opponent_b",
       "kind": "model",
-      "job": "0744699c-8ac6-41fd-9d31-9627812b9461",
-      "generator": "image_to_3d",
-      "prompt": "The left figure of picture job 931e5577-7dd9-4e3e-a7da-816c0f31b91b (gpt_image_2_5), rigged and textured with PBR in an A-pose, idle clip 0. Picture prompt: Full-body photograph of two paintball players standing side by side with a wide gap between them, each in a neutral A-pose with arms held slightly away from the body, front view, both fully in frame from head to feet, on a plain light grey studio background. Empty hands. Left: a stocky man in a woodland camouflage padded jersey and matching camouflage pants with knee pads, an olive green full-face paintball mask with a smoked goggle lens, black gloves, a harness belt with three short pod tubes. Right: a slim woman with a dark ponytail, in a slate grey and dusty blue padded jersey and dark grey pants with knee pads, a black full-face paintball mask with a clear goggle lens, black gloves, a harness belt with three short pod tubes. Generic unbranded gear: no logos, no text, no weapon. Even soft studio lighting, sharp focus, realistic.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261003_000921_0744699c-8ac6-41fd-9d31-9627812b9461.glb",
-      "imported": "2026-10-03",
+      "job": "tools/art/players.sh",
+      "generator": "made for this game",
+      "prompt": "The second man, stocky: a camouflage smock and mask shell in the side's colour, woodland trousers, a dark hood, a teal lens, a goggle strap. From tools/art/players/source_b.glb, generated for this game in Phase 2 (record player_source_b).",
+      "source": "tools/art/players.sh",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/models/opponent_b.glb"
+        "res://art/models/opponent_b.glb",
+        "res://art/models/opponent_b_color.jpg",
+        "res://art/models/opponent_b_orm.jpg",
+        "res://art/models/opponent_b_normal.jpg"
       ],
-      "notes": "0.97 × 1.80 × 0.38 m (x × y × z), base at y = 0.00, centre (-0.00, 0.00); 13.9 MB → 5.7 MB; emissive removed, 1 unused picture(s) dropped, 3 picture(s) at 2048 px JPEG (were up to 2048 px)"
+      "notes": "32186 triangles, modelled gloves, the side's colour through the red of _orm"
     },
     {
       "id": "opponent_c",
       "kind": "model",
-      "job": "f3c3fc67-e1b2-41fb-928e-f98b1a352fe1",
-      "generator": "image_to_3d",
-      "prompt": "The right figure of picture job 931e5577-7dd9-4e3e-a7da-816c0f31b91b (gpt_image_2_5), rigged and textured with PBR in an A-pose, idle clip 0. Picture prompt: Full-body photograph of two paintball players standing side by side with a wide gap between them, each in a neutral A-pose with arms held slightly away from the body, front view, both fully in frame from head to feet, on a plain light grey studio background. Empty hands. Left: a stocky man in a woodland camouflage padded jersey and matching camouflage pants with knee pads, an olive green full-face paintball mask with a smoked goggle lens, black gloves, a harness belt with three short pod tubes. Right: a slim woman with a dark ponytail, in a slate grey and dusty blue padded jersey and dark grey pants with knee pads, a black full-face paintball mask with a clear goggle lens, black gloves, a harness belt with three short pod tubes. Generic unbranded gear: no logos, no text, no weapon. Even soft studio lighting, sharp focus, realistic.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261003_000923_f3c3fc67-e1b2-41fb-928e-f98b1a352fe1.glb",
-      "imported": "2026-10-03",
+      "job": "tools/art/players.sh",
+      "generator": "made for this game",
+      "prompt": "The third man, long and lean: a hooded sweatshirt and a backwards cap in the side's colour, a chest rig with pouches, stone trousers, tan gloves, a dark mask with an amber lens. From the second man's body, tools/art/players/source_b.glb (record player_source_b), slimmed.",
+      "source": "tools/art/players.sh",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/models/opponent_c.glb"
+        "res://art/models/opponent_c.glb",
+        "res://art/models/opponent_c_color.jpg",
+        "res://art/models/opponent_c_orm.jpg",
+        "res://art/models/opponent_c_normal.jpg"
       ],
-      "notes": "0.85 × 1.68 × 0.35 m (x × y × z), base at y = 0.00, centre (-0.00, -0.00); 14.7 MB → 6.3 MB; emissive removed, 1 unused picture(s) dropped, 3 picture(s) at 2048 px JPEG (were up to 2048 px)"
-    },
-    {
-      "id": "machinery",
-      "kind": "texture",
-      "job": "c87cc2fa-02a1-48ed-8b03-a62fec339714",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat straight-on orthographic photo of one metal surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels, no logos, no numbers. Top left: the casing of old industrial pump machinery, flat steel plate painted faded teal-grey, with oil and grease grime, scuffs and chipped paint showing rust at the chips. Top right: the flat door panel of a burnt-out car, scorched steel with blistered grey and black paint, heat-tinted patches and orange-brown rust. Bottom left: the side of an old steel oil drum seen flat, faded deep blue paint with rust streaks running down, small dents and scratches. Bottom right: the side of a heavily rusted steel oil drum seen flat, orange and dark brown corrosion with flaking scale and pitting. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261005_024343_c87cc2fa-02a1-48ed-8b03-a62fec339714.png",
-      "imported": "2026-10-05",
-      "files": [
-        "res://art/textures/machinery_albedo.jpg",
-        "res://art/textures/machinery_normal.jpg",
-        "res://art/textures/machinery_roughness.jpg"
-      ],
-      "notes": "1024 px, region 0.002778,0.002778,0.490278,0.490278, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.6 ± 0.15"
+      "notes": "35198 triangles, modelled gloves, the side's colour through the red of _orm"
     },
     {
       "id": "car_body",
@@ -516,6 +470,22 @@
       "notes": "1024 px, region 0.144097,0.642708,0.208333,0.208333, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.5 ± 0.15"
     },
     {
+      "id": "turf_pitch",
+      "kind": "texture",
+      "job": "ambientcg/Grass005",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Grass005, a photographed surface",
+      "source": "https://ambientcg.com/a/Grass005",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/turf_pitch_albedo.jpg",
+        "res://art/textures/turf_pitch_normal.jpg",
+        "res://art/textures/turf_pitch_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.6 baked in"
+    },
+    {
       "id": "drum_rust",
       "kind": "texture",
       "job": "c87cc2fa-02a1-48ed-8b03-a62fec339714",
@@ -548,15 +518,19 @@
     {
       "id": "car_wreck",
       "kind": "model",
-      "job": "1b0f75f4-6326-4815-9ad8-97d2cb682aa4",
-      "generator": "tripo_h3_1_image_to_3d",
-      "prompt": "Product reference sheet (cell: top left): the burnt-out shell of a generic boxy compact hatchback car of no particular make, sitting on bare rusted wheel rims with the tyres burnt away, scorched grey and black paint, rust, empty window frames, no number plates; three-quarter view from slightly above, isolated on plain white, soft even studio lighting, photorealistic product photo, no text, no labels, no logos, no badges. Reference picture: job 1ad003c8-ceed-4e5d-b3d8-5212ff8e9985 (GPT Image 2.5), cut out and uploaded as media 0cc18c10-5a1b-4ae7-a61b-7408f4ac7c8b.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261005_024821_1b0f75f4-6326-4815-9ad8-97d2cb682aa4.glb",
-      "imported": "2026-10-05",
+      "job": "tools/art/vehicles/build.py car_wreck",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A small old saloon car burnt out: sooted and crazed glass, a wheel off, its hub on bricks. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/models/car_wreck.glb"
+        "res://art/models/car_wreck.glb",
+        "res://art/models/car_wreck_albedo.jpg",
+        "res://art/models/car_wreck_normal.jpg",
+        "res://art/models/car_wreck_masks.jpg"
       ],
-      "notes": "3.22 × 1.45 × 1.54 m (x × y × z), base at y = 0.00, centre (-0.00, 0.00); 12.5 MB → 1.4 MB; 3 picture(s) at 1024 px JPEG (were up to 4096 px), scaled ×3.285 to 1.45 m tall and stood on the origin"
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
     },
     {
       "id": "marker",
@@ -625,53 +599,53 @@
     {
       "id": "callout_c1",
       "kind": "voice",
-      "job": "d298a8ef-e5d4-40df-9921-c158ab921212",
-      "generator": "seed_audio",
-      "prompt": "Contact!\nThere!\nEyes on one!\nOver here!\nLost them.\nWhere'd they go?\nAnyone see them?\nTaking fire!\nIncoming!\nI'm pinned!\nReloading!\nChanging pods!\nHit!\nI'm hit!\nHit, hit!\nGoing round!\nFlanking!\nI'll take the side!\nPushing up!\nMoving in!\nGoing in!\nMoving!\nChanging spots!\nRelocating!\nMan down!\nThey got one of us!\nWe lost one!\nGot the case!\nI've got it, cover me!\nCase is mine, heading out!\nCase is down!\nWe lost the case, grab it!\nSomeone get the case!\nThey've got the case!\nThe case is moving, stop them!\nCut them off!\nThey're in the room!\nTake the room back!\nThey're holding it, go!",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261007_002227_d298a8ef-e5d4-40df-9921-c158ab921212.wav",
-      "imported": "2026-10-07",
+      "job": "tools/art/voice-shift.py",
+      "generator": "made for this game",
+      "prompt": "callout_b1's lines moved to another man's pitch and build: tools/art/voice-shift.py callout_c1 callout_b1 --pitch=1.13 --formant=1.09 --pace=1.05 --tone=\"equalizer=f=2600:t=q:w=1:g=3\"",
+      "source": "tools/art/voice-shift.py",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/voices/callout_c1_contact.ogg",
-        "res://art/voices/callout_c1_there.ogg",
-        "res://art/voices/callout_c1_eyes-on-one.ogg",
-        "res://art/voices/callout_c1_over-here.ogg",
-        "res://art/voices/callout_c1_lost-them.ogg",
-        "res://art/voices/callout_c1_whered-they-go.ogg",
         "res://art/voices/callout_c1_anyone-see-them.ogg",
-        "res://art/voices/callout_c1_taking-fire.ogg",
-        "res://art/voices/callout_c1_incoming.ogg",
-        "res://art/voices/callout_c1_im-pinned.ogg",
-        "res://art/voices/callout_c1_reloading.ogg",
-        "res://art/voices/callout_c1_changing-pods.ogg",
-        "res://art/voices/callout_c1_hit.ogg",
-        "res://art/voices/callout_c1_im-hit.ogg",
-        "res://art/voices/callout_c1_hit-hit.ogg",
-        "res://art/voices/callout_c1_going-round.ogg",
-        "res://art/voices/callout_c1_flanking.ogg",
-        "res://art/voices/callout_c1_ill-take-the-side.ogg",
-        "res://art/voices/callout_c1_pushing-up.ogg",
-        "res://art/voices/callout_c1_moving-in.ogg",
-        "res://art/voices/callout_c1_going-in.ogg",
-        "res://art/voices/callout_c1_moving.ogg",
-        "res://art/voices/callout_c1_changing-spots.ogg",
-        "res://art/voices/callout_c1_relocating.ogg",
-        "res://art/voices/callout_c1_man-down.ogg",
-        "res://art/voices/callout_c1_they-got-one-of-us.ogg",
-        "res://art/voices/callout_c1_we-lost-one.ogg",
-        "res://art/voices/callout_c1_got-the-case.ogg",
-        "res://art/voices/callout_c1_ive-got-it-cover-me.ogg",
-        "res://art/voices/callout_c1_case-is-mine-heading-out.ogg",
         "res://art/voices/callout_c1_case-is-down.ogg",
-        "res://art/voices/callout_c1_we-lost-the-case-grab-it.ogg",
-        "res://art/voices/callout_c1_someone-get-the-case.ogg",
-        "res://art/voices/callout_c1_theyve-got-the-case.ogg",
-        "res://art/voices/callout_c1_the-case-is-moving-stop-them.ogg",
+        "res://art/voices/callout_c1_case-is-mine-heading-out.ogg",
+        "res://art/voices/callout_c1_changing-pods.ogg",
+        "res://art/voices/callout_c1_changing-spots.ogg",
+        "res://art/voices/callout_c1_contact.ogg",
         "res://art/voices/callout_c1_cut-them-off.ogg",
-        "res://art/voices/callout_c1_theyre-in-the-room.ogg",
+        "res://art/voices/callout_c1_eyes-on-one.ogg",
+        "res://art/voices/callout_c1_flanking.ogg",
+        "res://art/voices/callout_c1_going-in.ogg",
+        "res://art/voices/callout_c1_going-round.ogg",
+        "res://art/voices/callout_c1_got-the-case.ogg",
+        "res://art/voices/callout_c1_hit-hit.ogg",
+        "res://art/voices/callout_c1_hit.ogg",
+        "res://art/voices/callout_c1_ill-take-the-side.ogg",
+        "res://art/voices/callout_c1_im-hit.ogg",
+        "res://art/voices/callout_c1_im-pinned.ogg",
+        "res://art/voices/callout_c1_incoming.ogg",
+        "res://art/voices/callout_c1_ive-got-it-cover-me.ogg",
+        "res://art/voices/callout_c1_lost-them.ogg",
+        "res://art/voices/callout_c1_man-down.ogg",
+        "res://art/voices/callout_c1_moving-in.ogg",
+        "res://art/voices/callout_c1_moving.ogg",
+        "res://art/voices/callout_c1_over-here.ogg",
+        "res://art/voices/callout_c1_pushing-up.ogg",
+        "res://art/voices/callout_c1_reloading.ogg",
+        "res://art/voices/callout_c1_relocating.ogg",
+        "res://art/voices/callout_c1_someone-get-the-case.ogg",
         "res://art/voices/callout_c1_take-the-room-back.ogg",
-        "res://art/voices/callout_c1_theyre-holding-it-go.ogg"
+        "res://art/voices/callout_c1_taking-fire.ogg",
+        "res://art/voices/callout_c1_the-case-is-moving-stop-them.ogg",
+        "res://art/voices/callout_c1_there.ogg",
+        "res://art/voices/callout_c1_they-got-one-of-us.ogg",
+        "res://art/voices/callout_c1_theyre-holding-it-go.ogg",
+        "res://art/voices/callout_c1_theyre-in-the-room.ogg",
+        "res://art/voices/callout_c1_theyve-got-the-case.ogg",
+        "res://art/voices/callout_c1_we-lost-one.ogg",
+        "res://art/voices/callout_c1_we-lost-the-case-grab-it.ogg",
+        "res://art/voices/callout_c1_whered-they-go.ogg"
       ],
-      "notes": "39 lines cut from one take at its pauses, each to −1 dB peak: \"Contact!\" 0.78 s, \"There!\" 0.42 s, \"Eyes on one!\" 0.87 s, \"Over here!\" 0.70 s, \"Lost them.\" 0.66 s, \"Where'd they go?\" 0.77 s, \"Anyone see them?\" 0.85 s, \"Taking fire!\" 0.88 s, \"Incoming!\" 0.66 s, \"I'm pinned!\" 0.78 s, \"Reloading!\" 0.71 s, \"Changing pods!\" 1.04 s, \"Hit!\" 0.39 s, \"I'm hit!\" 0.57 s, \"Hit, hit!\" 0.83 s, \"Going round!\" 0.74 s, \"Flanking!\" 0.61 s, \"I'll take the side!\" 0.94 s, \"Pushing up!\" 0.58 s, \"Moving in!\" 0.69 s, \"Going in!\" 0.60 s, \"Moving!\" 0.50 s, \"Changing spots!\" 1.09 s, \"Relocating!\" 0.78 s, \"Man down!\" 0.78 s, \"They got one of us!\" 1.00 s, \"We lost one!\" 0.81 s, \"Got the case!\" 0.74 s, \"I've got it, cover me!\" 1.03 s, \"Case is mine, heading out!\" 1.36 s, \"Case is down!\" 0.89 s, \"We lost the case, grab it!\" 1.40 s, \"Someone get the case!\" 1.17 s, \"They've got the case!\" 1.15 s, \"The case is moving, stop them!\" 1.70 s, \"Cut them off!\" 0.66 s, \"They're in the room!\" 0.88 s, \"Take the room back!\" 0.93 s, \"They're holding it, go!\" 1.13 s"
+      "notes": "39 lines, 33.5 s in all, each to −1 dB peak; median pitch 136 Hz shouting (callout_b1 120 Hz)"
     },
     {
       "id": "referee",
@@ -857,53 +831,53 @@
     {
       "id": "callout_c2",
       "kind": "voice",
-      "job": "2509415d-e4f3-4dd3-92ea-e633ad711722",
-      "generator": "seed_audio",
-      "prompt": "Contact!\nThere!\nEyes on one!\nOver here!\nLost them.\nWhere'd they go?\nAnyone see them?\nTaking fire!\nIncoming!\nI'm pinned!\nReloading!\nChanging pods!\nHit!\nI'm hit!\nHit, hit!\nGoing round!\nFlanking!\nI'll take the side!\nPushing up!\nMoving in!\nGoing in!\nMoving!\nChanging spots!\nRelocating!\nMan down!\nThey got one of us!\nWe lost one!\nGot the case!\nI've got it, cover me!\nCase is mine, heading out!\nCase is down!\nWe lost the case, grab it!\nSomeone get the case!\nThey've got the case!\nThe case is moving, stop them!\nCut them off!\nThey're in the room!\nTake the room back!\nThey're holding it, go!",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261008_002147_2509415d-e4f3-4dd3-92ea-e633ad711722.wav",
-      "imported": "2026-10-08",
+      "job": "tools/art/voice-shift.py",
+      "generator": "made for this game",
+      "prompt": "callout_b2's lines moved to another man's pitch and build: tools/art/voice-shift.py callout_c2 callout_b2 --pitch=1.14 --formant=1.05 --pace=0.97 --tone=\"highpass=f=110,equalizer=f=3800:t=q:w=0.9:g=-5,equalizer=f=700:t=q:w=1:g=2\"",
+      "source": "tools/art/voice-shift.py",
+      "imported": "2026-12-22",
       "files": [
-        "res://art/voices/callout_c2_contact.ogg",
-        "res://art/voices/callout_c2_there.ogg",
-        "res://art/voices/callout_c2_eyes-on-one.ogg",
-        "res://art/voices/callout_c2_over-here.ogg",
-        "res://art/voices/callout_c2_lost-them.ogg",
-        "res://art/voices/callout_c2_whered-they-go.ogg",
         "res://art/voices/callout_c2_anyone-see-them.ogg",
-        "res://art/voices/callout_c2_taking-fire.ogg",
-        "res://art/voices/callout_c2_incoming.ogg",
-        "res://art/voices/callout_c2_im-pinned.ogg",
-        "res://art/voices/callout_c2_reloading.ogg",
-        "res://art/voices/callout_c2_changing-pods.ogg",
-        "res://art/voices/callout_c2_hit.ogg",
-        "res://art/voices/callout_c2_im-hit.ogg",
-        "res://art/voices/callout_c2_hit-hit.ogg",
-        "res://art/voices/callout_c2_going-round.ogg",
-        "res://art/voices/callout_c2_flanking.ogg",
-        "res://art/voices/callout_c2_ill-take-the-side.ogg",
-        "res://art/voices/callout_c2_pushing-up.ogg",
-        "res://art/voices/callout_c2_moving-in.ogg",
-        "res://art/voices/callout_c2_going-in.ogg",
-        "res://art/voices/callout_c2_moving.ogg",
-        "res://art/voices/callout_c2_changing-spots.ogg",
-        "res://art/voices/callout_c2_relocating.ogg",
-        "res://art/voices/callout_c2_man-down.ogg",
-        "res://art/voices/callout_c2_they-got-one-of-us.ogg",
-        "res://art/voices/callout_c2_we-lost-one.ogg",
-        "res://art/voices/callout_c2_got-the-case.ogg",
-        "res://art/voices/callout_c2_ive-got-it-cover-me.ogg",
-        "res://art/voices/callout_c2_case-is-mine-heading-out.ogg",
         "res://art/voices/callout_c2_case-is-down.ogg",
-        "res://art/voices/callout_c2_we-lost-the-case-grab-it.ogg",
-        "res://art/voices/callout_c2_someone-get-the-case.ogg",
-        "res://art/voices/callout_c2_theyve-got-the-case.ogg",
-        "res://art/voices/callout_c2_the-case-is-moving-stop-them.ogg",
+        "res://art/voices/callout_c2_case-is-mine-heading-out.ogg",
+        "res://art/voices/callout_c2_changing-pods.ogg",
+        "res://art/voices/callout_c2_changing-spots.ogg",
+        "res://art/voices/callout_c2_contact.ogg",
         "res://art/voices/callout_c2_cut-them-off.ogg",
-        "res://art/voices/callout_c2_theyre-in-the-room.ogg",
+        "res://art/voices/callout_c2_eyes-on-one.ogg",
+        "res://art/voices/callout_c2_flanking.ogg",
+        "res://art/voices/callout_c2_going-in.ogg",
+        "res://art/voices/callout_c2_going-round.ogg",
+        "res://art/voices/callout_c2_got-the-case.ogg",
+        "res://art/voices/callout_c2_hit-hit.ogg",
+        "res://art/voices/callout_c2_hit.ogg",
+        "res://art/voices/callout_c2_ill-take-the-side.ogg",
+        "res://art/voices/callout_c2_im-hit.ogg",
+        "res://art/voices/callout_c2_im-pinned.ogg",
+        "res://art/voices/callout_c2_incoming.ogg",
+        "res://art/voices/callout_c2_ive-got-it-cover-me.ogg",
+        "res://art/voices/callout_c2_lost-them.ogg",
+        "res://art/voices/callout_c2_man-down.ogg",
+        "res://art/voices/callout_c2_moving-in.ogg",
+        "res://art/voices/callout_c2_moving.ogg",
+        "res://art/voices/callout_c2_over-here.ogg",
+        "res://art/voices/callout_c2_pushing-up.ogg",
+        "res://art/voices/callout_c2_reloading.ogg",
+        "res://art/voices/callout_c2_relocating.ogg",
+        "res://art/voices/callout_c2_someone-get-the-case.ogg",
         "res://art/voices/callout_c2_take-the-room-back.ogg",
-        "res://art/voices/callout_c2_theyre-holding-it-go.ogg"
+        "res://art/voices/callout_c2_taking-fire.ogg",
+        "res://art/voices/callout_c2_the-case-is-moving-stop-them.ogg",
+        "res://art/voices/callout_c2_there.ogg",
+        "res://art/voices/callout_c2_they-got-one-of-us.ogg",
+        "res://art/voices/callout_c2_theyre-holding-it-go.ogg",
+        "res://art/voices/callout_c2_theyre-in-the-room.ogg",
+        "res://art/voices/callout_c2_theyve-got-the-case.ogg",
+        "res://art/voices/callout_c2_we-lost-one.ogg",
+        "res://art/voices/callout_c2_we-lost-the-case-grab-it.ogg",
+        "res://art/voices/callout_c2_whered-they-go.ogg"
       ],
-      "notes": "39 lines cut from one take at its pauses, each to −1 dB peak: \"Contact!\" 0.75 s, \"There!\" 0.46 s, \"Eyes on one!\" 0.93 s, \"Over here!\" 0.69 s, \"Lost them.\" 0.62 s, \"Where'd they go?\" 0.82 s, \"Anyone see them?\" 0.92 s, \"Taking fire!\" 0.93 s, \"Incoming!\" 0.67 s, \"I'm pinned!\" 0.74 s, \"Reloading!\" 0.65 s, \"Changing pods!\" 1.00 s, \"Hit!\" 0.45 s, \"I'm hit!\" 0.62 s, \"Hit, hit!\" 1.11 s, \"Going round!\" 0.96 s, \"Flanking!\" 0.70 s, \"I'll take the side!\" 1.01 s, \"Pushing up!\" 0.71 s, \"Moving in!\" 0.85 s, \"Going in!\" 0.79 s, \"Moving!\" 0.62 s, \"Changing spots!\" 1.08 s, \"Relocating!\" 0.92 s, \"Man down!\" 1.01 s, \"They got one of us!\" 0.99 s, \"We lost one!\" 0.99 s, \"Got the case!\" 0.97 s, \"I've got it, cover me!\" 1.32 s, \"Case is mine, heading out!\" 1.60 s, \"Case is down!\" 0.93 s, \"We lost the case, grab it!\" 1.35 s, \"Someone get the case!\" 1.00 s, \"They've got the case!\" 0.97 s, \"The case is moving, stop them!\" 1.71 s, \"Cut them off!\" 0.67 s, \"They're in the room!\" 0.93 s, \"Take the room back!\" 1.05 s, \"They're holding it, go!\" 1.39 s"
+      "notes": "39 lines, 35.6 s in all, each to −1 dB peak; median pitch 126 Hz shouting (callout_b2 108 Hz)"
     },
     {
       "id": "paint_cream",
@@ -1136,6 +1110,603 @@
         "res://art/models/sandbag_wall.glb"
       ],
       "notes": "0.72 × 1.10 × 1.90 m (x × y × z), base at y = 0.00, centre (0.00, -0.00); 18.4 MB → 1.0 MB; 3 picture(s) at 1024 px JPEG (were up to 4096 px), scaled ×1.935 to 1.1 m tall and stood on the origin"
+    },
+    {
+      "id": "forklift",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py forklift",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A counterbalance forklift with a mast, forks and a screened driver's place. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/forklift.glb",
+        "res://art/models/forklift_albedo.jpg",
+        "res://art/models/forklift_normal.jpg",
+        "res://art/models/forklift_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "ambulance_wreck",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py ambulance_wreck",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A derelict ambulance: a flat-nosed van with a taller body, its lamps and lettering. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/ambulance_wreck.glb",
+        "res://art/models/ambulance_wreck_albedo.jpg",
+        "res://art/models/ambulance_wreck_normal.jpg",
+        "res://art/models/ambulance_wreck_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "lorry_trailer",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py lorry_trailer",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A refrigerated lorry trailer on its legs, open at both ends, with a ramp. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/lorry_trailer.glb",
+        "res://art/models/lorry_trailer_albedo.jpg",
+        "res://art/models/lorry_trailer_normal.jpg",
+        "res://art/models/lorry_trailer_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "lorry_cab",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py lorry_cab",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A lorry's tractor unit: a flat-fronted cab, its frame with the turntable, tanks and air lines. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/lorry_cab.glb",
+        "res://art/models/lorry_cab_albedo.jpg",
+        "res://art/models/lorry_cab_normal.jpg",
+        "res://art/models/lorry_cab_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "shunter",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py shunter",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A diesel shunting locomotive: a louvred bonnet, a glazed cab, six coupled wheels. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/shunter.glb",
+        "res://art/models/shunter_albedo.jpg",
+        "res://art/models/shunter_normal.jpg",
+        "res://art/models/shunter_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "tank_wagon",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py tank_wagon",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A railway tank wagon: a riveted barrel in its cradles, a dome, a ladder and a walkway. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/tank_wagon.glb",
+        "res://art/models/tank_wagon_albedo.jpg",
+        "res://art/models/tank_wagon_normal.jpg",
+        "res://art/models/tank_wagon_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "flat_wagon",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py flat_wagon",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A flat railway wagon carrying three capped concrete pipes strapped down. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/flat_wagon.glb",
+        "res://art/models/flat_wagon_albedo.jpg",
+        "res://art/models/flat_wagon_normal.jpg",
+        "res://art/models/flat_wagon_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "open_wagon",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py open_wagon",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "An open railway wagon: planked sides, drop doors, sprung running gear. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/open_wagon.glb",
+        "res://art/models/open_wagon_albedo.jpg",
+        "res://art/models/open_wagon_normal.jpg",
+        "res://art/models/open_wagon_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "box_van",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py box_van",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A covered railway van: planked sides in a steel frame, louvred ends, a canvas roof, sprung running gear. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/box_van.glb",
+        "res://art/models/box_van_albedo.jpg",
+        "res://art/models/box_van_normal.jpg",
+        "res://art/models/box_van_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "buggy",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py buggy",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "The woodsball buggy: a two-seat side-by-side on a tube frame, its wheels, steering wheel, arms and dampers parts of their own. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/buggy.glb",
+        "res://art/models/buggy_albedo.jpg",
+        "res://art/models/buggy_normal.jpg",
+        "res://art/models/buggy_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
+      "id": "arms",
+      "kind": "model",
+      "job": "tools/art/hands.sh",
+      "generator": "made for this game",
+      "prompt": "Your own arms in first person: two padded grey gloves, one closed round a pistol grip with its first finger on the trigger, one in a fist round a foregrip, each with the sleeve of a black race jersey that has a panel of the side's colour.",
+      "source": "tools/art/hands.sh",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/arms.glb",
+        "res://art/models/arms_color.jpg",
+        "res://art/models/arms_orm.jpg",
+        "res://art/models/arms_normal.jpg"
+      ],
+      "notes": "14000 triangles for the two, one material"
+    },
+    {
+      "id": "grass_field",
+      "kind": "texture",
+      "job": "ambientcg/Grass004",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Grass004, a photographed surface",
+      "source": "https://ambientcg.com/a/Grass004",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/grass_field_albedo.jpg",
+        "res://art/textures/grass_field_normal.jpg",
+        "res://art/textures/grass_field_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.35 baked in; imported with --brightness=1.06"
+    },
+    {
+      "id": "mud",
+      "kind": "texture",
+      "job": "polyhaven/brown_mud_03",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Brown Mud 03 by Rob Tuytel: mud, dirt, stones, dry, ground, soil, wet soil, footprints, earth, muddy surface",
+      "source": "https://polyhaven.com/a/brown_mud_03",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/mud_albedo.jpg",
+        "res://art/textures/mud_normal.jpg",
+        "res://art/textures/mud_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "tree_bark",
+      "kind": "texture",
+      "job": "polyhaven/bark_brown_02",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Bark Brown 02 by Rob Tuytel: bark, tree, forest, knots, wooden knots, tree trunk",
+      "source": "https://polyhaven.com/a/bark_brown_02",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/tree_bark_albedo.jpg",
+        "res://art/textures/tree_bark_normal.jpg",
+        "res://art/textures/tree_bark_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in; imported with --saturation=0.9"
+    },
+    {
+      "id": "leaf_clumps",
+      "kind": "texture",
+      "job": "tools/art/foliage.py",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "Four leafy boughs side by side, their leaves laid along twigs: from ambientCG's LeafSet014, LeafSet016, LeafSet024 (CC0)",
+      "source": "tools/art/foliage.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/leaf_clumps.png"
+      ],
+      "notes": "2048 × 512 px with its cut-out in the alpha"
+    },
+    {
+      "id": "leaf_litter",
+      "kind": "texture",
+      "job": "polyhaven/forest_leaves_03",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Forest Leaves 03 by Rob Tuytel, Dimitrios Savva: leaves, autumn, dry, nature, forest, ground, cover, dirt, debris, brown",
+      "source": "https://polyhaven.com/a/forest_leaves_03",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/leaf_litter_albedo.jpg",
+        "res://art/textures/leaf_litter_normal.jpg",
+        "res://art/textures/leaf_litter_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in; imported with --brightness=1.45 --saturation=0.76"
+    },
+    {
+      "id": "undergrowth",
+      "kind": "texture",
+      "job": "tools/art/foliage.py",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "Eight clumps of small plants seen from the side: meadow, seeding, daisies, dandelions, fern, nettles, dock, celandines. From Poly Haven's celandine_01, dandelion_01, fern_02, grass_medium_01, grass_medium_02, nettle_plant, weed_plant_02 and ambientCG's FlowerSet001 (all CC0), planted and drawn in Blender",
+      "source": "tools/art/foliage.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/undergrowth.png"
+      ],
+      "notes": "1024 × 512 px with its cut-out in the alpha"
+    },
+    {
+      "id": "treeline",
+      "kind": "texture",
+      "job": "tools/art/foliage.py",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A wood's edge from far off, from the game's own picture of boughs (ambientCG's CC0 LeafSet014, 016 and 024)",
+      "source": "tools/art/foliage.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/treeline.png"
+      ],
+      "notes": "2048 × 256 px with its cut-out in the alpha"
+    },
+    {
+      "id": "render_cream",
+      "kind": "texture",
+      "job": "ambientcg/Concrete046",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Concrete046, a photographed surface",
+      "source": "https://ambientcg.com/a/Concrete046",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/render_cream_albedo.jpg",
+        "res://art/textures/render_cream_normal.jpg",
+        "res://art/textures/render_cream_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in; imported with --saturation=1.25"
+    },
+    {
+      "id": "cladding",
+      "kind": "texture",
+      "job": "ambientcg/CorrugatedSteel007A",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "CorrugatedSteel007A, a photographed surface",
+      "source": "https://ambientcg.com/a/CorrugatedSteel007A",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/cladding_albedo.jpg",
+        "res://art/textures/cladding_normal.jpg",
+        "res://art/textures/cladding_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in; imported with --neutral=0.86"
+    },
+    {
+      "id": "cladding_worn",
+      "kind": "texture",
+      "job": "ambientcg/CorrugatedSteel007B",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "CorrugatedSteel007B, a photographed surface",
+      "source": "https://ambientcg.com/a/CorrugatedSteel007B",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/cladding_worn_albedo.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in; imported with --neutral=0.86 --only-albedo"
+    },
+    {
+      "id": "paint_worn",
+      "kind": "texture",
+      "job": "ambientcg/PaintedMetal010",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "PaintedMetal010, a photographed surface",
+      "source": "https://ambientcg.com/a/PaintedMetal010",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/paint_worn_albedo.jpg",
+        "res://art/textures/paint_worn_normal.jpg",
+        "res://art/textures/paint_worn_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in; imported with --neutral=0.86"
+    },
+    {
+      "id": "roof_tiles",
+      "kind": "texture",
+      "job": "ambientcg/RoofingTiles012B",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "RoofingTiles012B, a photographed surface",
+      "source": "https://ambientcg.com/a/RoofingTiles012B",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/roof_tiles_albedo.jpg",
+        "res://art/textures/roof_tiles_normal.jpg",
+        "res://art/textures/roof_tiles_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "planks_green",
+      "kind": "texture",
+      "job": "polyhaven/green_rough_planks",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Green Rough Planks by Rob Tuytel: planks, painted, peeling, weathered",
+      "source": "https://polyhaven.com/a/green_rough_planks",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/planks_green_albedo.jpg",
+        "res://art/textures/planks_green_normal.jpg",
+        "res://art/textures/planks_green_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "planks_blue",
+      "kind": "texture",
+      "job": "polyhaven/blue_painted_planks",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Blue Painted Planks by Rob Tuytel: planks, painted, house, wooden, peeling",
+      "source": "https://polyhaven.com/a/blue_painted_planks",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/planks_blue_albedo.jpg",
+        "res://art/textures/planks_blue_normal.jpg",
+        "res://art/textures/planks_blue_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "wood_crate",
+      "kind": "texture",
+      "job": "polyhaven/raw_plank_wall",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Raw Plank Wall by Dimitrios Savva: weathered, chipped, worn, scratched, wooden, discolored, damaged, wood, planks, cabin",
+      "source": "https://polyhaven.com/a/raw_plank_wall",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/wood_crate_albedo.jpg",
+        "res://art/textures/wood_crate_normal.jpg",
+        "res://art/textures/wood_crate_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "steel_tread",
+      "kind": "texture",
+      "job": "ambientcg/DiamondPlate002",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "DiamondPlate002, a photographed surface",
+      "source": "https://ambientcg.com/a/DiamondPlate002",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/steel_tread_albedo.jpg",
+        "res://art/textures/steel_tread_normal.jpg",
+        "res://art/textures/steel_tread_roughness.jpg"
+      ],
+      "notes": "512 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "shutter",
+      "kind": "texture",
+      "job": "polyhaven/painted_metal_shutter",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Painted Metal Shutter by Dario Barresi, Rico Cilliers, Charlotte Baglioni: weathered, worn, dirty, stained, scratched, discolored, painted, metal, corrugated",
+      "source": "https://polyhaven.com/a/painted_metal_shutter",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/shutter_albedo.jpg",
+        "res://art/textures/shutter_normal.jpg",
+        "res://art/textures/shutter_roughness.jpg"
+      ],
+      "notes": "512 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "cardboard",
+      "kind": "texture",
+      "job": "ambientcg/Cardboard004",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Cardboard004, a photographed surface",
+      "source": "https://ambientcg.com/a/Cardboard004",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/cardboard_albedo.jpg",
+        "res://art/textures/cardboard_normal.jpg",
+        "res://art/textures/cardboard_roughness.jpg"
+      ],
+      "notes": "512 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "rubber_plain",
+      "kind": "texture",
+      "job": "ambientcg/Rubber004",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Rubber004, a photographed surface",
+      "source": "https://ambientcg.com/a/Rubber004",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/rubber_plain_albedo.jpg",
+        "res://art/textures/rubber_plain_normal.jpg",
+        "res://art/textures/rubber_plain_roughness.jpg"
+      ],
+      "notes": "512 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "fabric",
+      "kind": "texture",
+      "job": "ambientcg/Fabric062",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Fabric062, a photographed surface",
+      "source": "https://ambientcg.com/a/Fabric062",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/fabric_albedo.jpg",
+        "res://art/textures/fabric_normal.jpg",
+        "res://art/textures/fabric_roughness.jpg"
+      ],
+      "notes": "512 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "surface_grain",
+      "kind": "texture",
+      "job": "tools/art/surface_grain.py",
+      "generator": "made for this game",
+      "prompt": "Fine sand, pits and hairline scratches, tiling; seeded, so the script paints the same picture every time.",
+      "source": "tools/art/surface_grain.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/surface_grain.png"
+      ],
+      "notes": "512 px: red is light and dark, green and blue the bumps"
+    },
+    {
+      "id": "roof_slates",
+      "kind": "texture",
+      "job": "polyhaven/roof_slates_03",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Roof Slates 03 by Rob Tuytel: slates, even, tiles, slate, roof tiles, overlapping, roofing material, aged, durable roofing, slate roofing",
+      "source": "https://polyhaven.com/a/roof_slates_03",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/roof_slates_albedo.jpg",
+        "res://art/textures/roof_slates_normal.jpg",
+        "res://art/textures/roof_slates_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "concrete_barrier",
+      "kind": "model",
+      "job": "polyhaven/concrete_road_barrier",
+      "generator": "Poly Haven (free library)",
+      "prompt": "Concrete Road Barrier by Amal Kumar: road barrier, traffic barrier, safety barrier, wall, road, road block, blockade, partition, infrastructure",
+      "source": "https://polyhaven.com/a/concrete_road_barrier",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/concrete_barrier.glb"
+      ],
+      "notes": "2.00 × 0.82 × 0.60 m (x × y × z), base at y = -0.00, centre (-0.00, -0.00); 2.3 MB → 1.0 MB; 3 picture(s) at 1024 px JPEG (were up to 1024 px)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "oil_drum_red",
+      "kind": "model",
+      "job": "polyhaven/Barrel_01",
+      "generator": "Poly Haven (free library)",
+      "prompt": "Barrel_01 by Jorge Camacho: barrel, oil, explosive, radioactive, metal, red barrel, oil barrel, drums, fuel barrel, explosive barrel",
+      "source": "https://polyhaven.com/a/Barrel_01",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/oil_drum_red.glb"
+      ],
+      "notes": "0.58 × 0.88 × 0.58 m (x × y × z), base at y = 0.00, centre (-0.00, -0.00); 0.6 MB → 0.8 MB; 3 picture(s) at 1024 px JPEG (were up to 1024 px)",
+      "licence": "CC0-1.0"
+    },
+    {
+      "id": "brick_buff",
+      "kind": "texture",
+      "job": "polyhaven/yellow_brick",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Yellow Brick by Rob Tuytel: yellow, rough, lines, neat",
+      "source": "https://polyhaven.com/a/yellow_brick",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/brick_buff_albedo.jpg",
+        "res://art/textures/brick_buff_normal.jpg",
+        "res://art/textures/brick_buff_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in"
+    },
+    {
+      "id": "player_source_a",
+      "kind": "model",
+      "job": "2ce3f0a2-3b24-49e9-8943-d47700e0754f",
+      "generator": "image_to_3d",
+      "prompt": "Full-body photograph of a single paintball player standing in a neutral A-pose, arms held slightly away from the body, front view, centred, on a plain light grey studio background. Empty hands. Generic unbranded gear: dark full-face paintball mask with a clear goggle lens, loose padded jersey in olive green and charcoal, dark cargo pants with knee pads, black gloves, a harness belt with three short pod tubes. No logos, no text, no weapon. Even soft studio lighting, sharp focus, realistic.",
+      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261001_035212_2ce3f0a2-3b24-49e9-8943-d47700e0754f.glb",
+      "imported": "2026-10-01",
+      "files": [
+        "tools/art/players/source_a.glb"
+      ],
+      "notes": "What tools/art/players.sh shapes and paints the first man from (not in the game itself). As imported in Phase 2: 1.05 × 1.78 × 0.38 m (x × y × z), base at y = -0.00, centre (0.00, -0.00); 9.2 MB → 2.8 MB; emissive removed, roughness 0.85, 1 picture(s) at 2048 px JPEG (were up to 2048 px)"
+    },
+    {
+      "id": "player_source_b",
+      "kind": "model",
+      "job": "0744699c-8ac6-41fd-9d31-9627812b9461",
+      "generator": "image_to_3d",
+      "prompt": "The left figure of picture job 931e5577-7dd9-4e3e-a7da-816c0f31b91b (gpt_image_2_5), rigged and textured with PBR in an A-pose, idle clip 0. Picture prompt: Full-body photograph of two paintball players standing side by side with a wide gap between them, each in a neutral A-pose with arms held slightly away from the body, front view, both fully in frame from head to feet, on a plain light grey studio background. Empty hands. Left: a stocky man in a woodland camouflage padded jersey and matching camouflage pants with knee pads, an olive green full-face paintball mask with a smoked goggle lens, black gloves, a harness belt with three short pod tubes. Right: a slim woman with a dark ponytail, in a slate grey and dusty blue padded jersey and dark grey pants with knee pads, a black full-face paintball mask with a clear goggle lens, black gloves, a harness belt with three short pod tubes. Generic unbranded gear: no logos, no text, no weapon. Even soft studio lighting, sharp focus, realistic.",
+      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261003_000921_0744699c-8ac6-41fd-9d31-9627812b9461.glb",
+      "imported": "2026-10-03",
+      "files": [
+        "tools/art/players/source_b.glb"
+      ],
+      "notes": "What tools/art/players.sh shapes and paints the second and third men from (not in the game itself). As imported in Phase 2: 0.97 × 1.80 × 0.38 m (x × y × z), base at y = 0.00, centre (-0.00, 0.00); 13.9 MB → 5.7 MB; emissive removed, 1 unused picture(s) dropped, 3 picture(s) at 2048 px JPEG (were up to 2048 px)"
     }
   ]
 }

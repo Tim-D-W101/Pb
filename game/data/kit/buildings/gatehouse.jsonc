@@ -7,14 +7,17 @@
   "slabThickness_m": 0.2,
   "footprint_m": [0, 0, 6, 4],
   "floorMaterial": "concrete_floor",
-  "frames": "steel_painted",
+  "frames": "steel_blue",
   "gutters": "steel_painted",
   "fittings": "steel_painted",
   "ceilingLights": "enamel_white",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_blue", "plinth": "concrete_wall", "plinth_m": 0.35, "coping": "concrete_wall" },
+  "roofPlant": { "material": "steel_galvanised", "units": 1, "vents": 2 },
   "markings": {
     "color": "#d8d4c8",
     "lineWidth_m": 0.1,
-    "stencils": [ { "text": "GATEHOUSE", "at_m": [6.16, 2.6, 2], "size_m": 0.26, "yaw_deg": 90, "wall": true } ]
+    "stencils": [ { "text": "GATEHOUSE", "at_m": [6.16, 2.6, 2], "size_m": 0.26, "yaw_deg": 90, "wall": true, "color": "#f2efe4", "board": "steel_blue" } ]
   },
   "walls": [
     {

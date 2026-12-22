@@ -1,5 +1,5 @@
-// The dedicated server's settings for CI's networked rounds (tools/ci/net-round.sh): a round on every area, in all three
-// modes, with bots filling to ten. The rounds start as soon as everyone is in (the script's --host-wait), and each
+// The dedicated server's settings for CI's networked rounds (tools/ci/net-round.sh): a round on every area, in every
+// mode, with bots filling to ten (a front line with a hundred balls each). The rounds start as soon as everyone is in (the script's --host-wait), and each
 // round's summary is short.
 {
   "name": "CI networked rounds",
@@ -10,7 +10,8 @@
     { "level": "oxbarrow_works", "place": null, "mode": "teams", "size": 5, "objective": "eliminate", "tier": "normal" },
     { "level": "rail_yard", "place": null, "mode": "ffa", "size": 10, "objective": "eliminate", "tier": "normal" },
     { "level": "cold_store", "place": null, "mode": "solo", "size": 5, "objective": "eliminate", "tier": "normal" },
-    { "level": "hospital_wing", "place": null, "mode": "teams", "size": 5, "objective": "retrieve", "tier": "normal" }
+    { "level": "hospital_wing", "place": null, "mode": "teams", "size": 5, "objective": "retrieve", "tier": "normal" },
+    { "level": "oxbarrow_works", "place": "yard", "mode": "frontline", "size": 5, "balls": 100, "objective": "eliminate", "tier": "normal" }
   ],
   "bots": true,
   "vote": false,

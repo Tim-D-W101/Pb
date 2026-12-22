@@ -16,8 +16,8 @@ public static class HandPart
 /// the trigger hand round the pistol grip (the palm on its back and right side, three fingers
 /// wrapping round its front, the index finger through the guard on the trigger, the thumb over the
 /// top) and the support hand round the foregrip (four fingers round it from the left), each with a
-/// cuff and a sleeved forearm running back out of view. First person only: opponents' hands are
-/// their models'.
+/// cuff and a sleeved forearm running back out of view. First person only, and only without the art
+/// (<see cref="ViewArms"/> has the modelled arms): opponents' hands are their models'.
 /// </summary>
 public static class HandShape
 {
@@ -62,18 +62,33 @@ public static class HandShape
     /// <summary>
     /// The support hand holding a pod by its lower half, posed as it tips the pod into the loader: the
     /// pod's open end at <paramref name="mouth"/>, pointing along <paramref name="pour"/>, the arm coming up
-    /// from below on the left. The pod is a smoked tube full of paint (<paramref name="balls"/> of it) with
-    /// its lid flipped open. Returns where the hand grips it, for turning the whole about.
+    /// from below on the left. Returns where the hand grips it, for turning the whole about.
     /// </summary>
     public static Vector3 BuildPodHand(ShapeMesh m, Vector3 mouth, Vector3 pour, int balls)
     {
         pour = pour.Normalized();
+        Vector3 side = BuildPod(m, mouth, pour, balls);
+        // Held from the left round its lower half, the back of the hand down towards you.
+        Vector3 top = mouth - pour * 0.085f;
+        Grip pod = new(top, pour * -1f, side);
+        Hand(m, pod, fingers: new[] { 0.012f, 0.033f, 0.054f, 0.075f }, wrist: new Vector3(-0.3f, -0.5f, 0.81f), reach: 0.5f);
+        Chain(m, HandPart.Glove, Thumb, pod.At(0.004f, -0.026f, 0.004f), pod.At(-0.004f, -0.008f, -0.022f), pod.At(0.006f, 0.014f, -0.026f));
+        return top;
+    }
+
+    /// <summary>
+    /// A pod with its open end at <paramref name="mouth"/>, pointing along <paramref name="pour"/> (unit): a smoked tube full of
+    /// paint (<paramref name="balls"/> of it) with its lid flipped open. Returns the side its lid is on.
+    /// </summary>
+    public static Vector3 BuildPod(ShapeMesh m, Vector3 mouth, Vector3 pour, int balls)
+    {
         const float length = 0.19f, radius = 0.024f;
         Vector3 bottom = mouth - pour * length;
         // The tube, its rim at the mouth, and the lid hinged open beside it.
         var tube = new List<Vector2> { new(0f, 0f), new(radius * 0.9f, 0f), new(radius, 0.006f), new(radius, length - 0.004f), new(radius * 1.08f, length), new(radius * 0.9f, length) };
         m.Lathe((int)MarkerPart.Shell, bottom, ShapeMesh.BasisAlong(pour), tube, 14);
-        Vector3 side = pour.Cross(Vector3.Back).Normalized();
+        Vector3 across = pour.Cross(Vector3.Back);
+        Vector3 side = across.LengthSquared() > 1e-4f ? across.Normalized() : Vector3.Right;
         m.Pillow((int)MarkerPart.Lid, mouth + side * radius * 1.6f - pour * 0.006f, new Vector3(0.05f, 0.012f, 0.05f), ShapeMesh.BasisAlong(side), 3f, 4, 12);
         // Paint in it, three balls a layer, from the bottom up to a little short of the mouth.
         const float ball = 0.0087f;
@@ -90,12 +105,7 @@ public static class HandShape
             }
         }
 
-        // Held from the left round its lower half, the back of the hand down towards you.
-        Vector3 top = mouth - pour * 0.085f;
-        Grip pod = new(top, pour * -1f, side);
-        Hand(m, pod, fingers: new[] { 0.012f, 0.033f, 0.054f, 0.075f }, wrist: new Vector3(-0.3f, -0.5f, 0.81f), reach: 0.5f);
-        Chain(m, HandPart.Glove, Thumb, pod.At(0.004f, -0.026f, 0.004f), pod.At(-0.004f, -0.008f, -0.022f), pod.At(0.006f, 0.014f, -0.026f));
-        return top;
+        return side;
     }
 
     /// <summary>

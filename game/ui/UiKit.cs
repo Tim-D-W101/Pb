@@ -203,9 +203,13 @@ public static class UiKit
         int buttonWidth = 150, bool wrap = false)
     {
         HBoxContainer row = Row(10);
-        Label label = Body(name);
-        label.CustomMinimumSize = new Vector2(TouchUi.Phone ? 120 : 150, 0);
-        row.AddChild(label);
+        if (name.Length > 0)
+        {
+            Label label = Body(name);
+            label.CustomMinimumSize = new Vector2(TouchUi.Phone ? 120 : 150, 0);
+            row.AddChild(label);
+        }
+
         Container holder = row;
         // On a phone the choices wrap onto more lines where the screen's too narrow for them all.
         if (wrap || TouchUi.Phone)

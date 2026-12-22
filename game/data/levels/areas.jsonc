@@ -7,6 +7,11 @@
 //   timeLimit_s  how long the round lasts
 //   startPods    full pods you start with (the loader starts full); botPods the same for every bot
 //   pickups      whether the place's paint and air pickups are out
+// firstPlace: the place the menus have picked until you pick another (an id from the level's "places"): on the big
+// areas one of the smaller parts, where a first round finds its opponents sooner than it would in the whole of it.
+// Leave it out to start on the whole area.
+// firstMode: likewise the mode picked first (an id from rules.jsonc "modes"): what the area is best at. The first one there
+// if left out.
 // roster: the opponent spawns scripted solo runs over the whole area (smoke tests, demos) fill, in this
 // order, so they play out the same every time. Real rounds deal random starts (rules.jsonc "spawning").
 {
@@ -17,6 +22,7 @@
   "areas": [
     {
       "id": "oxbarrow_works", "displayName": "Oxbarrow Works", "file": "levels/oxbarrow_works.jsonc",
+      "firstPlace": "yard",
       "tiers": [
         { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 900, "startPods": 3, "botPods": 1, "pickups": true },
         { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 900, "startPods": 2, "botPods": 2, "pickups": true },
@@ -29,6 +35,7 @@
     },
     {
       "id": "rail_yard", "displayName": "The Rail Yard", "file": "levels/rail_yard.jsonc",
+      "firstPlace": "wagons",
       "tiers": [
         { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 840, "startPods": 2, "botPods": 1, "pickups": true },
         { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 780, "startPods": 2, "botPods": 2, "pickups": true },
@@ -41,6 +48,7 @@
     },
     {
       "id": "cold_store", "displayName": "The Cold Store", "file": "levels/cold_store.jsonc",
+      "firstPlace": "docks",
       "tiers": [
         { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 780, "startPods": 2, "botPods": 1, "pickups": true },
         { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 720, "startPods": 1, "botPods": 2, "pickups": true },
@@ -53,6 +61,7 @@
     },
     {
       "id": "hospital_wing", "displayName": "The Hospital Wing", "file": "levels/hospital_wing.jsonc",
+      "firstPlace": "courtyard",
       "tiers": [
         { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 720, "startPods": 2, "botPods": 2, "pickups": true },
         { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 660, "startPods": 1, "botPods": 2, "pickups": true },
@@ -66,6 +75,7 @@
     {
       // The big one: seven times the works, so rounds run longer, and there are buggies to cross it in.
       "id": "thornwick_woods", "displayName": "Thornwick Woods", "file": "levels/thornwick_woods.jsonc",
+      "firstPlace": "farm",
       "tiers": [
         { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 1200, "startPods": 3, "botPods": 1, "pickups": true },
         { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 1200, "startPods": 2, "botPods": 2, "pickups": true },
@@ -74,6 +84,20 @@
       "roster": [
         "farmyard", "barn", "farmhouse", "pump_house", "crossroads", "west_field", "east_field", "middle_copse",
         "fort_gate", "fort_tower"
+      ]
+    },
+    {
+      // The paintball club's own field: small and bright, short rounds, no pickups on the field (you carry what you bring).
+      "id": "sports_ground", "displayName": "The Sports Ground", "file": "levels/sports_ground.jsonc",
+      "firstMode": "frontline",
+      "tiers": [
+        { "id": "easy", "displayName": "Easy", "bots": "easy", "timeLimit_s": 600, "startPods": 3, "botPods": 2, "pickups": false },
+        { "id": "normal", "displayName": "Normal", "bots": "normal", "timeLimit_s": 540, "startPods": 2, "botPods": 2, "pickups": false },
+        { "id": "hard", "displayName": "Hard", "bots": "hard", "timeLimit_s": 480, "startPods": 2, "botPods": 3, "pickups": false }
+      ],
+      "roster": [
+        "north_box", "north_box_left", "north_box_right", "north_box_far_left", "north_box_far_right", "north_mid_left",
+        "north_mid_right", "north_wide_left", "north_wide_right", "north_centre"
       ]
     }
   ]

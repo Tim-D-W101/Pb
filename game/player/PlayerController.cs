@@ -36,6 +36,9 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
     private float _previousShoulder = 1f;
     private float _currentShoulder = 1f;
 
+    // Where you looked last frame, for how the marker trails a turn.
+    private float _lookedYaw, _lookedPitch;
+
     // The seat (M5.7): the head's sway against the pulls of driving (in the body's frame) and how fast it's going, the
     // seat's velocity at the last two ticks (its pulls), and the clock the shaking runs on.
     private Vector3 _seatLag, _seatLagSpeed, _seatVelocity, _seatPull;
@@ -210,6 +213,14 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         Body?.Capture();
     }
 
+    /// <summary>Front line: back behind your barrier, looking out over it, your marker and gloves wiped clean.</summary>
+    public override void PutBack(float yaw)
+    {
+        base.PutBack(yaw);
+        _currentRoll = _previousRoll = State.LeanRoll;
+        Body?.StartAfresh();
+    }
+
     /// <summary>Typing in the chat: your keys don't move you (the mouse still looks round).</summary>
     public bool Muted { get; set; }
 
@@ -318,10 +329,23 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         ViewModel.Side = State.Shoulder;
         // On a ladder, and at a buggy's wheel with the marker on its sling, it's out of sight.
         ViewModel.Lowered = State.OnLadder || State.Sling > 0.5f;
+        bool drives = Sim.Vehicles.Of(State) is { } driven && State.Seat == driven.Params.DriverSeat;
+        ViewModel.OneHanded = drives;
         ViewModel.RefillProgress = State.Marker.Refill.Active ? State.Marker.Refill.Progress(State.Marker.Paint.Params) : -1f;
-        int capacity = State.Marker.Paint.Params.Capacity;
+        int capacity = State.Marker.Paint.FullLoad;
         ViewModel.LoaderFill = capacity > 0 ? (float)State.Marker.Paint.Loader / capacity : 0f;
+        // The marker's own motion in your hands: how fast you're turning, walking and falling. A jump of the look (a respawn, a
+        // demo's cut) isn't a turn.
+        float dt = Mathf.Max((float)delta, 1e-4f);
+        var turned = new Vector2(Mathf.RadToDeg(Mathf.AngleDifference(_lookedYaw, _yaw)), Mathf.RadToDeg(_pitch - _lookedPitch));
+        (_lookedYaw, _lookedPitch) = (_yaw, _pitch);
+        bool riding = State.Vehicle >= 0;
+        ViewModel.Move((float)delta, turned.Length() > 60f ? Vector2.Zero : turned / dt, riding || State.Stance == Stance.Sliding ? 0f : speed,
+            riding ? 0f : State.Velocity.Y, riding || State.OnLadder || IsOnFloor(), !_settings.HeadBob);
         ApplyCamera((float)Engine.GetPhysicsInterpolationFraction(), Mathf.Min(1f, speed / Mathf.Max(0.1f, Move.RunSpeed)));
+        // Your hands on the wheel, seen from your own eyes: both, or the left alone with the marker up in the other.
+        bool own = drives && !ViewModel.ThirdPerson && !ViewModel.Hidden && Camera.Current;
+        World.VehicleViews.Current?.ShowHands(own ? State.Vehicle : -1, own, own && ViewModel.Lowered);
     }
 
     /// <summary>

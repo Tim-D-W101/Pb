@@ -58,7 +58,7 @@ public class SpawnPlannerTests
     [Fact]
     public void Every_mode_deals_starts_for_everyone_at_every_size()
     {
-        foreach (GameMode mode in TestData.Config.Rules.Modes)
+        foreach (GameMode mode in TestData.Config.Rules.Modes.Where(m => !m.IsFrontLine)) // (a front line has starts of its own: FrontLineLevelTests)
         {
             foreach (int size in mode.Sizes)
             {

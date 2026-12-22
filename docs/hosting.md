@@ -184,7 +184,7 @@ Comments (`// …`) are allowed.
 | `port` | The UDP port people join on (47820). If you change it, forward that port instead, and people join with `ADDRESS:PORT`. |
 | `password` | One everyone joining must type, or `""` for none. |
 | `maxPeople` | The most people in at once, at most 10. Bots fill the places nobody takes. |
-| `rotation` | The rounds it plays in turn, starting again after the last. Each has `level`, `place`, `mode`, `size`, `objective` and `tier`. |
+| `rotation` | The rounds it plays in turn, starting again after the last. Each has `level`, `place`, `mode`, `size`, `objective` and `tier`, and `balls` for a front line. |
 | `bots` | `true`: bots fill the empty places. `false`: only people play, so teams and free-for-all need at least two (co-op always has the squad). |
 | `vote` | `true`: after each round, everyone votes on where to play next instead of following the rotation. |
 | `lobbyWait_s` | A round starts once everyone in the lobby is ready, or this many seconds after the first person readies up (`0`: only when everyone is). |
@@ -194,10 +194,11 @@ A round in `rotation` takes these values:
 
 | Key | Values |
 |---|---|
-| `level` | `oxbarrow_works`, `rail_yard`, `cold_store`, `hospital_wing` |
+| `level` | `oxbarrow_works`, `rail_yard`, `cold_store`, `hospital_wing`, `thornwick_woods`, `sports_ground` |
 | `place` | `null` for the whole area, or one of its places: `warehouse`, `offices`, `yard`, `east_field` (Oxbarrow Works); `engine_shed`, `wagons`, `signal_box`, `goods_shed` (Rail Yard); `store`, `docks`, `plant_room` (Cold Store); `wings`, `courtyard`, `boiler_house`, `car_park` (Hospital Wing) |
-| `mode` | `solo` (co-op against the squad), `teams`, `ffa` (free-for-all) |
-| `size` | as the menus offer it: solo 3, 4, 6 or 9 opponents; teams 2–5 a side; ffa 4, 6, 8 or 10 players |
+| `mode` | `solo` (co-op against the squad), `teams`, `ffa` (free-for-all), `frontline` (played at `sports_ground`, the whole or `crossfire`; `rail_yard`, `wagons`; `oxbarrow_works`, `yard`; `thornwick_woods`, `farm`) |
+| `size` | as the menus offer it: solo 3, 4, 6 or 9 opponents; teams and front line 2–5 a side; ffa 4, 6, 8 or 10 players |
+| `balls` | front line only: how many paintballs each player starts with, `50`, `100` or `200` (100 if it's left out) |
 | `objective` | `eliminate`, `retrieve` or `hold` (free-for-all is always eliminate) |
 | `tier` | the difficulty: `easy`, `normal`, `hard` |
 
@@ -205,6 +206,8 @@ Anything that doesn't fit falls back, and the log says so when the server starts
 
 - an area it doesn't know becomes Oxbarrow Works;
 - a place the area doesn't have becomes the whole area;
+- a front line in an area without one becomes a round of teams, and at a place without one it moves to the area's first that has;
+- a number of paintballs that isn't offered becomes the nearest that is;
 - a size that needs more than ten players becomes the mode's usual one;
 - an objective the place has no room for becomes eliminate;
 - a difficulty it doesn't know becomes normal.
@@ -220,14 +223,14 @@ From a round on the dedicated server, with players joining from 100 ms away:
 2026-10-09 18:38:02 serving "Pb dedicated server" on UDP port 47820 (build 5b1f2e0, at most 10 people)
 2026-10-09 18:38:02 settings from /opt/pb-server/server.jsonc: 4 rounds in turn, bots on, vote off, password none
 2026-10-09 18:38:05 Cy joined (1 in the game)
-2026-10-09 18:38:05 Ada joined (2 in the game)
+2026-10-09 18:38:05 Abe joined (2 in the game)
 2026-10-09 18:38:05 turned away Dev: The server runs build 5b1f2e0 and you 3ccb5a6: update with Play.bat, and whoever runs the server starts it again.
-2026-10-09 18:38:12 round 1: Oxbarrow Works · Teams · 5 v 5 · Normal with Cy, Ada and 8 bots (seed 4270030047475795249)
+2026-10-09 18:38:12 round 1: Oxbarrow Works · Teams · 5 v 5 · Normal with Cy, Abe and 8 bots (seed 4270030047475795249)
 2026-10-09 18:38:27 everyone has the round built after 15.0 s
 2026-10-09 18:38:32 round 1 live
-2026-10-09 18:39:47 round 1 over: TimeUp, won by nobody after 75 s; Cy 1 out/1 hits, Ada 0 out/0 hits, Ferret 0 out/0 hits, …
+2026-10-09 18:39:47 round 1 over: TimeUp, won by nobody after 75 s; Cy 1 out/1 hits, Abe 0 out/0 hits, Ferret 0 out/0 hits, …
 2026-10-09 18:39:47   Cy: round trip 133 ms, 9.9 KB/s live, commands missing 58, late 91, too far ahead 0 (0 skipped), merged 15, violations 0, 17 shots in 75.0 s (0.2/s, cap 10.5/s)
-2026-10-09 18:39:47   Ada: round trip 125 ms, 9.9 KB/s live, commands missing 5, late 20, too far ahead 0 (0 skipped), merged 0, violations 0, 6 shots in 75.0 s (0.1/s, cap 10.5/s)
+2026-10-09 18:39:47   Abe: round trip 125 ms, 9.9 KB/s live, commands missing 5, late 20, too far ahead 0 (0 skipped), merged 0, violations 0, 6 shots in 75.0 s (0.1/s, cap 10.5/s)
 ```
 
 - **Rounds:** each has a line when it starts, when everyone has built it, when it goes live, and when it's over.

@@ -17,7 +17,7 @@ public static class DoorShapes
     {
         float w = spec.Width, h = spec.Height, t = spec.Kind.Thickness;
         int leaf = spec.Kind.Material.Index;
-        int metal = Find(materials, "steel_painted", leaf);
+        int metal = Find(materials, "steel_galvanised", leaf);
         int glass = Find(materials, "glass_dirty", metal);
         int rubber = Find(materials, "rubber_plain", metal);
         var mesh = new ShapeMesh();

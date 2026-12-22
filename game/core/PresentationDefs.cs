@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Pb.Sim.Data;
 
 namespace Pb.Game.Core;
@@ -36,6 +38,8 @@ public sealed class PresentationDef : IValidatable
 
     public FxDef Fx { get; set; } = new();
 
+    public InflatablesDef Inflatables { get; set; } = new();
+
     public CameraDef Camera { get; set; } = new();
 
     public ViewModelDef ViewModel { get; set; } = new();
@@ -58,9 +62,47 @@ public sealed class PresentationDef : IValidatable
 
     public LightingDef Lighting { get; set; } = new();
 
+    /// <summary>
+    /// What differs from <see cref="Lighting"/> at each place, by level id (<see cref="TrainingGroundPlace"/> for the
+    /// training ground, <see cref="MenuPlace"/> for the picture behind the menus, over its level's own light): only the
+    /// keys that change. Read it through <see cref="LightingAt"/>.
+    /// </summary>
+    public Dictionary<string, JsonElement> LightingByPlace { get; set; } = new();
+
+    public const string TrainingGroundPlace = "training_ground";
+
+    public const string MenuPlace = "menu";
+
+    private readonly Dictionary<string, LightingDef> _lightingAt = new();
+
+    /// <summary>
+    /// The light at a place: <see cref="Lighting"/> with that place's changes laid over it, and those of the places named
+    /// after it over those (the menu's over its level's). A place with none of its own has the base light. The one place
+    /// this is worked out; the levels, the training ground and the menu all ask here.
+    /// </summary>
+    public LightingDef LightingAt(params string[] places)
+    {
+        string key = string.Join('+', places);
+        if (!_lightingAt.TryGetValue(key, out LightingDef? light))
+        {
+            light = Lighting;
+            foreach (string place in places)
+            {
+                light = LightingByPlace.TryGetValue(place, out JsonElement changes) ? light.With(changes) : light;
+            }
+
+            _lightingAt[key] = light;
+        }
+
+        return light;
+    }
+
     public HorizonDef Horizon { get; set; } = new();
 
     public WeedsDef Weeds { get; set; } = new();
+
+    /// <summary>The blades of grass underfoot.</summary>
+    public TurfDef Turf { get; set; } = new();
 
     public CracksDef Cracks { get; set; } = new();
 
@@ -117,6 +159,9 @@ public sealed class PresentationDef : IValidatable
 
     /// <summary>What's drawn of the rolling ground beyond its own surfaces (M5.8): the water in its stream beds.</summary>
     public TerrainViewDef TerrainView { get; set; } = new();
+
+    /// <summary>How patches of ground and tracks run into what's round them.</summary>
+    public GroundEdgesDef GroundEdges { get; set; } = new();
 
     public YardFittingsDef YardFittings { get; set; } = new();
 
@@ -183,6 +228,7 @@ public sealed class PresentationDef : IValidatable
         Ball.Validate(v.Scope(nameof(Ball)));
         Splat.Validate(v.Scope(nameof(Splat)));
         Fx.Validate(v.Scope(nameof(Fx)));
+        Inflatables.Validate(v.Scope(nameof(Inflatables)));
         Camera.Validate(v.Scope(nameof(Camera)));
         ViewModel.Validate(v.Scope(nameof(ViewModel)));
         MarkerModel.Validate(v.Scope(nameof(MarkerModel)));
@@ -194,8 +240,22 @@ public sealed class PresentationDef : IValidatable
         Audio.Validate(v.Scope(nameof(Audio)));
         Graphics.Validate(v.Scope(nameof(Graphics)));
         Lighting.Validate(v.Scope(nameof(Lighting)));
+        foreach (string place in LightingByPlace.Keys)
+        {
+            Validator scope = v.Scope($"{nameof(LightingByPlace)}.{place}");
+            try
+            {
+                LightingAt(place).Validate(scope);
+            }
+            catch (JsonException ex)
+            {
+                scope.Error("", ex.Message);
+            }
+        }
+
         Horizon.Validate(v.Scope(nameof(Horizon)));
         Weeds.Validate(v.Scope(nameof(Weeds)));
+        Turf.Validate(v.Scope(nameof(Turf)), Weeds.Tallest_m);
         Cracks.Validate(v.Scope(nameof(Cracks)));
         Damp.Validate(v.Scope(nameof(Damp)));
         Graffiti.Validate(v.Scope(nameof(Graffiti)));
@@ -224,6 +284,7 @@ public sealed class PresentationDef : IValidatable
         Woods.Validate(v.Scope(nameof(Woods)));
         VehicleView.Validate(v.Scope(nameof(VehicleView)));
         TerrainView.Validate(v.Scope(nameof(TerrainView)));
+        GroundEdges.Validate(v.Scope(nameof(GroundEdges)));
         YardFittings.Validate(v.Scope(nameof(YardFittings)));
         PlaceBoundary.Validate(v.Scope(nameof(PlaceBoundary)));
         WallHangings.Validate(v.Scope(nameof(WallHangings)));
@@ -325,6 +386,56 @@ public sealed class SplatDef : IValidatable
     }
 }
 
+/// <summary>How an inflatable's fabric dents in and shivers where a ball strikes it (game/world/InflatableWobble.cs).</summary>
+public sealed class InflatablesDef : IValidatable
+{
+    /// <summary>How far the fabric dents in at the hit (m).</summary>
+    public float WobbleDepth_m { get; set; }
+
+    /// <summary>How far round the hit the fabric moves (m).</summary>
+    public float WobbleReach_m { get; set; }
+
+    /// <summary>How long it takes to settle (s), and how fast it shivers meanwhile (Hz).</summary>
+    public float WobbleFade_s { get; set; }
+
+    public float WobbleHz { get; set; }
+
+    /// <summary>How much of its own colour the fabric gives off, for the light let through it.</summary>
+    public float Glow { get; set; }
+
+    /// <summary>How much darker it is in the seams (0 to 1), and how deep the puckers along them are (m).</summary>
+    public float SeamShade { get; set; }
+
+    public float Pucker_m { get; set; }
+
+    /// <summary>How thick earlier games' paint marks are on it (0: none, 1: most panels), and their two colours.</summary>
+    public float Marks { get; set; }
+
+    public string[] MarkColors { get; set; } = Array.Empty<string>();
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Glow), Glow, 0, 1);
+        v.InRange(nameof(SeamShade), SeamShade, 0, 1);
+        v.InRange(nameof(Pucker_m), Pucker_m, 0, 0.02);
+        v.InRange(nameof(Marks), Marks, 0, 1);
+        if (MarkColors.Length != 2)
+        {
+            v.Error(nameof(MarkColors), "needs two colours");
+        }
+
+        foreach (string color in MarkColors)
+        {
+            TrainingGroundDef.Colour(v, nameof(MarkColors), color);
+        }
+
+        v.InRange(nameof(WobbleDepth_m), WobbleDepth_m, 0, 0.2);
+        v.InRange(nameof(WobbleReach_m), WobbleReach_m, 0.05, 3);
+        v.InRange(nameof(WobbleFade_s), WobbleFade_s, 0.05, 5);
+        v.InRange(nameof(WobbleHz), WobbleHz, 0, 60);
+    }
+}
+
 public sealed class FxDef : IValidatable
 {
     public int MaxBurstsPerFrame { get; set; }
@@ -413,10 +524,23 @@ public sealed class MarkerModelDef : IValidatable
 
     public float[] Foregrip_m { get; set; } = System.Array.Empty<float>();
 
-    /// <summary>Where an opponent's wrists go: the trigger hand behind the pistol grip, the other under the foregrip.</summary>
-    public float[] TriggerWrist_m { get; set; } = System.Array.Empty<float>();
+    /// <summary>What an opponent's hands are closed round: the middle of the pistol grip and of the foregrip where they hold them...</summary>
+    public float[] TriggerHold_m { get; set; } = System.Array.Empty<float>();
 
-    public float[] SupportWrist_m { get; set; } = System.Array.Empty<float>();
+    public float[] SupportHold_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>... and which way each runs, towards the thumb.</summary>
+    public float[] TriggerHoldUp { get; set; } = System.Array.Empty<float>();
+
+    public float[] SupportHoldUp { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Everything on the model higher than this is the loader (m); its shell takes this much of the side's colour (0-1).</summary>
+    public float LoaderFrom_m { get; set; }
+
+    public float LoaderColor { get; set; }
+
+    /// <summary>In first person only a band round it is, from and to this far above its bottom (m).</summary>
+    public float[] ViewBand_m { get; set; } = System.Array.Empty<float>();
 
     /// <summary>On opponents the barrel runs this far above the middle of the marker's hitbox, out to its front.</summary>
     public float MuzzleAbove_m { get; set; }
@@ -429,8 +553,17 @@ public sealed class MarkerModelDef : IValidatable
         v.Vector(nameof(Muzzle_m), Muzzle_m);
         v.Vector(nameof(PistolGrip_m), PistolGrip_m);
         v.Vector(nameof(Foregrip_m), Foregrip_m);
-        v.Vector(nameof(TriggerWrist_m), TriggerWrist_m);
-        v.Vector(nameof(SupportWrist_m), SupportWrist_m);
+        v.Vector(nameof(TriggerHold_m), TriggerHold_m);
+        v.Vector(nameof(SupportHold_m), SupportHold_m);
+        v.Vector(nameof(TriggerHoldUp), TriggerHoldUp);
+        v.Vector(nameof(SupportHoldUp), SupportHoldUp);
+        v.InRange(nameof(LoaderFrom_m), LoaderFrom_m, -1, 1);
+        v.InRange(nameof(LoaderColor), LoaderColor, 0, 1);
+        if (ViewBand_m.Length != 2 || ViewBand_m[0] > ViewBand_m[1])
+        {
+            v.Error(nameof(ViewBand_m), "two heights above the loader's bottom, the lower first");
+        }
+
         v.InRange(nameof(MuzzleAbove_m), MuzzleAbove_m, -0.3, 0.3);
         v.InRange(nameof(ViewScale), ViewScale, 0.2, 3);
     }
@@ -450,11 +583,20 @@ public sealed class ViewModelDef : IValidatable
     /// <summary>Barrel tip relative to the marker root: [right, up, forward] (m).</summary>
     public float[] MuzzleTip_m { get; set; } = System.Array.Empty<float>();
 
-    public float KickBack_m { get; set; }
+    /// <summary>How it moves in your hands (<see cref="Player.MarkerMotion"/>), and how a refill goes.</summary>
+    public ViewModelMotionDef Motion { get; set; } = new();
 
-    public float KickRecover_s { get; set; }
+    public ViewModelRefillDef Refill { get; set; } = new();
 
-    /// <summary>The colours of your gloves and sleeves.</summary>
+    /// <summary>Your arms: a model with a "trigger" and a "support" arm, each closed round what it holds.</summary>
+    public string Arms { get; set; } = "";
+
+    /// <summary>Which way each hand runs from its wrist: [right, up, forward].</summary>
+    public float[] TriggerAlong { get; set; } = System.Array.Empty<float>();
+
+    public float[] SupportAlong { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>The colours of the coded gloves and sleeves, for when the arms' art is missing.</summary>
     public string GloveColor { get; set; } = "";
 
     public string SleeveColor { get; set; } = "";
@@ -473,8 +615,127 @@ public sealed class ViewModelDef : IValidatable
         v.Vector(nameof(Offset_m), Offset_m);
         v.Vector(nameof(Rotation_deg), Rotation_deg);
         v.Vector(nameof(MuzzleTip_m), MuzzleTip_m);
+        v.Vector(nameof(TriggerAlong), TriggerAlong);
+        v.Vector(nameof(SupportAlong), SupportAlong);
+        Motion.Validate(v.Scope(nameof(Motion)));
+        Refill.Validate(v.Scope(nameof(Refill)));
+    }
+}
+
+/// <summary>How your marker moves in your hands in first person; <see cref="Player.MarkerMotion.Rules"/> says what each does.</summary>
+public sealed class ViewModelMotionDef : IValidatable
+{
+    public float Trail_s { get; set; }
+
+    public float TrailMost_deg { get; set; }
+
+    public float TrailSettle_s { get; set; }
+
+    public float TrailShift_mpdeg { get; set; }
+
+    public float Step_m { get; set; }
+
+    public float StepFull_mps { get; set; }
+
+    public float BobSide_m { get; set; }
+
+    public float BobUp_m { get; set; }
+
+    public float BobRoll_deg { get; set; }
+
+    public float Float_mpmps { get; set; }
+
+    public float FloatMost_m { get; set; }
+
+    public float Dip_m { get; set; }
+
+    public float DipFull_mps { get; set; }
+
+    public float Settle_s { get; set; }
+
+    public float KickBack_m { get; set; }
+
+    public float KickUp_deg { get; set; }
+
+    public float KickRoll_deg { get; set; }
+
+    public float KickRecover_s { get; set; }
+
+    public Player.MarkerMotion.Rules Rules => new(Trail_s, TrailMost_deg, TrailSettle_s, TrailShift_mpdeg, Step_m, StepFull_mps, BobSide_m, BobUp_m,
+        BobRoll_deg, Float_mpmps, FloatMost_m, Dip_m, DipFull_mps, Settle_s, KickBack_m, KickUp_deg, KickRoll_deg, KickRecover_s);
+
+    public void Validate(Validator v)
+    {
+        // Small on purpose: it's a marker held in both hands, and it mustn't draw the eye off the crosshair.
+        v.InRange(nameof(Trail_s), Trail_s, 0, 0.2);
+        v.InRange(nameof(TrailMost_deg), TrailMost_deg, 0, 10);
+        v.InRange(nameof(TrailSettle_s), TrailSettle_s, 0.01, 1);
+        v.InRange(nameof(TrailShift_mpdeg), TrailShift_mpdeg, 0, 0.02);
+        v.InRange(nameof(Step_m), Step_m, 0.2, 5);
+        v.InRange(nameof(StepFull_mps), StepFull_mps, 0.5, 20);
+        v.InRange(nameof(BobSide_m), BobSide_m, 0, 0.05);
+        v.InRange(nameof(BobUp_m), BobUp_m, 0, 0.05);
+        v.InRange(nameof(BobRoll_deg), BobRoll_deg, 0, 10);
+        v.InRange(nameof(Float_mpmps), Float_mpmps, 0, 0.05);
+        v.InRange(nameof(FloatMost_m), FloatMost_m, 0, 0.1);
+        v.InRange(nameof(Dip_m), Dip_m, 0, 0.15);
+        v.InRange(nameof(DipFull_mps), DipFull_mps, 0.5, 20);
+        v.InRange(nameof(Settle_s), Settle_s, 0.01, 1);
         v.InRange(nameof(KickBack_m), KickBack_m, 0, 0.2);
+        v.InRange(nameof(KickUp_deg), KickUp_deg, 0, 10);
+        v.InRange(nameof(KickRoll_deg), KickRoll_deg, 0, 10);
         v.InRange(nameof(KickRecover_s), KickRecover_s, 0.01, 2);
+    }
+}
+
+/// <summary>A refill in first person: the marker comes down and rolls the loader towards you, and your support hand fetches a pod and tips it in.</summary>
+public sealed class ViewModelRefillDef : IValidatable
+{
+    /// <summary>How far the marker is turned [nose up, nose left, rolled left] (deg) and moved [right, up, forward] (m) meanwhile.</summary>
+    public float[] Cant_deg { get; set; } = System.Array.Empty<float>();
+
+    public float[] Shift_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Where the pod's mouth is as it pours (on the marker's model, as imported), and which way the pod points [right, up, forward].</summary>
+    public float[] Mouth_m { get; set; } = System.Array.Empty<float>();
+
+    public float[] Pour { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Which way the hand runs from its wrist as it pours [right, up, forward].</summary>
+    public float[] Along { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>How far the pod's mouth is past the middle of the hand (m).</summary>
+    public float PodAbove_m { get; set; }
+
+    /// <summary>Where the hand goes for a pod, from the foregrip and from the loader alike [right, up, forward] (m), turning this far on the way (deg).</summary>
+    public float[] Away_m { get; set; } = System.Array.Empty<float>();
+
+    public float AwayTurn_deg { get; set; }
+
+    /// <summary>Of the whole refill (0-1): the hand's out of view by <see cref="Gone"/>, pouring from <see cref="Pouring"/> to <see cref="Poured"/>.</summary>
+    public float Gone { get; set; }
+
+    public float Pouring { get; set; }
+
+    public float Poured { get; set; }
+
+    /// <summary>How far the pod's shaken as it pours (m).</summary>
+    public float Shake_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.Vector(nameof(Cant_deg), Cant_deg);
+        v.Vector(nameof(Shift_m), Shift_m);
+        v.Vector(nameof(Mouth_m), Mouth_m);
+        v.Vector(nameof(Pour), Pour);
+        v.Vector(nameof(Along), Along);
+        v.Vector(nameof(Away_m), Away_m);
+        v.InRange(nameof(AwayTurn_deg), AwayTurn_deg, -90, 90);
+        v.InRange(nameof(PodAbove_m), PodAbove_m, 0, 0.3);
+        v.InRange(nameof(Gone), Gone, 0.02, 0.3);
+        v.InRange(nameof(Pouring), Pouring, Gone + 0.02, 0.6);
+        v.InRange(nameof(Poured), Poured, Pouring + 0.02, 0.98 - Gone);
+        v.InRange(nameof(Shake_m), Shake_m, 0, 0.05);
     }
 }
 
@@ -1505,6 +1766,9 @@ public sealed class GraphicsDef : IValidatable
 
     public float FsrSharpness { get; set; }
 
+    /// <summary>The corner shading of the presets that turn it on.</summary>
+    public CornerShadingDef CornerShading { get; set; } = new();
+
     public GraphicsPresetDef[] Presets { get; set; } = System.Array.Empty<GraphicsPresetDef>();
 
     public GraphicsPresetDef Find(string name)
@@ -1542,6 +1806,7 @@ public sealed class GraphicsDef : IValidatable
             {
                 p.ShadowSize = quality.ShadowSize;
                 p.ShadowDistance_m = quality.ShadowDistance_m;
+                p.ShadowFilter = quality.ShadowFilter;
             }
         }
 
@@ -1624,6 +1889,7 @@ public sealed class GraphicsDef : IValidatable
             v.Error(nameof(FrameCapMobile), $"{FrameCapMobile} isn't one of the frame caps offered ({string.Join(", ", GameSettings.FrameCaps)})");
         }
 
+        CornerShading.Validate(v.Scope(nameof(CornerShading)));
         MobileBudget.Validate(v.Scope(nameof(MobileBudget)));
         AutoScale.Validate(v.Scope(nameof(AutoScale)));
     }
@@ -1716,6 +1982,36 @@ public sealed class MobileBudgetDef : IValidatable
     }
 }
 
+/// <summary>
+/// The shading in corners and under things (screen-space ambient occlusion, a preset's <c>ssao</c>), and the light
+/// bounced off what's near (<c>ssil</c>): how far they look round each point, how strong, and how much of the corner
+/// shading shows in full sun too (0-1), which keeps things sitting on the ground at midday.
+/// </summary>
+public sealed class CornerShadingDef : IValidatable
+{
+    public float Radius_m { get; set; }
+
+    public float Intensity { get; set; }
+
+    public float Power { get; set; }
+
+    public float InSun { get; set; }
+
+    public float BounceRadius_m { get; set; }
+
+    public float BounceIntensity { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Radius_m), Radius_m, 0.05, 16);
+        v.InRange(nameof(Intensity), Intensity, 0, 16);
+        v.InRange(nameof(Power), Power, 0.1, 8);
+        v.InRange(nameof(InSun), InSun, 0, 1);
+        v.InRange(nameof(BounceRadius_m), BounceRadius_m, 0.05, 16);
+        v.InRange(nameof(BounceIntensity), BounceIntensity, 0, 16);
+    }
+}
+
 public sealed class GraphicsPresetDef : IValidatable
 {
     public string Name { get; set; } = "";
@@ -1781,9 +2077,53 @@ public sealed class GraphicsPresetDef : IValidatable
     [Optional]
     public int ShadowSplits { get; set; } = 4;
 
+    /// <summary>
+    /// How finely the sun's shadow edges are smoothed: 0 (hard) to 5, as Godot's soft shadow filter quality. Each step
+    /// takes more samples of the shadow map a pixel.
+    /// </summary>
+    [Optional]
+    public int ShadowFilter { get; set; } = 2;
+
+    /// <summary>Whether one shadow split fades into the next, instead of a line on the ground where the shadows coarsen.</summary>
+    [Optional]
+    public bool ShadowBlend { get; set; }
+
+    /// <summary>How finely the corner shading is worked out: 0 to 4 (Godot's SSAO quality), and at half the picture's size or all of it.</summary>
+    [Optional]
+    public int SsaoQuality { get; set; } = 2;
+
+    [Optional]
+    public bool SsaoHalf { get; set; } = true;
+
+    /// <summary>
+    /// How sharp the surfaces' textures stay where they're seen at a glance (the ground ahead of you): up to this many
+    /// samples, as a power of two (0 = off, 2 = 4, 4 = 16).
+    /// </summary>
+    [Optional]
+    public int Anisotropy { get; set; } = 2;
+
+    /// <summary>
+    /// The clouds' steps: the drifting clouds are marched through this many times a pixel of sky, which gives them
+    /// height; 0 draws them flat (phones and Low).
+    /// </summary>
+    [Optional]
+    public int CloudSteps { get; set; }
+
+    /// <summary>Temporal antialiasing (each frame blended with the last ones): the smoothest edges, a little softer in motion.</summary>
+    [Optional]
+    public bool Taa { get; set; }
+
     /// <summary>How far the level's trees are drawn, as a share of presentation.jsonc <c>woods</c>'s ranges.</summary>
     [Optional]
     public float ViewScale { get; set; } = 1f;
+
+    /// <summary>The share of the trees' and hedges' leafy boughs drawn (the ones left are drawn bigger).</summary>
+    [Optional]
+    public float LeafDensity { get; set; } = 1f;
+
+    /// <summary>Whether the crowns of a level's own trees cast dappled shadows (their trunks and branches always do).</summary>
+    [Optional]
+    public bool LeafShadows { get; set; }
 
     /// <summary>
     /// How small a mesh's detail may get on the screen before a simpler version of it is drawn (Godot's mesh LOD
@@ -1791,6 +2131,13 @@ public sealed class GraphicsPresetDef : IValidatable
     /// </summary>
     [Optional]
     public float LodThreshold_px { get; set; } = 1f;
+
+    /// <summary>
+    /// The size of cube (m) a player's shape is simplified to for casting their shadow (<c>ShadowShape</c>): no finer than the
+    /// shadow map's own dots; 0 has the players cast their own.
+    /// </summary>
+    [Optional]
+    public float PlayerShadowCell_m { get; set; }
 
     /// <summary>Whether the level is drawn in 3D behind the main menu (off on a phone: it'd keep the GPU busy in the menus).</summary>
     [Optional]
@@ -1817,23 +2164,44 @@ public sealed class GraphicsPresetDef : IValidatable
             v.Error(nameof(ShadowSplits), $"{ShadowSplits} is not 1, 2 or 4");
         }
 
+        v.InRange(nameof(ShadowFilter), ShadowFilter, 0, 5);
+        v.InRange(nameof(SsaoQuality), SsaoQuality, 0, 4);
+        v.InRange(nameof(Anisotropy), Anisotropy, 0, 4);
+        v.InRange(nameof(CloudSteps), CloudSteps, 0, 64);
         v.InRange(nameof(ViewScale), ViewScale, 0.2, 2);
+        v.InRange(nameof(LeafDensity), LeafDensity, 0.1, 1);
         v.InRange(nameof(LodThreshold_px), LodThreshold_px, 0, 32);
+        v.InRange(nameof(PlayerShadowCell_m), PlayerShadowCell_m, 0, 0.2);
     }
 }
 
 /// <summary>
-/// Weeds and dry grass wherever rain falls (nothing overhead): on scrubland and dirt, in cracks in the
-/// asphalt, along the foot of walls and around props. Placement is seeded by the level id, so it's the
-/// same every run. Presentation only: paint and players pass through weeds.
+/// The plants standing on open ground (nothing overhead): meadow grass, flowers, ferns, nettles and the rest, each a card cut
+/// from a picture of eight; in cracks in the asphalt, along the foot of walls and around props too. Placement is seeded by the
+/// level id, so it's the same every run. Presentation only: paint and players pass through them, and so does the sim's sight,
+/// so none stands taller than <see cref="Tallest_m"/> where people play. The turf under them is <see cref="TurfDef"/>'s.
 /// </summary>
 public sealed class WeedsDef : IValidatable
 {
-    /// <summary>Tufts per square metre by ground material id. Materials not listed grow none.</summary>
+    /// <summary>The mixes that aren't a ground material's: what grows in cracks, along edges, and on ground without a mix of its own.</summary>
+    public const string CrackMix = "cracks", EdgeMix = "edges", OtherMix = "other";
+
+    /// <summary>The picture of the plants, four cells across and two down.</summary>
+    public string Picture { get; set; } = "";
+
+    /// <summary>Plants per square metre by ground material id. Materials not listed grow none.</summary>
     public Dictionary<string, float> Density_perM2 { get; set; } = new();
 
-    /// <summary>Grassland: grasses outnumber weeds here.</summary>
-    public string[] GrassMaterials { get; set; } = System.Array.Empty<string>();
+    /// <summary>The plants by name.</summary>
+    public Dictionary<string, WeedPlantDef> Plants { get; set; } = new();
+
+    /// <summary>What share of each plant grows on each ground material, and in cracks, along edges, and on any other ground.</summary>
+    public Dictionary<string, Dictionary<string, float>> Mix { get; set; } = new();
+
+    /// <summary>Plants of a kind drift together: how much where one stands decides what it is (0 not at all, 1 altogether), and how big the drifts are.</summary>
+    public float Drift { get; set; }
+
+    public float DriftSize_m { get; set; }
 
     /// <summary>On these materials weeds only grow in cracks.</summary>
     public string[] CrackMaterials { get; set; } = System.Array.Empty<string>();
@@ -1843,7 +2211,10 @@ public sealed class WeedsDef : IValidatable
 
     public float CrackWidth_m { get; set; }
 
-    /// <summary>Tufts per metre along the foot of walls, columns and props on open ground, within this reach of them.</summary>
+    /// <summary>How tall plants in cracks stand, as a share of their usual height.</summary>
+    public float CrackHeight { get; set; }
+
+    /// <summary>Plants per metre along the foot of walls, columns and props on open ground, within this reach of them.</summary>
     public float EdgeDensity_perM { get; set; }
 
     public float EdgeReach_m { get; set; }
@@ -1853,15 +2224,18 @@ public sealed class WeedsDef : IValidatable
 
     public float Bare { get; set; }
 
-    public float HeightMin_m { get; set; }
+    /// <summary>No plant (nor the turf) stands taller than this inside a place: the sim sees through them, so they must never hide anybody.</summary>
+    public float Tallest_m { get; set; }
 
-    public float HeightMax_m { get; set; }
+    /// <summary>How many times as tall they stand out past a place's bounds, where nobody can go.</summary>
+    public float BeyondHeight { get; set; }
 
-    /// <summary>A tuft's width as a multiple of its height.</summary>
-    public float Width { get; set; }
-
-    /// <summary>Tufts are tinted with one of these, from straw to olive.</summary>
+    /// <summary>Plants are tinted with one of these; the grasses on dry ground with one of the dry ones.</summary>
     public string[] Colors { get; set; } = System.Array.Empty<string>();
+
+    public string[] DryMaterials { get; set; } = System.Array.Empty<string>();
+
+    public string[] DryColors { get; set; } = System.Array.Empty<string>();
 
     /// <summary>How far tips sway, how fast, and the size of the gusts that roll across.</summary>
     public float WindSway_m { get; set; }
@@ -1870,10 +2244,10 @@ public sealed class WeedsDef : IValidatable
 
     public float GustSize_m { get; set; }
 
-    /// <summary>No tufts this close to a pickup, so grass never hides a pod.</summary>
+    /// <summary>No plants this close to a pickup, so grass never hides a pod.</summary>
     public float PickupClearance_m { get; set; }
 
-    /// <summary>Tufts are grouped in squares this big so whole groups can be culled.</summary>
+    /// <summary>Plants are grouped in squares this big so whole groups can be culled.</summary>
     public float ChunkSize_m { get; set; }
 
     /// <summary>People push the weeds aside: within this reach of someone's feet, leaning this far at the tip, and springing back over this long after they've gone.</summary>
@@ -1893,15 +2267,48 @@ public sealed class WeedsDef : IValidatable
             }
         }
 
+        v.InRange(nameof(Tallest_m), Tallest_m, 0.05, 0.35);
+        foreach ((string name, WeedPlantDef plant) in Plants)
+        {
+            plant.Validate(v.Scope($"{nameof(Plants)}.{name}"), Tallest_m);
+        }
+
+        foreach ((string site, Dictionary<string, float> shares) in Mix)
+        {
+            float all = 0f;
+            foreach ((string plant, float share) in shares)
+            {
+                all += share;
+                if (share < 0f || !Plants.ContainsKey(plant))
+                {
+                    v.Error(nameof(Mix), $"'{site}': '{plant}' isn't one of the plants, or its share is below 0");
+                }
+            }
+
+            if (all <= 0f)
+            {
+                v.Error(nameof(Mix), $"'{site}' has nothing in it");
+            }
+        }
+
+        foreach (string site in new[] { CrackMix, EdgeMix, OtherMix })
+        {
+            if (!Mix.ContainsKey(site))
+            {
+                v.Error(nameof(Mix), $"needs a mix for '{site}'");
+            }
+        }
+
+        v.InRange(nameof(Drift), Drift, 0, 1);
+        v.InRange(nameof(DriftSize_m), DriftSize_m, 0.5, 100);
         v.InRange(nameof(CrackSpacing_m), CrackSpacing_m, 0.5, 50);
         v.InRange(nameof(CrackWidth_m), CrackWidth_m, 0.01, CrackSpacing_m);
+        v.InRange(nameof(CrackHeight), CrackHeight, 0.1, 1);
         v.InRange(nameof(EdgeDensity_perM), EdgeDensity_perM, 0, 20);
         v.InRange(nameof(EdgeReach_m), EdgeReach_m, 0.05, 2);
         v.InRange(nameof(ClumpSize_m), ClumpSize_m, 0.5, 100);
         v.InRange(nameof(Bare), Bare, 0, 0.95);
-        v.InRange(nameof(HeightMin_m), HeightMin_m, 0.02, 2);
-        v.InRange(nameof(HeightMax_m), HeightMax_m, HeightMin_m, 2);
-        v.InRange(nameof(Width), Width, 0.2, 4);
+        v.InRange(nameof(BeyondHeight), BeyondHeight, 1, 5);
         v.InRange(nameof(WindSway_m), WindSway_m, 0, 0.5);
         v.InRange(nameof(WindSpeed), WindSpeed, 0, 10);
         v.InRange(nameof(GustSize_m), GustSize_m, 1, 200);
@@ -1910,19 +2317,138 @@ public sealed class WeedsDef : IValidatable
         v.InRange(nameof(PushLinger_s), PushLinger_s, 0.05, 10);
         v.InRange(nameof(PickupClearance_m), PickupClearance_m, 0, 5);
         v.InRange(nameof(ChunkSize_m), ChunkSize_m, 4, 64);
-        if (Colors.Length == 0)
+        foreach ((string name, string[] colors) in new[] { (nameof(Colors), Colors), (nameof(DryColors), DryColors) })
         {
-            v.Error(nameof(Colors), "needs at least one colour");
-        }
-
-        foreach (string c in Colors)
-        {
-            if (!Godot.Color.HtmlIsValid(c))
+            if (colors.Length == 0)
             {
-                v.Error(nameof(Colors), $"'{c}' is not a valid colour");
+                v.Error(name, "needs at least one colour");
+            }
+
+            foreach (string c in colors)
+            {
+                TrainingGroundDef.Colour(v, name, c);
             }
         }
     }
+}
+
+/// <summary>One of the plants in <see cref="WeedsDef"/>'s picture.</summary>
+public sealed class WeedPlantDef
+{
+    /// <summary>Its cell in the picture (0 to 7, across then down).</summary>
+    public int Cell { get; set; }
+
+    /// <summary>How tall its card stands, least and most (m; the plant fills most of it), and how wide it is as a multiple of that.</summary>
+    public float[] Height_m { get; set; } = System.Array.Empty<float>();
+
+    public float Width { get; set; }
+
+    /// <summary>How far it takes the colour of the turf where it stands (1 a grass, 0 a flower or a fern in its own colours).</summary>
+    public float Turf { get; set; }
+
+    public void Validate(Validator v, float tallest)
+    {
+        v.InRange(nameof(Cell), Cell, 0, 7);
+        FlockDef.Pair(v, nameof(Height_m), Height_m, 0.02f, tallest);
+        v.InRange(nameof(Width), Width, 0.2, 4);
+        v.InRange(nameof(Turf), Turf, 0, 1);
+    }
+}
+
+/// <summary>
+/// The blades of grass underfoot (game/world/Turf.cs): how thick, tall and dry they are by ground material, and how they look.
+/// How many are drawn and how far off comes from the graphics preset ("weedDensity", "weedDistance_m").
+/// </summary>
+public sealed class TurfDef
+{
+    /// <summary>Tufts per square metre near the eye at a weed density of 1, and blades to a tuft.</summary>
+    public float Tufts_perM2 { get; set; }
+
+    public int Blades { get; set; }
+
+    /// <summary>The weed density from which a blade near the eye curves over (three triangles, not one).</summary>
+    public float CurvedFrom { get; set; }
+
+    /// <summary>The square of tufts laid out over and over (m on a side).</summary>
+    public float Tile_m { get; set; }
+
+    /// <summary>How far it's drawn as a share of the preset's weed distance, at most how far, and the share of that where it's at its thickest.</summary>
+    public float DistanceShare { get; set; }
+
+    public float DistanceMax_m { get; set; }
+
+    public float ThickShare { get; set; }
+
+    /// <summary>How the ground's kinds grow it, by material id (none on the rest).</summary>
+    public Dictionary<string, TurfGroundDef> Grounds { get; set; } = new();
+
+    /// <summary>The plan of it is a point every so far.</summary>
+    public float MapCell_m { get; set; }
+
+    /// <summary>The shortest and tallest a tuft stands on ground of height 1, the size of its taller clumps, and how many times as tall it is past the bounds.</summary>
+    public float HeightMin_m { get; set; }
+
+    public float HeightMax_m { get; set; }
+
+    public float ClumpSize_m { get; set; }
+
+    public float BeyondHeight { get; set; }
+
+    public float BladeWidth_m { get; set; }
+
+    /// <summary>Its colour where it's lush and where it's dry (as the ground's photos are), and how dark a blade's root and how light its tip is against that.</summary>
+    public string LushColor { get; set; } = "";
+
+    public string StrawColor { get; set; } = "";
+
+    public float RootShade { get; set; }
+
+    public float TipLight { get; set; }
+
+    public float WindSway_m { get; set; }
+
+    public void Validate(Validator v, float tallest)
+    {
+        v.InRange(nameof(Tufts_perM2), Tufts_perM2, 1, 200);
+        v.InRange(nameof(Blades), Blades, 1, 20);
+        v.InRange(nameof(CurvedFrom), CurvedFrom, 0, 2);
+        v.InRange(nameof(Tile_m), Tile_m, 2, 32);
+        v.InRange(nameof(DistanceShare), DistanceShare, 0.1, 4);
+        v.InRange(nameof(DistanceMax_m), DistanceMax_m, 5, 200);
+        v.InRange(nameof(ThickShare), ThickShare, 0.05, 1);
+        v.InRange(nameof(MapCell_m), MapCell_m, 0.1, 4);
+        v.InRange(nameof(HeightMin_m), HeightMin_m, 0.01, tallest);
+        v.InRange(nameof(HeightMax_m), HeightMax_m, HeightMin_m, tallest);
+        v.InRange(nameof(ClumpSize_m), ClumpSize_m, 0.1, 50);
+        v.InRange(nameof(BeyondHeight), BeyondHeight, 1, 5);
+        v.InRange(nameof(BladeWidth_m), BladeWidth_m, 0.001, 0.05);
+        v.InRange(nameof(RootShade), RootShade, 0, 2);
+        v.InRange(nameof(TipLight), TipLight, 0, 3);
+        v.InRange(nameof(WindSway_m), WindSway_m, 0, 0.5);
+        TrainingGroundDef.Colour(v, nameof(LushColor), LushColor);
+        TrainingGroundDef.Colour(v, nameof(StrawColor), StrawColor);
+        foreach ((string material, TurfGroundDef ground) in Grounds)
+        {
+            Validator scope = v.Scope($"{nameof(Grounds)}.{material}");
+            scope.InRange(nameof(TurfGroundDef.Cover), ground.Cover, 0, 1);
+            // The sim sees through it: never tall enough to hide anybody.
+            scope.InRange(nameof(TurfGroundDef.Height), ground.Height, 0, System.Math.Min(2, tallest / System.Math.Max(HeightMax_m, 0.01f)));
+            scope.InRange(nameof(TurfGroundDef.Dry), ground.Dry, 0, 1);
+        }
+    }
+}
+
+/// <summary>How turf grows on one kind of ground.</summary>
+public sealed class TurfGroundDef
+{
+    /// <summary>The share of the ground it covers.</summary>
+    public float Cover { get; set; }
+
+    /// <summary>How tall it stands, as a multiple of <see cref="TurfDef"/>'s heights.</summary>
+    public float Height { get; set; }
+
+    /// <summary>How dry it is: 0 the lush colour, 1 the straw.</summary>
+    public float Dry { get; set; }
 }
 
 /// <summary>
@@ -2084,14 +2610,8 @@ public sealed class CharactersDef : IValidatable
 
     public float ArmbandGap_m { get; set; }
 
-    /// <summary>A dark gaiter over the generated neck, which is a thin pale strip between the mask and the collar: its radius where the neck can't be measured, the room it leaves outside the mesh, its length, and its colour.</summary>
-    public float GaiterRadius_m { get; set; }
-
-    public float GaiterGap_m { get; set; }
-
-    public float GaiterLength_m { get; set; }
-
-    public string GaiterColor { get; set; } = "#241f1c";
+    /// <summary>How much of the side's colour in the clothes is given off as light as well (0: none), so a side can be told in deep shade.</summary>
+    public float TeamGlow { get; set; }
 
     /// <summary>How far a ball hitting a body at full speed turns its upper body away (degrees; slower balls less).</summary>
     public float Flinch_deg { get; set; }
@@ -2129,6 +2649,10 @@ public sealed class CharactersDef : IValidatable
     public float LadderLimbMove_s { get; set; }
 
     public float LadderLimbSwing_m { get; set; }
+
+    public float LadderTurn_s { get; set; }
+
+    public float RefillEase_s { get; set; }
 
     /// <summary>How far the hips drop for each metre the eye drops (crouching).</summary>
     public float HipDropPerEyeDrop { get; set; }
@@ -2169,6 +2693,15 @@ public sealed class CharactersDef : IValidatable
     public float SupportGrip { get; set; }
 
     public float GripDrop_m { get; set; }
+
+    /// <summary>Where what a closed hand holds lies, from the wrist: out of the palm, and along the hand (m).</summary>
+    public float[] GripInHand_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>The furthest a shoulder comes forward for a hand that can't reach its grip (degrees).</summary>
+    public float ReachOut_deg { get; set; }
+
+    /// <summary>Where the crouch takes the hips lower than the clips do, it takes over from them over this much either side (m).</summary>
+    public float CrouchEase_m { get; set; }
 
     /// <summary>
     /// How the body moves: "animated" plays the animation set (<see cref="AnimSet"/>, Phase 5), "steps" plants each foot in
@@ -2213,13 +2746,7 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(ArmbandRadius_m), ArmbandRadius_m, 0.01, 0.3);
         v.InRange(nameof(ArmbandWidth_m), ArmbandWidth_m, 0.01, 0.5);
         v.InRange(nameof(ArmbandGap_m), ArmbandGap_m, 0, 0.05);
-        v.InRange(nameof(GaiterRadius_m), GaiterRadius_m, 0.03, 0.14);
-        v.InRange(nameof(GaiterGap_m), GaiterGap_m, 0, 0.03);
-        v.InRange(nameof(GaiterLength_m), GaiterLength_m, 0.02, 0.12);
-        if (!Godot.Color.HtmlIsValid(GaiterColor))
-        {
-            v.Error(nameof(GaiterColor), $"'{GaiterColor}' is not a valid colour");
-        }
+        v.InRange(nameof(TeamGlow), TeamGlow, 0, 1);
         v.InRange(nameof(Flinch_deg), Flinch_deg, 0, 30);
         v.InRange(nameof(Breath_deg), Breath_deg, 0, 5);
         v.InRange(nameof(BreathRest_hz), BreathRest_hz, 0.05, 2);
@@ -2232,6 +2759,8 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(LadderHipsDown_m), LadderHipsDown_m, 0, 0.4);
         v.InRange(nameof(LadderLimbMove_s), LadderLimbMove_s, 0.02, 1);
         v.InRange(nameof(LadderLimbSwing_m), LadderLimbSwing_m, 0, 0.3);
+        v.InRange(nameof(LadderTurn_s), LadderTurn_s, 0.05, 1);
+        v.InRange(nameof(RefillEase_s), RefillEase_s, 0.05, 1);
         if (Legs is not ("animated" or "steps" or "clips"))
         {
             v.Error(nameof(Legs), $"'{Legs}' is none of \"animated\", \"steps\" and \"clips\"");
@@ -2257,6 +2786,13 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(TriggerGrip), TriggerGrip, 0, 1);
         v.InRange(nameof(SupportGrip), SupportGrip, 0, 1);
         v.InRange(nameof(GripDrop_m), GripDrop_m, -0.3, 0.3);
+        if (GripInHand_m.Length != 2)
+        {
+            v.Error(nameof(GripInHand_m), "two distances: out of the palm, and along the hand");
+        }
+
+        v.InRange(nameof(ReachOut_deg), ReachOut_deg, 0, 45);
+        v.InRange(nameof(CrouchEase_m), CrouchEase_m, 0.001, 0.2);
         v.InRange(nameof(ClipBlend_s), ClipBlend_s, 0.02, 2);
         v.InRange(nameof(MaxLegYaw_deg), MaxLegYaw_deg, 0, 90);
     }
@@ -2325,8 +2861,26 @@ public sealed class AnimBlendDef : IValidatable
 
     public float Out_ps2 { get; set; } = 40f;
 
+    /// <summary>The jump's legs coming in and going out.</summary>
+    public float Air_ps2 { get; set; } = 110f;
+
+    /// <summary>Off the ground for this long (s) is a jump or a drop, not a step down...</summary>
+    public float AirAfter_s { get; set; } = 0.09f;
+
+    /// <summary>... its start and its end are the body rising and falling this fast (m/s) ...</summary>
+    public float AirFull_mps { get; set; } = 3.2f;
+
+    /// <summary>... and landing this fast (m/s) the knees give all the landing clip's way.</summary>
+    public float LandFull_mps { get; set; } = 4f;
+
+    /// <summary>Going down into a slide and out of it.</summary>
+    public float Slide_ps2 { get; set; } = 24f;
+
     public void Validate(Validator v)
     {
+        v.InRange(nameof(AirAfter_s), AirAfter_s, 0, 1);
+        v.InRange(nameof(AirFull_mps), AirFull_mps, 0.5, 20);
+        v.InRange(nameof(LandFull_mps), LandFull_mps, 0.5, 20);
         v.InRange(nameof(MovingFrom), MovingFrom, 0, 1);
         v.InRange(nameof(MovingBy), MovingBy, 0.05, 2);
         v.InRange(nameof(LastStep), LastStep, 0, 1);
@@ -2339,6 +2893,7 @@ public sealed class AnimBlendDef : IValidatable
                  {
                      (nameof(Moving_ps2), Moving_ps2), (nameof(Direction_ps2), Direction_ps2), (nameof(Crouch_ps2), Crouch_ps2),
                      (nameof(Lean_ps2), Lean_ps2), (nameof(Sprint_ps2), Sprint_ps2), (nameof(Refill_ps2), Refill_ps2), (nameof(Out_ps2), Out_ps2),
+                     (nameof(Air_ps2), Air_ps2), (nameof(Slide_ps2), Slide_ps2),
                  })
         {
             v.InRange(name, value, 1, 10000);
@@ -2678,7 +3233,11 @@ public sealed class CharacterClipsDef
     public string? CrouchWalk { get; set; }
 }
 
-/// <summary>Sun, sky and atmosphere (spec mood: overcast late afternoon).</summary>
+/// <summary>
+/// The light at a place: the sun, the sky, the shade, the haze far off, how rooms are lit and how the picture is toned.
+/// presentation.jsonc <c>lighting</c> is the base, and <c>lightingByPlace</c> what each place changes
+/// (<see cref="PresentationDef.LightingAt"/>).
+/// </summary>
 public sealed class LightingDef : IValidatable
 {
     /// <summary>Sun height above the horizon.</summary>
@@ -2697,46 +3256,269 @@ public sealed class LightingDef : IValidatable
 
     public string SkyHorizonColor { get; set; } = "";
 
+    /// <summary>How quickly the sky goes from its horizon colour to its top colour: lower keeps the pale band low.</summary>
+    public float SkyCurve { get; set; }
+
+    /// <summary>How bright the sky itself is drawn (and so how much light it sheds).</summary>
+    public float SkyEnergy { get; set; }
+
+    public SunGlowDef SunGlow { get; set; } = new();
+
+    /// <summary>What the sky's light bounces up off (the underside of the sky, below the haze).</summary>
     public string GroundColor { get; set; } = "";
 
     /// <summary>0 = clear sky, 1 = fully overcast.</summary>
     public float CloudCover { get; set; }
 
+    /// <summary>How bright the shade is: the light that comes from everywhere but the sun.</summary>
     public float AmbientEnergy { get; set; }
 
-    public string FogColor { get; set; } = "";
+    /// <summary>
+    /// The shade's own colour, and the share of its light that's the sky's instead (0-1): all sky turns the shade blue
+    /// under a blue sky, none lights every side of a thing alike.
+    /// </summary>
+    public string AmbientColor { get; set; } = "";
 
-    public float FogDensity { get; set; }
+    public float AmbientSkyShare { get; set; }
 
-    public float Exposure { get; set; }
+    public PhoneLightDef OnPhone { get; set; } = new();
+
+    public HazeDef Haze { get; set; } = new();
+
+    public ToneDef Tone { get; set; } = new();
+
+    public GlowDef Glow { get; set; } = new();
+
+    public RoomLightDef Rooms { get; set; } = new();
 
     public CloudsDef Clouds { get; set; } = new();
 
     public VolumetricFogDef VolumetricFog { get; set; } = new();
 
+    /// <summary>
+    /// This light with <paramref name="changes"/> laid over it: the same keys, only those that differ, and inside a block
+    /// only that block's keys that differ. A key the light hasn't got is an error, as it is anywhere in the data.
+    /// </summary>
+    public LightingDef With(JsonElement changes)
+    {
+        JsonObject whole = JsonSerializer.SerializeToNode(this, Jsonc.Options)!.AsObject();
+        Lay(changes, whole);
+        return whole.Deserialize<LightingDef>(Jsonc.Options)!;
+    }
+
+    private static void Lay(JsonElement changes, JsonObject over)
+    {
+        if (changes.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("each place takes the lighting keys it changes, in { }");
+        }
+
+        foreach (JsonProperty change in changes.EnumerateObject())
+        {
+            if (change.Value.ValueKind == JsonValueKind.Object && over[change.Name] is JsonObject block)
+            {
+                Lay(change.Value, block);
+            }
+            else
+            {
+                over[change.Name] = JsonNode.Parse(change.Value.GetRawText());
+            }
+        }
+    }
+
     public void Validate(Validator v)
     {
+        SunGlow.Validate(v.Scope(nameof(SunGlow)));
+        OnPhone.Validate(v.Scope(nameof(OnPhone)));
+        Haze.Validate(v.Scope(nameof(Haze)));
+        Tone.Validate(v.Scope(nameof(Tone)));
+        Glow.Validate(v.Scope(nameof(Glow)));
+        Rooms.Validate(v.Scope(nameof(Rooms)));
         Clouds.Validate(v.Scope(nameof(Clouds)));
         VolumetricFog.Validate(v.Scope(nameof(VolumetricFog)));
         v.InRange(nameof(SunElevation_deg), SunElevation_deg, 1, 89);
         v.InRange(nameof(SunAzimuth_deg), SunAzimuth_deg, 0, 360);
         v.InRange(nameof(SunEnergy), SunEnergy, 0, 16);
         v.InRange(nameof(SunShadowBlur), SunShadowBlur, 0, 8);
+        v.InRange(nameof(SkyCurve), SkyCurve, 0.01, 1);
+        v.InRange(nameof(SkyEnergy), SkyEnergy, 0, 8);
         v.InRange(nameof(CloudCover), CloudCover, 0, 1);
         v.InRange(nameof(AmbientEnergy), AmbientEnergy, 0, 16);
-        v.InRange(nameof(FogDensity), FogDensity, 0, 0.1);
-        v.InRange(nameof(Exposure), Exposure, 0.05, 16);
+        v.InRange(nameof(AmbientSkyShare), AmbientSkyShare, 0, 1);
         foreach ((string key, string value) in new[]
                  {
                      (nameof(SunColor), SunColor), (nameof(SkyTopColor), SkyTopColor), (nameof(SkyHorizonColor), SkyHorizonColor),
-                     (nameof(GroundColor), GroundColor), (nameof(FogColor), FogColor),
+                     (nameof(GroundColor), GroundColor), (nameof(AmbientColor), AmbientColor),
                  })
         {
-            if (!Godot.Color.HtmlIsValid(value))
-            {
-                v.Error(key, $"'{value}' is not a valid colour");
-            }
+            TrainingGroundDef.Colour(v, key, value);
         }
+    }
+}
+
+/// <summary>The sun as the sky draws it: its disc's width, and the glow round it (how far it reaches, how strong).</summary>
+public sealed class SunGlowDef : IValidatable
+{
+    public float Disc_deg { get; set; }
+
+    public float Reach_deg { get; set; }
+
+    public float Strength { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Disc_deg), Disc_deg, 0, 10);
+        v.InRange(nameof(Reach_deg), Reach_deg, 1, 90);
+        v.InRange(nameof(Strength), Strength, 0, 4);
+    }
+}
+
+/// <summary>
+/// The shares of the sun's light and the shade's that the Compatibility renderer (phones) draws with: it adds the sun to
+/// the shade in the screen's colours, not in light, which would otherwise wash out everything in the sun.
+/// </summary>
+public sealed class PhoneLightDef : IValidatable
+{
+    public float Sun { get; set; }
+
+    public float Shade { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Sun), Sun, 0, 2);
+        v.InRange(nameof(Shade), Shade, 0, 2);
+    }
+}
+
+/// <summary>
+/// The haze far off: nothing nearer than <see cref="From_m"/>, thickening to <see cref="Most"/> (0-1) at
+/// <see cref="To_m"/>, slower at first the higher <see cref="Curve"/> is. The edge of the world goes into it, so the sky
+/// below the horizon is its colour too; <see cref="SkyShare"/> is how much of it is the sky's colour that way instead.
+/// </summary>
+public sealed class HazeDef : IValidatable
+{
+    public string Color { get; set; } = "";
+
+    public float From_m { get; set; }
+
+    public float To_m { get; set; }
+
+    public float Curve { get; set; }
+
+    public float Most { get; set; }
+
+    public float SkyShare { get; set; }
+
+    public void Validate(Validator v)
+    {
+        TrainingGroundDef.Colour(v, nameof(Color), Color);
+        v.InRange(nameof(From_m), From_m, 0, 5000);
+        v.InRange(nameof(To_m), To_m, From_m + 1f, 10000);
+        v.InRange(nameof(Curve), Curve, 0.1, 8);
+        v.InRange(nameof(Most), Most, 0, 1);
+        v.InRange(nameof(SkyShare), SkyShare, 0, 1);
+    }
+}
+
+/// <summary>
+/// How the light is turned into the picture's colours: the curve it's fitted to the screen with, the brightness that
+/// reads as pure white, the exposure, and the colours' strength and contrast after it (1 = as they come).
+/// </summary>
+public sealed class ToneDef : IValidatable
+{
+    public string Curve { get; set; } = "";
+
+    public float White { get; set; }
+
+    public float Exposure { get; set; }
+
+    public float Saturation { get; set; }
+
+    public float Contrast { get; set; }
+
+    public Godot.Environment.ToneMapper Mapper => Curve switch
+    {
+        "linear" => Godot.Environment.ToneMapper.Linear,
+        "reinhard" => Godot.Environment.ToneMapper.Reinhardt,
+        "filmic" => Godot.Environment.ToneMapper.Filmic,
+        "agx" => Godot.Environment.ToneMapper.Agx,
+        _ => Godot.Environment.ToneMapper.Aces,
+    };
+
+    public void Validate(Validator v)
+    {
+        if (Curve is not ("linear" or "reinhard" or "filmic" or "aces" or "agx"))
+        {
+            v.Error(nameof(Curve), $"'{Curve}' is not one of linear, reinhard, filmic, aces, agx");
+        }
+
+        v.InRange(nameof(White), White, 1, 32);
+        v.InRange(nameof(Exposure), Exposure, 0.05, 16);
+        v.InRange(nameof(Saturation), Saturation, 0, 3);
+        v.InRange(nameof(Contrast), Contrast, 0.2, 3);
+    }
+}
+
+/// <summary>
+/// The glow round what's brighter than the screen can show, on the presets that turn it on: how strong, how much
+/// everything glows a little (bloom), and how bright a thing has to be (1 = white in full light).
+/// </summary>
+public sealed class GlowDef : IValidatable
+{
+    public float Intensity { get; set; }
+
+    public float Bloom { get; set; }
+
+    public float Threshold { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Intensity), Intensity, 0, 4);
+        v.InRange(nameof(Bloom), Bloom, 0, 1);
+        v.InRange(nameof(Threshold), Threshold, 0, 8);
+    }
+}
+
+/// <summary>
+/// How rooms are lit where no light of their own reaches (LevelBuilder's probe for each indoor area): the colour, how
+/// bright the darkest is and how much a fully lit one (a kit building's area "light" of 1) has on top, and how much a
+/// room's surfaces mirror it. The rooms' "light" in the kit is gameplay (bots see worse in the dark), so brightening
+/// the look is done here.
+/// </summary>
+public sealed class RoomLightDef : IValidatable
+{
+    public string Color { get; set; } = "";
+
+    public float Least { get; set; }
+
+    public float PerLight { get; set; }
+
+    /// <summary>What some rooms have on top, by area name: those whose walls are too dark for the light the rest have.</summary>
+    public Dictionary<string, float> Extra { get; set; } = new();
+
+    public float Reflections { get; set; }
+
+    /// <summary>
+    /// How far outside a room its light fades out (through a doorway, into the next room's or the daylight). The engine
+    /// fades a probe inside its box, so the box is this much bigger than the room all round: its walls, floor and ceiling
+    /// have all of its light.
+    /// </summary>
+    public float Blend_m { get; set; }
+
+    public float EnergyFor(string area, float light) => Least + PerLight * light + Extra.GetValueOrDefault(area);
+
+    public void Validate(Validator v)
+    {
+        TrainingGroundDef.Colour(v, nameof(Color), Color);
+        v.InRange(nameof(Least), Least, 0, 8);
+        v.InRange(nameof(PerLight), PerLight, 0, 8);
+        foreach ((string area, float extra) in Extra)
+        {
+            v.InRange($"{nameof(Extra)}.{area}", extra, -4, 8);
+        }
+
+        v.InRange(nameof(Reflections), Reflections, 0, 2);
+        v.InRange(nameof(Blend_m), Blend_m, 0, 10);
     }
 }
 
@@ -2767,10 +3549,10 @@ public sealed class VolumetricFogDef : IValidatable
 /// <summary>
 /// The deck of cloud drifting over the sky (game/world/CloudDeck.cs): its height, the size of its noise's
 /// tile on it (bigger makes bigger clouds), the wind moving it ([x, z] m/s: +x east, +z south), how
-/// opaque the thickest cloud is, its lit and shaded colours (sRGB), how much of the sky's own still
-/// cloud cover stays showing behind it as a higher layer (0-1), and the heights in the sky (degrees above
-/// the horizon) that layer fades out between, before it pinches to a smear overhead. How much sky it
-/// covers is the lighting's cloudCover.
+/// opaque the thickest cloud is, its lit and shaded colours (sRGB), how tall the clouds stand and how puffy their edges
+/// are (0-1), the noise's seed, and the thin, still, high cloud painted on the sky behind them: how strongly it shows
+/// (0-1), how much of the sky it covers, and the heights in the sky (degrees above the horizon) it fades out between,
+/// before it pinches to a smear overhead. How much sky the deck covers is the lighting's cloudCover.
 /// </summary>
 public sealed class CloudsDef : IValidatable
 {
@@ -2786,7 +3568,18 @@ public sealed class CloudsDef : IValidatable
 
     public string ShadeColor { get; set; } = "";
 
+    /// <summary>How much brighter than white the sunlit cloud is drawn, before the tone curve.</summary>
+    public float Brightness { get; set; }
+
+    public float Tall_m { get; set; }
+
+    public float Puff { get; set; }
+
+    public int Seed { get; set; }
+
     public float HighLayer { get; set; }
+
+    public float HighLayerCover { get; set; }
 
     public float[] HighLayerFade_deg { get; set; } = System.Array.Empty<float>();
 
@@ -2802,7 +3595,12 @@ public sealed class CloudsDef : IValidatable
         v.InRange(nameof(Opacity), Opacity, 0, 1);
         TrainingGroundDef.Colour(v, nameof(LitColor), LitColor);
         TrainingGroundDef.Colour(v, nameof(ShadeColor), ShadeColor);
+        v.InRange(nameof(Brightness), Brightness, 0.1, 8);
+        v.InRange(nameof(Tall_m), Tall_m, 10, 3000);
+        v.InRange(nameof(Puff), Puff, 0, 1);
+        v.InRange(nameof(Seed), Seed, 0, 1000000);
         v.InRange(nameof(HighLayer), HighLayer, 0, 1);
+        v.InRange(nameof(HighLayerCover), HighLayerCover, 0, 1);
         FlockDef.Pair(v, nameof(HighLayerFade_deg), HighLayerFade_deg, 0f, 90f);
     }
 }
@@ -2897,6 +3695,14 @@ public sealed class HorizonDef : IValidatable
 
     public HorizonRingDef[] Rings { get; set; } = System.Array.Empty<HorizonRingDef>();
 
+    /// <summary>The picture of a wood's edge the rings are made of (silhouettes in <see cref="Color"/> without it).</summary>
+    [Optional]
+    public string? Picture { get; set; }
+
+    /// <summary>The country rising round the place.</summary>
+    [Optional]
+    public HillsDef? Hills { get; set; }
+
     /// <summary>Buildings far off among the trees, and their colour (looks only).</summary>
     [Optional]
     public LandmarkDef[]? Landmarks { get; set; }
@@ -2926,9 +3732,107 @@ public sealed class HorizonDef : IValidatable
         }
 
         Smoke?.Validate(v.Scope(nameof(Smoke)));
+        Hills?.Validate(v.Scope(nameof(Hills)));
         if (LandmarkColor is not null && !Godot.Color.HtmlIsValid(LandmarkColor))
         {
             v.Error(nameof(LandmarkColor), $"'{LandmarkColor}' is not a valid colour");
+        }
+    }
+}
+
+/// <summary>
+/// The country round a place on the horizon, fields and woods rising into low hills: from and to these distances from the
+/// place's middle, as high as this (least and most) at the far edge, the hills and the fields about these sizes across, the
+/// fields' three colours (two greens and a straw), and the share of it wooded and the woods' colour.
+/// </summary>
+public sealed class HillsDef : IValidatable
+{
+    public float From_m { get; set; }
+
+    public float To_m { get; set; }
+
+    public float[] Height_m { get; set; } = System.Array.Empty<float>();
+
+    public float Size_m { get; set; }
+
+    public float Fields_m { get; set; }
+
+    public string[] FieldColors { get; set; } = System.Array.Empty<string>();
+
+    public float Woods { get; set; }
+
+    public string WoodColor { get; set; } = "";
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(From_m), From_m, 100, 5000);
+        v.InRange(nameof(To_m), To_m, From_m + 50, 5000);
+        FlockDef.Pair(v, nameof(Height_m), Height_m, 0f, 400f);
+        v.InRange(nameof(Size_m), Size_m, 1, 2000);
+        v.InRange(nameof(Fields_m), Fields_m, 10, 1000);
+        v.InRange(nameof(Woods), Woods, 0, 1);
+        if (FieldColors.Length != 3)
+        {
+            v.Error(nameof(FieldColors), "takes three colours");
+        }
+
+        foreach (string c in FieldColors)
+        {
+            TrainingGroundDef.Colour(v, nameof(FieldColors), c);
+        }
+
+        TrainingGroundDef.Colour(v, nameof(WoodColor), WoodColor);
+    }
+}
+
+/// <summary>
+/// How the ground's patches and tracks run into the ground round them (game/world/GroundEdges.cs), instead of stopping at a
+/// ruled line.
+/// </summary>
+public sealed class GroundEdgesDef : IValidatable
+{
+    /// <summary>The materials with ragged edges, by id; patches of any other keep straight ones.</summary>
+    public string[] Ragged { get; set; } = System.Array.Empty<string>();
+
+    /// <summary>A patch starts thinning this far inside its edge, and is gone this far outside.</summary>
+    public float Inset_m { get; set; }
+
+    public float Outset_m { get; set; }
+
+    /// <summary>The same for a track's verges.</summary>
+    public float RoadInset_m { get; set; }
+
+    public float RoadOutset_m { get; set; }
+
+    /// <summary>How solid a track is between its ruts, by its material's id (1 as solid as in them; whole for one not listed).</summary>
+    public Dictionary<string, float> RoadMiddle { get; set; } = new();
+
+    /// <summary>How far each rut is from a track's middle, how wide, and how dark against the rest of it.</summary>
+    public float Rut_m { get; set; }
+
+    public float RutWidth_m { get; set; }
+
+    public float RutShade { get; set; }
+
+    /// <summary>How far over the ground a track is drawn.</summary>
+    public float Lift_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Inset_m), Inset_m, 0, 5);
+        v.InRange(nameof(Outset_m), Outset_m, 0, 5);
+        v.InRange(nameof(RoadInset_m), RoadInset_m, 0, 2);
+        v.InRange(nameof(RoadOutset_m), RoadOutset_m, 0, 2);
+        v.InRange(nameof(Rut_m), Rut_m, 0.2, 3);
+        v.InRange(nameof(RutWidth_m), RutWidth_m, 0.05, 2);
+        v.InRange(nameof(RutShade), RutShade, 0, 1);
+        v.InRange(nameof(Lift_m), Lift_m, 0, 0.05);
+        foreach ((string material, float middle) in RoadMiddle)
+        {
+            if (middle < 0f || middle > 1f)
+            {
+                v.Error(nameof(RoadMiddle), $"'{material}': {middle} is outside 0–1");
+            }
         }
     }
 }
@@ -3416,6 +4320,9 @@ public sealed class HudDef : IValidatable
 
     public float ChatShow_s { get; set; }
 
+    /// <summary>A round played again starts without its briefing: a line says what's being played, this long (s).</summary>
+    public float RulesLine_s { get; set; }
+
     public string[] Callsigns { get; set; } = System.Array.Empty<string>();
 
     public CalloutsDef Callouts { get; set; } = new();
@@ -3439,6 +4346,7 @@ public sealed class HudDef : IValidatable
         v.InRange(nameof(CalloutMark_s), CalloutMark_s, 0.5, 30);
         v.InRange(nameof(ChatLines), ChatLines, 1, 20);
         v.InRange(nameof(ChatShow_s), ChatShow_s, 1, 120);
+        v.InRange(nameof(RulesLine_s), RulesLine_s, 0, 30);
         if (Callsigns.Length < 9 || Callsigns.Distinct().Count() != Callsigns.Length)
         {
             v.Error(nameof(Callsigns), "needs at least nine different callsigns (one per opponent)");
@@ -3639,6 +4547,9 @@ public sealed class SpectatorDef : IValidatable
 {
     public float Duration_s { get; set; }
 
+    /// <summary>Any key, click or tap skips the rest from this long after the hit (s): the presses of the fight you were in don't.</summary>
+    public float SkipAfter_s { get; set; }
+
     /// <summary>Camera position: this far above your eye and this far back from the shooter's line.</summary>
     public float Height_m { get; set; }
 
@@ -3652,6 +4563,7 @@ public sealed class SpectatorDef : IValidatable
     public void Validate(Validator v)
     {
         v.InRange(nameof(Duration_s), Duration_s, 0.5, 30);
+        v.InRange(nameof(SkipAfter_s), SkipAfter_s, 0, 30);
         v.InRange(nameof(Height_m), Height_m, 0, 10);
         v.InRange(nameof(Back_m), Back_m, 0, 20);
         v.InRange(nameof(FollowBack_m), FollowBack_m, 0.5, 20);
@@ -4677,7 +5589,43 @@ public sealed class WoodsDef : IValidatable
 
     public string[] LeafColors { get; set; } = System.Array.Empty<string>();
 
+    /// <summary>The picture of four boughs the leaves are cut from (one is painted at load without it).</summary>
+    public string LeafPicture { get; set; } = "";
+
+    /// <summary>The bark's photo and its relief, how big a piece of trunk it shows, and a tint; a plain colour without it.</summary>
+    public string BarkAlbedo { get; set; } = "";
+
+    public string BarkNormal { get; set; } = "";
+
+    public float BarkTile_m { get; set; }
+
+    public string BarkTint { get; set; } = "";
+
     public string BarkColor { get; set; } = "";
+
+    /// <summary>How much moss grows on the trunks' shady sides (0 none, 1 all over them), and its colour.</summary>
+    public float Moss { get; set; }
+
+    public string MossColor { get; set; } = "";
+
+    /// <summary>Boughs on a tree 12 m tall at a leaf density of 1.</summary>
+    public float Boughs { get; set; }
+
+    /// <summary>The crowns' shadows: cards to a tree, and the share of each left open for the sun to come through.</summary>
+    public int ShadowCards { get; set; }
+
+    public float Dapple { get; set; }
+
+    /// <summary>Leaves on the hedges: sprigs per square metre, their size, how far out of the hedge they may stand, how far off they're drawn, and their tints.</summary>
+    public float Hedge_perM2 { get; set; }
+
+    public float[] HedgeSprig_m { get; set; } = System.Array.Empty<float>();
+
+    public float HedgeOut_m { get; set; }
+
+    public float HedgeRange_m { get; set; }
+
+    public string[] HedgeColors { get; set; } = System.Array.Empty<string>();
 
     public float Sway_m { get; set; }
 
@@ -4717,6 +5665,28 @@ public sealed class WoodsDef : IValidatable
         }
 
         TrainingGroundDef.Colour(v, nameof(BarkColor), BarkColor);
+        TrainingGroundDef.Colour(v, nameof(BarkTint), BarkTint);
+        TrainingGroundDef.Colour(v, nameof(MossColor), MossColor);
+        v.InRange(nameof(BarkTile_m), BarkTile_m, 0.1, 10);
+        v.InRange(nameof(Moss), Moss, 0, 1);
+        v.InRange(nameof(Boughs), Boughs, 0, 400);
+        v.InRange(nameof(ShadowCards), ShadowCards, 0, 40);
+        v.InRange(nameof(Dapple), Dapple, 0, 0.9);
+        v.InRange(nameof(Hedge_perM2), Hedge_perM2, 0, 20);
+        FlockDef.Pair(v, nameof(HedgeSprig_m), HedgeSprig_m, 0.05f, 3f);
+        // Paint breaks on the hedge's own faces: its leaves mustn't stand far out of them.
+        v.InRange(nameof(HedgeOut_m), HedgeOut_m, 0, 0.12);
+        v.InRange(nameof(HedgeRange_m), HedgeRange_m, 10, 1000);
+        if (HedgeColors.Length == 0)
+        {
+            v.Error(nameof(HedgeColors), "needs at least one colour");
+        }
+
+        foreach (string c in HedgeColors)
+        {
+            TrainingGroundDef.Colour(v, nameof(HedgeColors), c);
+        }
+
         v.InRange(nameof(Sway_m), Sway_m, 0, 2);
     }
 }
@@ -5042,7 +6012,7 @@ public sealed class CreepersDef : IValidatable
 /// <summary>
 /// The level behind the main menu (game/ui/MenuBackdrop.cs), seen from a camera drifting from one
 /// point to the other and back over period_s, at fov_deg (vertical); shade is how dark the menu's
-/// wash gets on its left, where the panels sit (it fades to a quarter of that on the right).
+/// wash gets on its left, where the panels sit.
 /// </summary>
 public sealed class MenuBackdropDef : IValidatable
 {
@@ -5054,6 +6024,12 @@ public sealed class MenuBackdropDef : IValidatable
     public float Fov_deg { get; set; }
 
     public float Shade { get; set; }
+
+    /// <summary>What's left of the title screen's wash on the right, away from its buttons.</summary>
+    public float ShadeRight { get; set; }
+
+    /// <summary>The wash on the right behind every other screen, whose words run all the way across.</summary>
+    public float ShadeScreens { get; set; }
 
     /// <summary>The shot for <paramref name="level"/>, else the first.</summary>
     public BackdropShotDef ShotFor(string? level) => System.Array.Find(Shots, s => s.Level == level) ?? Shots[0];
@@ -5073,6 +6049,8 @@ public sealed class MenuBackdropDef : IValidatable
         v.InRange(nameof(Period_s), Period_s, 5, 600);
         v.InRange(nameof(Fov_deg), Fov_deg, 20, 120);
         v.InRange(nameof(Shade), Shade, 0, 1);
+        v.InRange(nameof(ShadeRight), ShadeRight, 0, 1);
+        v.InRange(nameof(ShadeScreens), ShadeScreens, 0, 1);
     }
 }
 
@@ -5470,12 +6448,21 @@ public sealed class TerrainViewDef : IValidatable
 
     public float WaterSpecular { get; set; } = 0.6f;
 
+    /// <summary>What it takes from the sky looking along it (sRGB), how steep its ripples are, and how fast it slides along (m/s).</summary>
+    public string WaterSkyColor { get; set; } = "#a9b7c2";
+
+    public float WaterRipple { get; set; } = 0.05f;
+
+    public float WaterFlow_mps { get; set; } = 0.25f;
+
     public void Validate(Validator v)
     {
         v.InRange(nameof(WaterDepth_m), WaterDepth_m, 0, 2);
         v.InRange(nameof(WaterInset_m), WaterInset_m, 0, 5);
         v.InRange(nameof(WaterRoughness), WaterRoughness, 0, 1);
         v.InRange(nameof(WaterSpecular), WaterSpecular, 0, 1);
+        v.InRange(nameof(WaterRipple), WaterRipple, 0, 0.5);
+        v.InRange(nameof(WaterFlow_mps), WaterFlow_mps, 0, 5);
     }
 }
 
@@ -5506,6 +6493,35 @@ public sealed class VehicleViewDef : IValidatable
 
     /// <summary>The steering wheel turns this many times as far as the front wheels do.</summary>
     public float SteeringRatio { get; set; }
+
+    /// <summary>The model built by tools/art/vehicles (the shape built in code without the art), and the colours it's painted, one vehicle after another.</summary>
+    [Optional]
+    public string Model { get; set; } = "";
+
+    public List<string> PaintColors { get; set; } = new();
+
+    /// <summary>How brightly its lamps glow (1 is white paper in the sun): the headlamps, the tail lamps, and the tail lamps braking.</summary>
+    public float HeadLampGlow { get; set; }
+
+    public float TailLampGlow { get; set; }
+
+    public float BrakeLampGlow { get; set; }
+
+    /// <summary>
+    /// The model's suspension arms: where they pivot (right of its middle and up, and how far in from the wheel's middle
+    /// they end), how far above and below that the upper and lower ones are, and how long the model's arm is.
+    /// </summary>
+    public float[] ArmPivot_m { get; set; } = { 0.3f, 0.39f, 0.125f };
+
+    public float ArmSpread_m { get; set; }
+
+    public float ArmLength_m { get; set; } = 0.36f;
+
+    /// <summary>How far in from the box that stops the paint the model's surface may lie for a splat to reach it (as on a character's model).</summary>
+    public float SplatReach_m { get; set; }
+
+    /// <summary>The driver's elbows from their seat (out, up, behind): the model's hands on the wheel have their forearms come from there.</summary>
+    public float[] Elbow_m { get; set; } = { 0.3f, 0.3f, 0f };
 
     /// <summary>The tyres' spray: so many bits at most from each back wheel at once, each lasting so long (s).</summary>
     public int SprayAmount { get; set; }
@@ -5545,6 +6561,30 @@ public sealed class VehicleViewDef : IValidatable
         v.InRange(nameof(EngineShake_m), EngineShake_m, 0, 0.02);
         v.InRange(nameof(GroundShake_m), GroundShake_m, 0, 0.05);
         v.InRange(nameof(SteeringRatio), SteeringRatio, 1, 20);
+        v.InRange(nameof(HeadLampGlow), HeadLampGlow, 0, 20);
+        v.InRange(nameof(TailLampGlow), TailLampGlow, 0, 20);
+        v.InRange(nameof(BrakeLampGlow), BrakeLampGlow, 0, 20);
+        v.InRange(nameof(ArmSpread_m), ArmSpread_m, 0, 0.3);
+        v.InRange(nameof(ArmLength_m), ArmLength_m, 0.05, 2);
+        v.InRange(nameof(SplatReach_m), SplatReach_m, 0, 0.5);
+        if (ArmPivot_m.Length != 3)
+        {
+            v.Error(nameof(ArmPivot_m), "needs three numbers: right, up, and in from the wheel");
+        }
+
+        if (Elbow_m.Length != 3)
+        {
+            v.Error(nameof(Elbow_m), "needs three numbers: out, up and behind");
+        }
+
+        foreach (string color in PaintColors)
+        {
+            if (!Godot.Color.HtmlIsValid(color))
+            {
+                v.Error(nameof(PaintColors), $"'{color}' isn't a colour");
+            }
+        }
+
         v.InRange(nameof(SprayAmount), SprayAmount, 1, 512);
         v.InRange(nameof(SprayLifetime_s), SprayLifetime_s, 0.1, 10);
         v.InRange(nameof(DustFrom_mps), DustFrom_mps, 0, 50);

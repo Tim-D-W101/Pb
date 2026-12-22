@@ -34,6 +34,7 @@ public partial class CharacterPoser : SkeletonModifier3D
     private readonly int[] _rightLeg = new int[3];
     private readonly int[] _leftArm = new int[3];
     private readonly int[] _rightArm = new int[3];
+    private int _leftClavicle, _rightClavicle;
     private int[] _spine = Array.Empty<int>();
     private FootRest _leftRest;
     private FootRest _rightRest;
@@ -70,6 +71,23 @@ public partial class CharacterPoser : SkeletonModifier3D
     public Vector3 TriggerHand { get; set; }
 
     public Vector3 SupportHand { get; set; }
+
+    /// <summary>
+    /// How each hand is turned on what it holds, a grip or a wheel's rim (world space: +Y along the hand, +X out of the
+    /// palm, as every player's hand bones are), and how far it's closed on it: 0 is off it, the hand following its forearm.
+    /// </summary>
+    public (Quaternion Turn, float Held) TriggerHold { get; set; }
+
+    public (Quaternion Turn, float Held) SupportHold { get; set; }
+
+    /// <summary>Where a bar gripped in either hand goes through it, from its wrist: out of the palm and along the hand (m).</summary>
+    public Vector2 GripInHand { get; set; }
+
+    /// <summary>The furthest a shoulder comes forward for a hand that can't reach its grip (rad).</summary>
+    public float MostReachOut { get; set; } = 0.45f;
+
+    /// <summary>Animated legs: where the crouch takes over from the clips' own drop of the hips, it's eased over this much either side (m).</summary>
+    public float CrouchEase { get; set; } = 0.06f;
 
     public bool RightHanded { get; set; } = true;
 
@@ -174,6 +192,7 @@ public partial class CharacterPoser : SkeletonModifier3D
         Fill(_rightLeg, Find("RightUpLeg"), Find("RightLeg"), Find("RightFoot"));
         Fill(_leftArm, Find("LeftArm"), Find("LeftForeArm"), Find("LeftHand"));
         Fill(_rightArm, Find("RightArm"), Find("RightForeArm"), Find("RightHand"));
+        (_leftClavicle, _rightClavicle) = (Find("LeftShoulder"), Find("RightShoulder"));
         _bound = _hips >= 0 && _spineLow >= 0 && _spineMid >= 0 && _spineTop >= 0 && _neck >= 0 && _head >= 0 &&
                  Array.TrueForAll(_leftLeg, b => b >= 0) && Array.TrueForAll(_rightLeg, b => b >= 0) &&
                  Array.TrueForAll(_leftArm, b => b >= 0) && Array.TrueForAll(_rightArm, b => b >= 0);
@@ -276,6 +295,13 @@ public partial class CharacterPoser : SkeletonModifier3D
     private readonly Vector3[] _pass = new Vector3[4];
     private ulong _passFrame = ulong.MaxValue;
     private string? _passBreak;
+    private string? _afresh;
+
+    /// <summary>
+    /// The character's just been put somewhere else at once (a front line, back behind their barrier): the next frame's
+    /// pose doesn't follow on from the last, so it's no pop.
+    /// </summary>
+    public void StartAfresh(string after = "after being put back") => _afresh = after;
 
     /// <summary>
     /// This pass's head, hands and hips; a new frame's first pass takes the last frame's as drawn. <paramref name="breaks"/>
@@ -299,8 +325,9 @@ public partial class CharacterPoser : SkeletonModifier3D
             }
         }
 
+        _passBreak = frame != _passFrame ? breaks ?? _afresh : breaks ?? _passBreak;
+        _afresh = null;
         _passFrame = frame;
-        _passBreak = breaks;
         float scale = 1f / Mathf.Max(unit, 1e-4f);
         _pass[0] = skeleton.GetBoneGlobalPose(_head).Origin * scale;
         _pass[1] = skeleton.GetBoneGlobalPose(_leftArm[2]).Origin * scale;
@@ -458,7 +485,7 @@ public partial class CharacterPoser : SkeletonModifier3D
         ClipBlender blender = Blender!;
         float unit = up.Length();
         Transform3D hips = skeleton.GetBoneGlobalPose(_hips);
-        float crouch = Mathf.Max(0f, HipDrop - blender.PostureDrop);
+        float crouch = Beyond(HipDrop - blender.PostureDrop);
 
         // Each foot down in the clips held where it came down (turning, or between two clips' strides, they'd slide it),
         // then where its ground is, against the floor the clips stand it on.
@@ -467,7 +494,7 @@ public partial class CharacterPoser : SkeletonModifier3D
         bool holding = blender.Stepping, standing = blender.Moving <= 0.5f;
         Vector3 leftHeld = blender.LeftAnkle + toSkeletonBasis * HeldOffset(0, delta) + up * StepLift(0);
         Vector3 rightHeld = blender.RightAnkle + toSkeletonBasis * HeldOffset(1, delta) + up * StepLift(1);
-        float leftLift = GroundLift(toWorld, leftHeld), rightLift = GroundLift(toWorld, rightHeld);
+        float leftLift = GroundLift(toWorld, leftHeld) * blender.Footing, rightLift = GroundLift(toWorld, rightHeld) * blender.Footing;
         // A foot over a step down needs the hips lower to reach it (the lower of the two, by the most a step can be).
         float need = Mathf.Clamp(-Mathf.Min(Mathf.Min(leftLift, rightLift), 0f), 0f, MaxReachDrop);
         Follow.Toward(ref _reachDrop, ref _reachDropSpeed, need, need > _reachDrop ? ReachDropAccel : ReachDropUpAccel, delta);
@@ -489,10 +516,18 @@ public partial class CharacterPoser : SkeletonModifier3D
                      $"world {at.X:0.000},{at.Y:0.000},{at.Z:0.000} ball {ball.X:0.000},{ball.Y:0.000},{ball.Z:0.000}");
         }
 
-        Check(skeleton, 0, _leftLeg[2], _leftToe, toWorld * leftTarget, blender.LeftDown && _stepT[0] < 0f, delta);
-        Check(skeleton, 1, _rightLeg[2], _rightToe, toWorld * rightTarget, blender.RightDown && _stepT[1] < 0f, delta);
+        Check(skeleton, 0, _leftLeg[2], _leftToe, toWorld * leftTarget, blender.LeftDown && holding && _stepT[0] < 0f, delta);
+        Check(skeleton, 1, _rightLeg[2], _rightToe, toWorld * rightTarget, blender.RightDown && holding && _stepT[1] < 0f, delta);
         Record(skeleton, unit, SupportRaise <= 0f ? null : "after going out");
     }
+
+    /// <summary>
+    /// How much further down the crouch takes the hips than the clips do: nothing below zero, eased over
+    /// <see cref="CrouchEase"/> either side of it. Getting up from a slide the two pass each other at different speeds, and
+    /// going by whichever is lower stopped the hips short, half a metre a second in one frame.
+    /// </summary>
+    private float Beyond(float deeper) =>
+        deeper <= -CrouchEase ? 0f : deeper >= CrouchEase ? deeper : (deeper + CrouchEase) * (deeper + CrouchEase) / (4f * CrouchEase);
 
     /// <summary>
     /// How far a foot is moved off its clip's path (world, across the ground) to hold it (<see cref="Hold"/>): while held,
@@ -814,7 +849,7 @@ public partial class CharacterPoser : SkeletonModifier3D
         Vector3 trigger = toSkeleton * TriggerHand;
         Vector3 support = toSkeleton * SupportHand;
         float unit = Mathf.Max(up.Length(), 1e-4f);
-        // The two grips of a marker are close; a wheel's are a shoulder apart. On the wheel the elbows stay down and out, and the hands keep the clip's grip.
+        // The two grips of a marker are close; a wheel's are a shoulder apart. On the wheel the elbows stay down and out.
         bool onWheel = Seat is not null && trigger.DistanceTo(support) / unit > 0.34f && SupportRaise < 0.2f;
         Vector3 down = -up;
         Vector3 ahead = (toSkeleton.Basis * Forward).Normalized() * unit;
@@ -856,29 +891,18 @@ public partial class CharacterPoser : SkeletonModifier3D
             }
         }
 
+        ReachOut(skeleton, _rightClavicle, _rightArm, RightHanded ? trigger : support);
+        ReachOut(skeleton, _leftClavicle, _leftArm, RightHanded ? support : trigger);
         SolveTwoBone(skeleton, _rightArm, RightHanded ? trigger : support, rightBend, keepEnd: false);
         SolveTwoBone(skeleton, _leftArm, RightHanded ? support : trigger, leftBend, keepEnd: false);
-        if (!onWheel)
-        {
-            // The glove has no finger bones. Its mesh runs along the hand bone's +Y and the palm faces +X, so
-            // point the trigger hand up the pistol grip, palm in, and the support hand along the barrel and up
-            // onto the foregrip, palm up. The open glove then sits on the marker instead of beside it.
-            float side = RightHanded ? 1f : -1f;
-            Vector3 gripUp = (up * 0.85f - ahead * 0.2f).Normalized();
-            Vector3 inward = (-right * side).Normalized();
-            AimHand(skeleton, RightHanded ? _rightArm[2] : _leftArm[2], gripUp, inward);
-            if (SupportRaise < 0.35f && trigger.DistanceTo(support) / unit < 0.34f)
-            {
-                Vector3 along = (ahead + up * 0.45f).Normalized();
-                AimHand(skeleton, RightHanded ? _leftArm[2] : _rightArm[2], along, up.Normalized());
-            }
-        }
-
+        TurnHand(skeleton, toSkeleton, RightHanded ? _rightArm[2] : _leftArm[2], TriggerHold);
+        TurnHand(skeleton, toSkeleton, RightHanded ? _leftArm[2] : _rightArm[2], SupportHold);
         if (MeasureGun)
         {
             int triggerBone = RightHanded ? _rightArm[2] : _leftArm[2];
             int supportBone = RightHanded ? _leftArm[2] : _rightArm[2];
-            MeasureHeldGun(skeleton, skeleton.GetBoneGlobalPose(triggerBone).Origin, skeleton.GetBoneGlobalPose(supportBone).Origin,
+            var grip = new Vector3(GripInHand.X, GripInHand.Y, 0f) * unit;
+            MeasureHeldGun(skeleton, skeleton.GetBoneGlobalPose(triggerBone) * grip, skeleton.GetBoneGlobalPose(supportBone) * grip,
                 SupportRaise < 0.35f && !onWheel);
         }
 
@@ -911,8 +935,8 @@ public partial class CharacterPoser : SkeletonModifier3D
     private bool _gunSought;
 
     /// <summary>
-    /// How far the wrists are from the marker's mesh, and how close that mesh comes to the spine. The trigger wrist
-    /// always, the support wrist while <paramref name="supportOnGun"/>. Sampled, and only while <see cref="MeasureGun"/>.
+    /// How far the middles of the closed hands are from the marker's mesh, and how close that mesh comes to the spine. The
+    /// trigger hand always, the support hand while <paramref name="supportOnGun"/>. Sampled, and only while <see cref="MeasureGun"/>.
     /// </summary>
     private void MeasureHeldGun(Skeleton3D skeleton, Vector3 triggerSkel, Vector3 supportSkel, bool supportOnGun)
     {
@@ -1052,21 +1076,45 @@ public partial class CharacterPoser : SkeletonModifier3D
     private static Basis LookFrame(Vector3 forward, Vector3 up) => Basis.LookingAt(forward, up);
 
     /// <summary>
-    /// Turns a hand so its fingers (<paramref name="fingers"/>, the bone's own +Y) and its palm
-    /// (<paramref name="palm"/>, the bone's +X) point where the grip wants them. Both are skeleton-space directions.
+    /// A grip further off than the arm is long (the body turned away from it, or sitting back in a slide): the shoulder
+    /// comes towards it from the collarbone, by as much as is missing and no more than a shoulder can.
     /// </summary>
-    private static void AimHand(Skeleton3D skeleton, int bone, Vector3 fingers, Vector3 palm)
+    private void ReachOut(Skeleton3D skeleton, int clavicle, int[] arm, Vector3 target)
     {
-        Vector3 y = fingers.Normalized();
-        Vector3 x = palm - y * palm.Dot(y);
-        if (x.LengthSquared() < 1e-8f)
+        if (clavicle < 0)
         {
             return;
         }
 
-        x = x.Normalized();
+        Vector3 from = skeleton.GetBoneGlobalPose(clavicle).Origin;
+        Vector3 shoulder = skeleton.GetBoneGlobalPose(arm[0]).Origin;
+        Vector3 elbow = skeleton.GetBoneGlobalPose(arm[1]).Origin;
+        float length = (shoulder.DistanceTo(elbow) + elbow.DistanceTo(skeleton.GetBoneGlobalPose(arm[2]).Origin)) * 0.995f;
+        Vector3 bone = shoulder - from, to = target - shoulder;
+        float missing = to.Length() - length;
+        Vector3 axis = bone.Cross(to);
+        if (missing <= 0f || axis.LengthSquared() < 1e-10f)
+        {
+            return;
+        }
+
+        // Turned by a little, the shoulder moves square to its bone: that much of it goes towards the grip.
+        axis = axis.Normalized();
+        float gain = axis.Cross(bone).Dot(to.Normalized());
+        Rotate(skeleton, clavicle, axis, Mathf.Min(missing / Mathf.Max(gain, 1e-4f), MostReachOut));
+    }
+
+    /// <summary>Turns a hand as it holds its grip (the gloves are closed round one: there are no finger bones), as far as it has hold of it.</summary>
+    private static void TurnHand(Skeleton3D skeleton, Transform3D toSkeleton, int bone, (Quaternion Turn, float Held) hold)
+    {
+        if (hold.Held <= 0.001f)
+        {
+            return;
+        }
+
         Transform3D pose = skeleton.GetBoneGlobalPose(bone);
-        pose.Basis = new Basis(x, y, x.Cross(y));
+        Quaternion turn = toSkeleton.Basis.Orthonormalized().GetRotationQuaternion() * hold.Turn;
+        pose.Basis = new Basis(pose.Basis.Orthonormalized().GetRotationQuaternion().Slerp(turn, Mathf.Min(hold.Held, 1f)));
         skeleton.SetBoneGlobalPose(bone, pose);
     }
 

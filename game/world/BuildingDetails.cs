@@ -17,7 +17,7 @@ namespace Pb.Game.World;
 /// roof they're broken off and hang down. Presentation only: paint and walking don't see them.
 /// Each building is varied by a seed from where it stands.
 /// </summary>
-public static class BuildingDetails
+public static partial class BuildingDetails
 {
     private const float GutterRadius = 0.065f, GutterWall = 0.006f;
 
@@ -69,7 +69,10 @@ public static class BuildingDetails
         foreach (PlacedBuilding building in level.Buildings)
         {
             BuildingDef def = building.Template.Def;
-            if (def.Roof is null || def.Gutters is null && def.Trusses is null && def.Fittings is null && def.CeilingLights is null)
+            StencilDef[] stencils = def.Markings?.Stencils ?? Array.Empty<StencilDef>();
+            bool boards = Array.Exists(stencils, s => s.Board is not null);
+            if (def.Roof is null || def.Gutters is null && def.Trusses is null && def.Fittings is null && def.CeilingLights is null
+                && def.Trim is null && def.RoofPlant is null && def.Roof.Pitch is null && !boards)
             {
                 continue;
             }
@@ -96,6 +99,32 @@ public static class BuildingDetails
             {
                 int pipes = def.Gutters is not null && material(def.Gutters) is var g and >= 0 ? g : fittings;
                 on.Fittings(fittings, pipes, material(LevelBuilder.GlassMaterial));
+            }
+
+            if (def.Trim is { } trim)
+            {
+                on.Trim(trim, material);
+                if (trim.Coping is not null && def.Roof.Parapet_m > 0f && material(trim.Coping) is var coping and >= 0)
+                {
+                    on.Coping(coping);
+                }
+
+                if (trim.Fascia is not null && material(trim.Fascia) is var fascia and >= 0)
+                {
+                    on.Fascia(fascia, trim.Fascia_m);
+                }
+            }
+
+            on.Boards(stencils, material);
+            if (def.Roof.Pitch is { } pitch && material(pitch.Material) is var slopes and >= 0 && material(pitch.Gables) is var gables and >= 0)
+            {
+                on.Pitch(pitch, slopes, gables, pitch.Trim is null ? -1 : material(pitch.Trim), material(RooflightMaterial));
+            }
+
+            if (def.RoofPlant is { } plant && material(plant.Material) is var casing and >= 0)
+            {
+                int dark = material(CableMaterial) is var black and >= 0 ? black : casing;
+                on.Plant(plant, casing, dark, material(RooflightMaterial), new Random(LevelBuilder.StableHash(level.Id) ^ building.Owner * 4421 ^ 0x9001));
             }
 
             if (def.Roof.Holes_m is { Length: > 0 } && material(def.Roof.Material) is var sheets and >= 0)
@@ -166,7 +195,7 @@ public static class BuildingDetails
     }
 
     /// <summary>One building's details, built in its plan frame: x and z as in its template, y up from its origin.</summary>
-    private sealed class Building
+    private sealed partial class Building
     {
         private readonly BuildingDef _def;
         private readonly PlanFrame _frame;

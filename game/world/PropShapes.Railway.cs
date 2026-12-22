@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Pb.Game.World;
@@ -266,11 +267,14 @@ public static partial class PropShapes
         }
     }
 
-    /// <summary>A buffer stop: two rails bent up into struts, a heavy beam across with two buffer heads, on its sleepers.</summary>
+    /// <summary>
+    /// A buffer stop: two rails bent up into struts, a heavy beam across in red and white bands with two buffer heads and a lamp
+    /// on it, on its sleepers.
+    /// </summary>
     private static void BufferStop(Ctx c)
     {
         Vector3 box = c.Center(0), size = c.Size(0);
-        int rust = c.Default, wood = c.Mat("sleeper_timber"), red = c.Mat("container_red");
+        int rust = c.Default, wood = c.Mat("sleeper_timber"), red = c.Mat("container_red"), white = c.Mat("enamel_white");
         float bottom = box.Y - size.Y * 0.5f, top = box.Y + size.Y * 0.5f;
         float front = box.Z - size.Z * 0.5f, back = box.Z + size.Z * 0.5f;
         foreach (float x in new[] { -WheelX, WheelX })
@@ -279,16 +283,25 @@ public static partial class PropShapes
             c.M.Bar(rust, new Vector3(x, bottom + 0.1f, front + 0.1f), new Vector3(x, top - 0.25f, front + 0.25f), 0.07f, 0.14f);
         }
 
-        c.M.Box(red, new Vector3(box.X, top - 0.2f, front + 0.2f), new Vector3(size.X, 0.4f, 0.3f));
+        const int bands = 5;
+        float band = size.X / bands;
+        for (int i = 0; i < bands; i++)
+        {
+            c.M.Bevelled(i % 2 == 0 ? red : white, new Vector3(box.X + (i - (bands - 1) * 0.5f) * band, top - 0.2f, front + 0.2f), new Vector3(band - 0.002f, 0.4f, 0.3f), 0.008f, 0.9f);
+        }
+
         foreach (float x in new[] { -0.85f, 0.85f })
         {
-            c.M.Rod(rust, new Vector3(x, top - 0.2f, front + 0.1f), new Vector3(x, top - 0.2f, front - 0.15f), 0.08f, 10);
-            c.M.Cylinder(rust, new Vector3(x, top - 0.2f, front - 0.17f), new Basis(Vector3.Right, Mathf.Pi * 0.5f), 0.2f, 0.04f, 14);
+            c.M.Rod(rust, new Vector3(x, top - 0.2f, front + 0.1f), new Vector3(x, top - 0.2f, front - 0.15f), 0.08f, 12);
+            c.M.Cylinder(rust, new Vector3(x, top - 0.2f, front + 0.03f), new Basis(Vector3.Right, Mathf.Pi * 0.5f), 0.13f, 0.05f, 12);
+            // The head, a little domed.
+            c.M.Lathe(rust, new Vector3(x, top - 0.2f, front - 0.15f), new Basis(Vector3.Right, -Mathf.Pi * 0.5f),
+                new[] { new Vector2(0.06f, -0.03f), new Vector2(0.19f, -0.02f), new Vector2(0.2f, 0f), new Vector2(0.2f, 0.012f), new Vector2(0.14f, 0.032f), new Vector2(0f, 0.04f) }, 18);
         }
 
         for (int i = 0; i < 3; i++)
         {
-            c.M.Box(wood, new Vector3(box.X, bottom + 0.05f, front + 0.3f + i * 0.55f), new Vector3(2.6f, 0.1f, 0.25f));
+            c.M.Bevelled(wood, new Vector3(box.X, bottom + 0.05f, front + 0.3f + i * 0.55f), new Vector3(2.6f, 0.1f, 0.25f), 0.012f, 0.3f);
         }
     }
 
@@ -316,12 +329,12 @@ public static partial class PropShapes
                 float f = -run * 0.5f + wide * 0.5f + (run - wide) * k / (n - 1);
                 var at = new Vector3(box.X + (across ? 0f : f), bottom + thick * (l + 0.5f), box.Z + (across ? f : 0f));
                 var s = new Vector3(across ? length : wide, thick - 0.005f, across ? wide : length);
-                c.M.Box(wood, at, s * new Vector3(c.R(0.97f, 1f), 1f, c.R(0.97f, 1f)), new Basis(Vector3.Up, c.R(-0.03f, 0.03f)));
+                c.M.Bevelled(wood, at, s * new Vector3(c.R(0.97f, 1f), 1f, c.R(0.97f, 1f)), new Basis(Vector3.Up, c.R(-0.03f, 0.03f)), 0.012f, 0.3f, new Vector2(c.R(0f, 2f), c.R(0f, 2f)));
             }
         }
     }
 
-    /// <summary>Lengths of rail lying on timber bearers, in a couple of layers.</summary>
+    /// <summary>Lengths of rail lying on timber bearers, in a couple of layers, each with its foot, web and head.</summary>
     private static void RailStack(Ctx c)
     {
         Vector3 box = c.Center(0), size = c.Size(0);
@@ -332,7 +345,20 @@ public static partial class PropShapes
         Vector3 axis = alongZ ? Vector3.Back : Vector3.Right, side = alongZ ? Vector3.Right : Vector3.Back;
         foreach (float f in new[] { -0.4f, 0f, 0.4f })
         {
-            c.M.Box(wood, new Vector3(box.X, bottom + 0.07f, box.Z) + axis * (f * length), alongZ ? new Vector3(width, 0.14f, 0.2f) : new Vector3(0.2f, 0.14f, width));
+            c.M.Bevelled(wood, new Vector3(box.X, bottom + 0.07f, box.Z) + axis * (f * length), alongZ ? new Vector3(width, 0.14f, 0.2f) : new Vector3(0.2f, 0.14f, width), 0.012f, 0.3f);
+        }
+
+        // Half a rail's section, mirrored: the foot, up the web, the head.
+        var half = new[] { (0.07f, -0.075f), (0.07f, -0.066f), (0.009f, -0.05f), (0.009f, 0.036f), (0.035f, 0.044f), (0.035f, 0.07f), (0.028f, 0.075f) };
+        var section = new List<Vector2>();
+        foreach ((float x, float y) in half)
+        {
+            section.Add(new Vector2(x, y));
+        }
+
+        for (int i = half.Length - 1; i >= 0; i--)
+        {
+            section.Add(new Vector2(-half[i].Item1, half[i].Item2));
         }
 
         int perLayer = Math.Max(2, (int)(width / 0.18f));
@@ -343,10 +369,12 @@ public static partial class PropShapes
             {
                 float s = -width * 0.5f + 0.09f + (width - 0.18f) * k / Math.Max(1, perLayer - 1);
                 Vector3 at = new Vector3(box.X, bottom + 0.14f + 0.08f + l * 0.16f, box.Z) + side * s + axis * c.R(-0.15f, 0.15f);
-                Vector3 extent = alongZ ? new Vector3(0.07f, 0.15f, length * c.R(0.92f, 1f)) : new Vector3(length * c.R(0.92f, 1f), 0.15f, 0.07f);
-                c.M.Box(rust, at, extent);
+                c.M.Light(l == layers - 1 ? 1f : 0.7f);
+                c.M.Extrude(rust, at, new Basis(Vector3.Up.Cross(axis), Vector3.Up, axis), section, length * c.R(0.92f, 1f));
             }
         }
+
+        c.M.Light(1f);
     }
 
     /// <summary>The underframe of a wagon <paramref name="length"/> long, floor at <paramref name="floor"/>: solebars, headstocks, wheelsets, buffers.</summary>

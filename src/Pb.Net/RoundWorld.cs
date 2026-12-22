@@ -41,6 +41,8 @@ public static class RoundWorld
     {
         People = setup.Roster.Where(e => e.Person).Select(e => e.PlayerId).ToArray(),
         Mode = config.Rules.FindMode(setup.ModeId)?.Kind ?? MatchModeKind.Solo,
+        Format = config.Rules.FindMode(setup.ModeId)?.Format ?? MatchFormat.Round,
+        Balls = setup.Balls,
         TimeLimit = setup.TimeLimit,
         StartPods = setup.StartPods,
         BotPods = setup.BotPods,

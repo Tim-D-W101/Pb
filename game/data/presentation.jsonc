@@ -42,6 +42,14 @@
     "streakFrom": 1.45
   },
 
+  // Where a ball strikes an inflatable bunker its nylon dents in by wobbleDepth_m and shivers out to wobbleReach_m round
+  // the hit, wobbleHz times a second, settling over wobbleFade_s (presentation only: paint still breaks where it struck).
+  // The nylon itself (inflatable.gdshader): glow is how much of its own colour it gives off, for the light that gets
+  // through it (0 none); seamShade how much darker it is in the seams, pucker_m how deep the cloth gathers along them;
+  // marks how thick earlier games' paint is on it (0 none, 1 most panels, times the material's weathering), in markColors.
+  "inflatables": { "wobbleDepth_m": 0.04, "wobbleReach_m": 0.7, "wobbleFade_s": 0.6, "wobbleHz": 9,
+    "glow": 0.1, "seamShade": 0.4, "pucker_m": 0.0025, "marks": 0.5, "markColors": ["#f07818", "#38c0e0"] },
+
   // Impact bursts. Bursts nearer the camera than minCameraDistance_m are skipped: point-blank spray
   // would fill the screen with flecks (paint on your mask is a separate effect).
   // Bursts where balls break and bounce; splashParticles drops of water (splashColor) where a ball or a
@@ -126,9 +134,43 @@
     "rotation_deg": [1.5, 3.0, 0.0],
     // Barrel tip relative to the marker: [right, up, forward].
     "muzzleTip_m": [0.0, 0.02, 0.43],
-    "kickBack_m": 0.012,
-    "kickRecover_s": 0.08,
-    // Your gloved hands on the grips (coyote brown, so they read against the black marker) and your
+    // How the marker moves in your hands. It only moves what's drawn: where you look and where the ball goes don't change.
+    // The head bob's setting (Settings, Video), off, leaves only the kick.
+    "motion": {
+      // Turning, it trails the look by this long, never by more than this, and comes back in about this long; it shifts
+      // across the view a little for each degree it trails.
+      "trail_s": 0.022, "trailMost_deg": 1.6, "trailSettle_s": 0.07, "trailShift_mpdeg": 0.0026,
+      // A step is this long: it rises and falls once a step and swings from side to side over two, all of it at a run's
+      // speed (less walking, a quarter more sprinting).
+      "step_m": 1.15, "stepFull_mps": 4.2, "bobSide_m": 0.0055, "bobUp_m": 0.0035, "bobRoll_deg": 0.5,
+      // Jumping, it lags behind you by this much for each m/s, up to this; landing at this speed or faster it dips this far.
+      "float_mpmps": 0.005, "floatMost_m": 0.016, "dip_m": 0.028, "dipFull_mps": 4.0, "settle_s": 0.085,
+      // Each ball kicks it back, its nose up and a touch to one side then the other, for this long.
+      "kickBack_m": 0.012, "kickUp_deg": 0.8, "kickRoll_deg": 0.7, "kickRecover_s": 0.09
+    },
+    // Refilling from a pod: the marker comes down and rolls the loader towards you while your support hand lets go of the
+    // foregrip, goes down for a pod and tips it in. Turns are [nose up, nose left, rolled left]; places are [right, up,
+    // forward], but for the pod's mouth, which is a point on markerModel's model.
+    "refill": {
+      "cant_deg": [6.0, -4.0, -20.0],
+      "shift_m": [-0.03, -0.075, 0.02],
+      "mouth_m": [0.0, 0.405, 0.03],
+      "pour": [0.95, -0.30, 0.08],
+      "along": [0.0, 0.85, 0.53],
+      "podAbove_m": 0.105,
+      "away_m": [-0.10, -0.36, -0.10],
+      "awayTurn_deg": 28.0,
+      // Of the whole refill: the hand's gone by the first, it pours from the second to the third, and it's back in the
+      // time it took to go.
+      "gone": 0.14, "pouring": 0.34, "poured": 0.72,
+      "shake_m": 0.004
+    },
+    // Your arms (made by tools/art/hands.sh), closed on markerModel's triggerHold and supportHold; which way each hand
+    // runs from its wrist, [right, up, forward].
+    "arms": "res://art/models/arms.glb",
+    "triggerAlong": [-0.26, -0.28, 0.92],
+    "supportAlong": [0.62, 0.0, 0.79],
+    // Without that art, the hands built in code: their gloves (coyote brown, so they read against the black marker) and
     // sleeves, running back out of view.
     "gloveColor": "#5e5444",
     "sleeveColor": "#39412f"
@@ -136,17 +178,25 @@
 
   // The generated marker, loader and tank as one model (the marker built in code is the fallback), in
   // first person (its muzzle on viewModel's muzzleTip_m, your hands moved onto its grips) and in every
-  // opponent's hands. Points on it as imported, in metres, its barrel along −X: the muzzle, the tops of
-  // the pistol grip and the foregrip (just under the frame), and where an opponent's wrists go.
+  // opponent's hands. Points on it as imported, in metres, its barrel along −X: the muzzle, and the tops of the pistol
+  // grip and the foregrip (just under the frame).
   "markerModel": {
     "model": "res://art/models/marker.glb",
     "muzzle_m": [-0.349, 0.206, 0.0],
     "pistolGrip_m": [0.089, 0.150, 0.0],
     "foregrip_m": [-0.041, 0.146, 0.0],
-    // Wrists, in the model's own frame (barrel along −X, up +Y). The glove's bulk is about 10 cm along
-    // the hand from the wrist bone, so the wrist sits behind and below the grip the palm should meet.
-    "triggerWrist_m": [0.10, 0.06, 0.0],
-    "supportWrist_m": [0.05, 0.08, 0.0],
+    // What hands close round, yours and everyone's: the middle of the pistol grip and of the foregrip where each is held, and which
+    // way it runs, up towards the thumb (the pistol grip rakes back).
+    "triggerHold_m": [0.086, 0.094, 0.0],
+    "triggerHoldUp": [-0.3, 0.95, 0.0],
+    "supportHold_m": [-0.041, 0.102, 0.0],
+    "supportHoldUp": [0.0, 1.0, 0.0],
+    // The loader's shell is in the side's colour (your own, in free-for-all): everything on the model above this height is
+    // the loader, and this much of the colour is taken (0 leaves it as smoke-black as it's made). In first person, where
+    // it's always in view, yours only has a band of it, from and to this far above the loader's bottom.
+    "loaderFrom_m": 0.2685,
+    "loaderColor": 0.9,
+    "viewBand_m": [0.049, 0.062],
     // On opponents the barrel runs this far above the middle of the marker's hitbox, out to its front.
     "muzzleAbove_m": 0.04,
     // Size in first person, against its real 0.70 m: the grips as far apart as the coded marker's.
@@ -322,19 +372,24 @@
   // Debug arc (F2): predicted path and drop at these distances.
   "arcPreview": { "enabledOnStart": false, "maxTime_s": 4.0, "probes_m": [10, 20, 30, 40] },
 
-  // Graphics presets, cheapest first; F12 cycles them. Measured over the compound's viewpoints, relative
-  // to Low: Medium costs about 1.2× (glow, more weeds and shadow reach), High 2.3× (ambient occlusion,
-  // the biggest single cost, plus sunbeams, dust, window lights, sharper shadows and SMAA), and Ultra
-  // adds bounced light (SDFGI), volumetric fog and reflections. Medium targets 60 fps at 1080p on
-  // modest hardware; the render scale (below) buys more. The player's choice is saved in
-  // user://settings.json.
-  // Antialiasing is screen-space (screenAa: none, fxaa or smaa): with MSAA on, shaders can't read the
-  // depth buffer the sunbeams need to stop at walls, so the beams switch off.
-  // Per preset, the compound's lighting extras: the share of weeds drawn and how far (weedDensity,
-  // weedDistance_m), sunbeam strength (lightShafts, 0 = off), dust motes in the beams, window fill
-  // lights, the things lying on the ground (groundDetail) and old paint (oldPaint), both off on Low. Ultra's volumetric fog
-  // already shows real beams and SDFGI bounces light, so it tones the fake beams down and drops the
-  // fill lights.
+  // Graphics presets, cheapest first; F12 cycles them. The player's choice is saved in user://settings.json. Rebuilt in
+  // Phase 8 for PCs of the last few years: Medium, the default, is meant to hold 60 fps at 1080p on a mid-range card, and
+  // the render scale (below) buys more on a slower one.
+  // What each one has:
+  // - mobile: the phone's, below.
+  // - low: hard to beat for speed: one shading pass, shadows near by, flat clouds, FXAA.
+  // - medium: the shading in corners and under things ("ssao", worked out at half the picture's size), sharper shadows
+  //   that reach further, the light rooms get from their windows (windowLights), clouds with height (cloudSteps),
+  //   surfaces sharp at a glance (anisotropy, a power of two), glow, and SMAA.
+  // - high: all of it finer, shadows that blend from near to far, sunbeams and the dust in them, more weeds.
+  // - ultra: light bounced off everything (SDFGI and "ssil"), reflections and volumetric fog, for a strong card. Its fog
+  //   already shows real beams and SDFGI bounces light, so it tones the fake beams down and drops the fill lights.
+  // Antialiasing is screen-space (screenAa: none, fxaa or smaa): with MSAA on, shaders can't read the depth buffer the
+  // sunbeams need to stop at walls, so the beams switch off, and temporal antialiasing ("taa") trails behind a paintball
+  // in flight. Per preset too: the share of weeds drawn and how far (weedDensity, weedDistance_m), sunbeam strength
+  // (lightShafts, 0 = off), dust motes in the beams, the things lying on the ground (groundDetail) and old paint
+  // (oldPaint), both off on Low, the share of the trees' leafy boughs (leafDensity) and whether the crowns cast dappled
+  // shadows (leafShadows).
   "graphics": {
     "defaultPreset": "medium",
     // On a phone or tablet (Phase 6) it starts on the mobile preset, the 3D view drawn at the screen's own resolution (a
@@ -377,70 +432,159 @@
     // renderer) plainly, bilinear. The HUD stays sharp. The first is the default.
     "renderScales": [1.0, 0.85, 0.75, 0.67, 0.5],
     "fsrSharpness": 0.2,
+    // The shading in corners and under things (a preset's "ssao"): how far round each point it looks, how strong and how
+    // sharply it falls off, and how much of it shows in full sun too (0-1), which keeps things sitting on the ground. And
+    // the light bounced off what's near (Ultra's "ssil"): its reach and strength.
+    "cornerShading": { "radius_m": 1.4, "intensity": 2.6, "power": 1.5, "inSun": 0.15, "bounceRadius_m": 4, "bounceIntensity": 1.0 },
     "presets": [
       // Phones and tablets (Phase 6), drawn by Godot's Compatibility renderer (OpenGL ES 3: project.godot's
       // rendering_method.mobile; on some phones Vulkan has drawn only the interface over a grey view): one shadow split,
       // small and near; no ambient occlusion, bounced light, reflections, fog volumes, glow or sunbeams; the woods drawn to
       // 60 % of their range and their detail dropped sooner; a quarter of the weeds, nearer; nothing lying on the ground,
-      // no old paint; and no 3D scene behind the menus.
+      // no old paint; the players' shadows cast by a plain shape of each, its points 5 cm apart (their own cost more than
+      // the players did); and no 3D scene behind the menus.
       { "name": "mobile", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
-        "ambientProbes": true, "shadowSize": 1024, "shadowDistance_m": 40, "shadowSplits": 1, "msaa": 0, "screenAa": "none",
+        "ambientProbes": true, "shadowSize": 1024, "shadowDistance_m": 40, "shadowSplits": 1, "shadowFilter": 0, "msaa": 0, "screenAa": "none",
         "weedDensity": 0.25, "weedDistance_m": 18, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false,
-        "oldPaint": false, "viewScale": 0.6, "lodThreshold_px": 4, "menuBackdrop": false },
+        "oldPaint": false, "viewScale": 0.6, "leafDensity": 0.42, "lodThreshold_px": 6, "playerShadowCell_m": 0.05, "menuBackdrop": false },
       { "name": "low", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
-        "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 60, "msaa": 0, "screenAa": "fxaa",
-        "weedDensity": 0.35, "weedDistance_m": 28, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false, "oldPaint": false },
-      { "name": "medium", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": true,
-        "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 75, "msaa": 0, "screenAa": "fxaa",
-        "weedDensity": 0.5, "weedDistance_m": 35, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": true, "oldPaint": true },
-      { "name": "high", "ssao": true, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": true,
-        "ambientProbes": true, "shadowSize": 4096, "shadowDistance_m": 90, "msaa": 0, "screenAa": "smaa",
-        "weedDensity": 0.75, "weedDistance_m": 45, "lightShafts": 1.0, "dust": true, "windowLights": true, "groundDetail": true, "oldPaint": true },
-      { "name": "ultra", "ssao": true, "ssil": true, "sdfgi": true, "volumetricFog": true, "ssr": true, "glow": true,
-        "ambientProbes": true, "shadowSize": 4096, "shadowDistance_m": 130, "msaa": 0, "screenAa": "smaa",
-        "weedDensity": 1.0, "weedDistance_m": 70, "lightShafts": 0.6, "dust": true, "windowLights": false, "groundDetail": true, "oldPaint": true }
+        "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 60, "shadowFilter": 1, "msaa": 0, "screenAa": "fxaa",
+        "weedDensity": 0.35, "weedDistance_m": 28, "leafDensity": 0.6, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false, "oldPaint": false },
+      { "name": "medium", "ssao": true, "ssaoQuality": 1, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": true,
+        "ambientProbes": true, "shadowSize": 4096, "shadowDistance_m": 85, "shadowFilter": 2, "msaa": 0, "screenAa": "smaa",
+        "anisotropy": 3, "cloudSteps": 16,
+        "weedDensity": 0.5, "weedDistance_m": 35, "leafDensity": 0.8, "leafShadows": true, "lightShafts": 0, "dust": false, "windowLights": true, "groundDetail": true, "oldPaint": true },
+      { "name": "high", "ssao": true, "ssaoQuality": 2, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": true,
+        "ambientProbes": true, "shadowSize": 4096, "shadowDistance_m": 100, "shadowFilter": 3, "shadowBlend": true, "msaa": 0, "screenAa": "smaa",
+        "anisotropy": 4, "cloudSteps": 24,
+        "weedDensity": 0.75, "weedDistance_m": 45, "leafShadows": true, "lightShafts": 1.0, "dust": true, "windowLights": true, "groundDetail": true, "oldPaint": true },
+      { "name": "ultra", "ssao": true, "ssaoQuality": 3, "ssaoHalf": false, "ssil": true, "sdfgi": true, "volumetricFog": true, "ssr": true, "glow": true,
+        "ambientProbes": true, "shadowSize": 8192, "shadowDistance_m": 130, "shadowFilter": 4, "shadowBlend": true, "msaa": 0, "screenAa": "smaa",
+        "anisotropy": 4, "cloudSteps": 32,
+        "weedDensity": 1.0, "weedDistance_m": 70, "leafShadows": true, "lightShafts": 0.6, "dust": true, "windowLights": false, "groundDetail": true, "oldPaint": true }
     ]
   },
 
-  // Compound lighting: a low, warm late-afternoon sun in the west-south-west through broken overcast.
-  // Overcast means soft shadows that aren't black: a modest sun and plenty of sky light.
+  // The light: a base every place starts from, a clear, bright day with some cloud, and under it what each place changes
+  // (lightingByPlace). Shade is lit one warm, pale colour from everywhere plus a share of the sky, so it's soft and never
+  // black, and never blue. Colours are sRGB.
   "lighting": {
-    "sunElevation_deg": 21,
-    "sunAzimuth_deg": 245,
-    "sunColor": "#ffd6ad",
-    "sunEnergy": 1.25,
-    // Blur of the sun's shadow edges (Godot's shadow_blur; 1 = default, higher = softer).
-    "sunShadowBlur": 2.5,
-    "skyTopColor": "#5d6878",
-    "skyHorizonColor": "#bdb8ad",
-    "groundColor": "#4a443b",
-    "cloudCover": 0.75,
-    "ambientEnergy": 0.85,
-    // Distant ground fades into this colour; the sky below the horizon uses it too, so the edge of
-    // the world never shows.
-    "fogColor": "#a8a59c",
-    "fogDensity": 0.0028,
-    "exposure": 1.0,
-    // A deck of cloud drifting over (looks only): its height, the size of its noise tile on it (bigger
-    // makes bigger clouds), the wind moving it ([x, z] m/s: +x east, +z south), how opaque the
-    // thickest cloud is, its sunlit and shaded colours, and how much of the sky's own still cloud
-    // stays showing behind it as a high layer (0-1). That layer fades out between highLayerFade_deg
-    // (degrees above the horizon): overhead it pinched into a streaky haze. cloudCover above sets how
-    // much sky the deck covers.
+    // Where the sun is (height above the horizon; bearing: 0 north, 90 east, 180 south, 270 west), its colour and how
+    // bright it is, and how soft its shadows' edges are (Godot's shadow_blur; 1 = default, higher = softer).
+    "sunElevation_deg": 42,
+    "sunAzimuth_deg": 235,
+    "sunColor": "#ffedd2",
+    "sunEnergy": 2.3,
+    "sunShadowBlur": 1.2,
+    // The sun in the sky: its disc's width, and the glow round it (how far it reaches and how strong it is).
+    "sunGlow": { "disc_deg": 1.6, "reach_deg": 28, "strength": 0.5 },
+    // The sky: overhead, at the horizon, how quickly it goes from one to the other (lower keeps the pale band low), and
+    // how bright it's drawn. groundColor is what lies below it all, for the light coming back up off the ground.
+    "skyTopColor": "#3a78c0",
+    "skyHorizonColor": "#bfdcf2",
+    "skyCurve": 0.24,
+    "skyEnergy": 1.0,
+    "groundColor": "#6b6355",
+    // How much of the sky the drifting clouds cover (0-1; about 0.3 is a few small ones, 0.6 half the sky).
+    "cloudCover": 0.48,
+    // The shade: how bright, its colour, and the share of its light that's the sky's own colour from each side instead.
+    "ambientEnergy": 0.95,
+    "ambientColor": "#fff1e0",
+    "ambientSkyShare": 0.2,
+    // On a phone the Compatibility renderer adds the sun to the shade after both have been made into the picture's
+    // colours, so ground in the sun came out white: the share of each used there, which brings it back to about what a
+    // computer shows. (Rooms, with no sun to add, are the same on both.)
+    "onPhone": { "sun": 0.18, "shade": 0.75 },
+    // The haze far off: nothing nearer than from_m, thickening to `most` at to_m (slower at first the higher `curve`
+    // is). The ground's far edge goes into it, so the sky below the horizon is its colour too. skyShare is how much of
+    // it is the sky's colour in that direction instead.
+    "haze": { "color": "#c4d6e4", "from_m": 100, "to_m": 1500, "curve": 1.0, "most": 0.95, "skyShare": 0.3 },
+    // How the light becomes the picture's colours: the curve (linear, reinhard, filmic, aces, agx), the brightness that
+    // reads as pure white, the exposure, and the strength of the colours and the contrast after it (1 = as they come).
+    "tone": { "curve": "aces", "white": 6.0, "exposure": 1.05, "saturation": 1.04, "contrast": 1.0 },
+    // The glow round what's too bright for the screen (presets with "glow"): how strong, how much everything glows a
+    // little, and how bright a thing has to be before it does.
+    "glow": { "intensity": 0.35, "bloom": 0.02, "threshold": 1.2 },
+    // Rooms (each indoor area of a building): the colour of the light in them, how bright the darkest is, and how much a
+    // fully lit one has on top (the kit's area "light", which also says how well bots see in it, so it isn't changed for
+    // looks), and what a few with dark walls have besides (extra, by the area's name); how much their surfaces mirror them;
+    // and how far outside a room its light fades out through the doors and windows.
+    "rooms": {
+      "color": "#fff1de", "least": 0.75, "perLight": 0.45, "extra": { "the boiler house": 0.6, "engine shed": 0.5, "the gantry": 0.5 },
+      "reflections": 0.6, "blend_m": 0.3
+    },
+    // The clouds drifting over (looks only): the height of their undersides, the size of the noise's tile across them
+    // (bigger makes bigger clouds), the wind moving them ([x, z] m/s: +x east, +z south), how opaque the thickest is,
+    // their sunlit and shaded colours and how much brighter than white the sunlit is, how tall they stand, how puffy
+    // their edges are (0-1), and the seed of their shapes. Behind them a thin, still, high layer painted on the sky: how
+    // strongly it shows, how much of the sky it covers (the same everywhere: painting it takes a moment, so one is kept),
+    // and the degrees above the horizon it fades out between (overhead it pinched into streaks).
     "clouds": {
-      "height_m": 1400,
-      "tile_m": 7000,
+      "height_m": 1100,
+      "tile_m": 5600,
       "wind_mps": [9, -4],
-      "opacity": 0.95,
-      "litColor": "#eee6da",
-      "shadeColor": "#7e828b",
-      "highLayer": 0.45,
+      "opacity": 1.0,
+      "litColor": "#ffffff",
+      "shadeColor": "#7f92ad",
+      "brightness": 1.5,
+      "tall_m": 420,
+      "puff": 0.75,
+      "seed": 31,
+      "highLayer": 0.25,
+      "highLayerCover": 0.45,
       "highLayerFade_deg": [20, 45]
     },
     // The volumetric fog of the presets that turn it on (Ultra): how thick it is per metre, how far
     // from the camera it reaches, its colour, and how much it veils the sky (0: not at all; at 1 it
-    // hung a brown haze over the sky overhead). The depth fog above still hazes the horizon.
-    "volumetricFog": { "density": 0.005, "length_m": 64, "albedo": "#dbd5cb", "skyAffect": 0 }
+    // hung a brown haze over the sky overhead). The haze above still closes the horizon.
+    "volumetricFog": { "density": 0.002, "length_m": 64, "albedo": "#f2ece2", "skyAffect": 0 }
+  },
+
+  // What each place changes of the light above, by level id: only the keys that differ. "training_ground" is the shooting
+  // range, and "menu" is laid over the level's own light for the picture behind the menus.
+  "lightingByPlace": {
+    // A clear, warm afternoon.
+    "oxbarrow_works": {
+      "sunElevation_deg": 36, "sunAzimuth_deg": 240, "sunColor": "#ffe6c4", "sunEnergy": 2.4
+    },
+    // Fresh morning sun through the leaves, a little mist far off, green coming back up off the grass.
+    "thornwick_woods": {
+      "sunElevation_deg": 34, "sunAzimuth_deg": 118, "sunColor": "#ffeac2", "sunEnergy": 2.15,
+      "skyHorizonColor": "#cfe4ec", "groundColor": "#667046", "cloudCover": 0.4,
+      "ambientEnergy": 0.9, "ambientColor": "#fbf5e2",
+      "haze": { "color": "#d0e0e2", "from_m": 80, "to_m": 1400 }
+    },
+    // Bright midday, big white clouds.
+    "rail_yard": {
+      "sunElevation_deg": 54, "sunAzimuth_deg": 200, "sunColor": "#fff4e2", "sunEnergy": 2.3, "cloudCover": 0.6,
+      "clouds": { "tile_m": 7000, "tall_m": 560 }
+    },
+    // Crisp and clear: a deep blue sky, few clouds, the sun nearly white.
+    "cold_store": {
+      "sunElevation_deg": 38, "sunAzimuth_deg": 215, "sunColor": "#fff1dc", "sunEnergy": 2.5,
+      "skyTopColor": "#2d6ab6", "skyHorizonColor": "#c2def4", "cloudCover": 0.34, "ambientColor": "#fdf6ee",
+      // Its white rooms need less light than brick ones.
+      "rooms": { "least": 0.55 }
+    },
+    // Soft and golden, the sun lower.
+    "hospital_wing": {
+      "sunElevation_deg": 28, "sunAzimuth_deg": 246, "sunColor": "#ffdaa8", "sunEnergy": 2.5, "sunShadowBlur": 1.6,
+      "skyTopColor": "#4a80be", "skyHorizonColor": "#f0e4d2", "groundColor": "#75664f", "cloudCover": 0.45,
+      "ambientColor": "#fff0dc", "haze": { "color": "#e2d9cb" },
+      "rooms": { "least": 0.6, "perLight": 0.35 },
+      "clouds": { "litColor": "#fff6e8", "shadeColor": "#9c9aac" }
+    },
+    // A mown club field, late in a bright morning.
+    "sports_ground": {
+      "sunElevation_deg": 48, "sunAzimuth_deg": 145, "sunColor": "#fff3dc", "sunEnergy": 2.4, "cloudCover": 0.42,
+      "groundColor": "#667046"
+    },
+    // The sun over your shoulder, on the targets.
+    "training_ground": {
+      "sunElevation_deg": 44, "sunAzimuth_deg": 150, "sunColor": "#fff0d4", "sunEnergy": 1.95, "ambientEnergy": 0.82, "groundColor": "#6a6a48"
+    },
+    // Behind the menus, over the light of whichever level is shown there: nothing of its own so far.
+    "menu": {}
   },
 
   // Distant tree lines around compound levels, so the horizon reads as land rather than a ruler-
@@ -448,10 +592,20 @@
   // the sky. Keep the rings inside camera.farClip_m.
   "horizon": {
     "color": "#3b4232",
+    // The picture of a wood's edge the rings are made of (tools/art/foliage.py); silhouettes in "color" without it.
+    "picture": "res://art/textures/treeline.png",
     "rings": [
-      { "radius_m": 340, "minHeight_m": 6, "maxHeight_m": 17, "gaps": 0.3 },
-      { "radius_m": 680, "minHeight_m": 12, "maxHeight_m": 34, "gaps": 0.15 }
+      { "radius_m": 262, "minHeight_m": 3, "maxHeight_m": 8, "gaps": 0.5 },
+      { "radius_m": 350, "minHeight_m": 6, "maxHeight_m": 16, "gaps": 0.36 },
+      { "radius_m": 660, "minHeight_m": 10, "maxHeight_m": 24, "gaps": 0.25 }
     ],
+    // The country beyond, rising into low hills: from and to these distances from the place's middle, this high at the far
+    // edge (least and most), the hills and the fields about these sizes across; the fields' two greens and a straw, the share
+    // of it wooded and the woods' colour.
+    "hills": {
+      "from_m": 300, "to_m": 1400, "height_m": [10, 95], "size_m": 600, "fields_m": 120,
+      "fieldColors": ["#5f6d30", "#6f7a3a", "#94874f"], "woods": 0.42, "woodColor": "#3a4a26"
+    },
     // A town's edge far off, grey in the haze: chimneys and sawtooth sheds to the north-east, a
     // gasholder's frame to the north-west, flats to the south-west. Bearing: 0 north, 90 east.
     "landmarkColor": "#3c3e3e",
@@ -471,43 +625,140 @@
     "smoke": { "rise_mps": 1.4, "wind_mps": [3.2, 0.6], "lifetime_s": 50, "puffs": 96, "size_m": [6, 34], "color": "#8f8b84", "opacity": 0.5 }
   },
 
-  // Weeds and dry grass wherever rain falls (nothing overhead): thick on scrubland, patchy on dirt and
-  // gravel, in a network of cracks on asphalt and concrete, and along the foot of walls and props.
-  // Seeded by the level id, so they're the same every run. Presentation only: paint passes through.
+  // How the ground's patches and tracks run into the ground round them (game/world/GroundEdges.cs): raggedly, not at a ruled
+  // line. Looks only: the sim's own edge is in the middle of the ragged band.
+  "groundEdges": {
+    // The materials that do; a patch of anything else (a steel plate, a concrete slab) keeps its straight edge.
+    "ragged": ["grass_field", "grass_dry", "leaf_litter", "dirt", "gravel", "ballast", "mud", "asphalt_cracked"],
+    // A patch starts to thin this far inside its edge and is gone this far outside it; the same for a track's verges.
+    "inset_m": 0.7,
+    "outset_m": 0.6,
+    "roadInset_m": 0.45,
+    "roadOutset_m": 0.5,
+    // How solid a track is between its ruts, by its material (1 as solid as in them), so grass grows up its middle; how far
+    // each rut is from its middle, how wide, and how dark against the rest of it.
+    "roadMiddle": { "dirt": 0.42, "gravel": 0.62 },
+    "rut_m": 0.85,
+    "rutWidth_m": 0.55,
+    "rutShade": 0.84,
+    // How far over the ground a track is drawn (the sim has it 6 mm over).
+    "lift_m": 0.012
+  },
+
+  // The plants standing on open ground (nothing overhead): meadow grass and flowers in the fields, ferns and nettles in the
+  // woods, weeds on dirt and gravel, in a network of cracks on asphalt and concrete, and along the foot of walls and props.
+  // Seeded by the level id, so they're the same every run. Presentation only: paint passes through, and so does the bots'
+  // sight, so nothing here may stand taller than tallest_m where people play (the loader checks). The turf itself is "turf".
   "weeds": {
-    // Tufts per square metre by ground material id; materials not listed grow none. On the crack
+    // Eight plants, four across and two down, seen from the side (tools/art/foliage.py); painted in code without it.
+    "picture": "res://art/textures/undergrowth.png",
+    // Plants per square metre by ground material id; materials not listed grow none. On the crack
     // materials the density applies along the cracks only.
-    "density_perM2": { "grass_dry": 5.0, "dirt": 0.7, "gravel": 0.45, "asphalt_cracked": 3.0, "concrete_floor": 2.0 },
-    "grassMaterials": ["grass_dry"],
+    "density_perM2": { "grass_field": 1.1, "grass_dry": 1.6, "leaf_litter": 1.6, "dirt": 0.5, "gravel": 0.25, "asphalt_cracked": 3.0, "concrete_floor": 2.0 },
+    // cell: its place in the picture. height_m: how tall its card stands, least and most. width: the card's width as a multiple
+    // of that. turf: how far it takes the turf's colour where it stands (1 a grass, 0 its own colours).
+    "plants": {
+      "meadow": { "cell": 0, "height_m": [0.15, 0.3], "width": 1.45, "turf": 0.7 },
+      "seeding": { "cell": 1, "height_m": [0.22, 0.35], "width": 1.0, "turf": 0.6 },
+      "daisies": { "cell": 2, "height_m": [0.11, 0.17], "width": 2.0, "turf": 0 },
+      "dandelions": { "cell": 3, "height_m": [0.14, 0.22], "width": 1.6, "turf": 0 },
+      "fern": { "cell": 4, "height_m": [0.24, 0.35], "width": 2.15, "turf": 0 },
+      "nettles": { "cell": 5, "height_m": [0.22, 0.35], "width": 1.15, "turf": 0 },
+      "dock": { "cell": 6, "height_m": [0.12, 0.22], "width": 2.3, "turf": 0 },
+      "celandines": { "cell": 7, "height_m": [0.12, 0.2], "width": 1.7, "turf": 0 }
+    },
+    // The share of each plant on each ground; "cracks" in the crack network, "edges" along the foot of walls and props, and
+    // "other" on any ground not named.
+    "mix": {
+      "grass_field": { "meadow": 5, "seeding": 2, "daisies": 1.4, "dandelions": 0.7, "dock": 0.5 },
+      "grass_dry": { "meadow": 5, "seeding": 3.5, "nettles": 0.4, "dock": 0.6, "dandelions": 0.3 },
+      "leaf_litter": { "fern": 4, "nettles": 2, "celandines": 1.6, "meadow": 1.6, "dock": 0.6 },
+      "cracks": { "meadow": 3, "dandelions": 1, "dock": 1.5, "seeding": 0.6 },
+      "edges": { "meadow": 3.5, "seeding": 1.6, "nettles": 1.8, "dock": 1.4, "dandelions": 0.5 },
+      "other": { "meadow": 2.5, "seeding": 1, "dock": 1.4, "dandelions": 0.9, "nettles": 0.4 }
+    },
+    // Plants of a kind keep together: how much where one stands decides what it is (0 not at all, 1 altogether), and about how
+    // big the drifts of them are.
+    "drift": 0.72,
+    "driftSize_m": 6,
     "crackMaterials": ["asphalt_cracked", "concrete_floor"],
     "crackSpacing_m": 3.5,
     "crackWidth_m": 0.22,
-    // Along the foot of walls, columns and props: tufts per metre of edge, growing within this reach.
+    // How tall they stand in the cracks, as a share of their usual height.
+    "crackHeight": 0.65,
+    // Along the foot of walls, columns and props: plants per metre of edge, growing within this reach.
     "edgeDensity_perM": 2.2,
     "edgeReach_m": 0.3,
-    // Weeds grow in patches about this big, with about this share of the ground left bare.
+    // They grow in patches about this big, with about this share of the ground left bare.
     "clumpSize_m": 7,
     "bare": 0.3,
-    "heightMin_m": 0.12,
-    "heightMax_m": 0.55,
-    // A tuft's width as a multiple of its height.
-    "width": 1.25,
-    // Tints, from straw to olive (multiplied with the painted tuft).
-    "colors": ["#f0e2b8", "#e2d6a6", "#cfd09a", "#bcc48c", "#e8cfa0"],
-    // How far tips sway, how fast, and the size of the gusts that roll across.
-    "windSway_m": 0.05,
+    // The tallest anything may stand inside a place (0.35 at the most: below the knee), and how many times as tall it all is
+    // out past the bounds, where nobody can go.
+    "tallest_m": 0.35,
+    "beyondHeight": 1.7,
+    // Tints multiplied with the picture's own colours, and the ones for grasses on dry ground.
+    "colors": ["#ffffff", "#f4f7e2", "#e6efd4", "#fbf3da", "#dfe9cf"],
+    "dryMaterials": ["grass_dry", "dirt", "gravel"],
+    "dryColors": ["#fff3cc", "#f6eab8", "#f0efc8", "#e9e6b4", "#ffeec2"],
+    // How far tips sway, how fast, and the size of the gusts that roll across (the turf's too).
+    "windSway_m": 0.035,
     "windSpeed": 1.4,
     "gustSize_m": 12,
-    // People push the weeds aside as they go through (looks only): tufts within pushReach_m of
+    // People push the weeds aside as they go through (looks only): those within pushReach_m of
     // someone's feet lean away from them, up to pushLean_m at the tip, and lie a little flatter, and
-    // spring back over about pushLinger_s once they've passed. Bots do it too.
+    // spring back over about pushLinger_s once they've passed. Bots do it too. (And the turf.)
     "pushReach_m": 0.7,
-    "pushLean_m": 0.28,
+    "pushLean_m": 0.2,
     "pushLinger_s": 1.0,
     // Nothing grows this close to a pickup, so grass never hides a pod.
     "pickupClearance_m": 0.9,
-    // Tufts are grouped in squares this big, which are culled as a whole.
+    // Plants are grouped in squares this big, which are culled as a whole.
     "chunkSize_m": 16
+  },
+
+  // The blades of grass underfoot (game/world/Turf.cs): one square of tufts laid out over and over round whoever is looking, so
+  // it costs what's in view and nothing at load. Looks only, and low: the bots see through it. The graphics presets'
+  // weedDensity and weedDistance_m say how many are drawn and how far off.
+  "turf": {
+    // Tufts per square metre near the eye at a weed density of 1, and blades to a tuft.
+    "tufts_perM2": 84,
+    "blades": 9,
+    // Near the eye a blade curves over (three triangles) at a weed density of this or more; under it, on a phone, and further
+    // off, it's a single one.
+    "curvedFrom": 0.3,
+    // The square's side. Bigger is fewer draw calls and more blades drawn out of view.
+    "tile_m": 7,
+    // Drawn this share of the preset's weed distance, at most this far; at its thickest as far as thickShare of that, and
+    // thinning beyond (the blades left get wider).
+    "distanceShare": 1.0,
+    "distanceMax_m": 60,
+    "thickShare": 0.24,
+    // What grows on each kind of ground, by material id (none on the rest): the share of it covered, how tall as a multiple of
+    // the heights below, and how dry (0 lushColor, 1 strawColor). "(mown)" is the training ground's lane.
+    "grounds": {
+      "grass_field": { "cover": 1.0, "height": 1.0, "dry": 0.0 },
+      "grass_dry": { "cover": 0.85, "height": 1.1, "dry": 0.4 },
+      "leaf_litter": { "cover": 0.2, "height": 1.0, "dry": 0.1 },
+      "dirt": { "cover": 0.09, "height": 0.8, "dry": 0.4 },
+      "gravel": { "cover": 0.04, "height": 0.7, "dry": 0.4 },
+      "(mown)": { "cover": 1.0, "height": 0.4, "dry": 0.1 }
+    },
+    // Where it grows is planned at a point every so far.
+    "mapCell_m": 0.5,
+    // The shortest and tallest a tuft stands on ground of height 1, about how big its taller clumps are, and how many times as
+    // tall it is out past the bounds.
+    "heightMin_m": 0.08,
+    "heightMax_m": 0.22,
+    "clumpSize_m": 1.7,
+    "beyondHeight": 1.6,
+    "bladeWidth_m": 0.0095,
+    // Its colours, matched to the ground's photos (grass_field's and grass_dry's averages), and how dark a blade's root and how
+    // light its tip is against them.
+    "lushColor": "#5b7230",
+    "strawColor": "#77703f",
+    "rootShade": 0.42,
+    "tipLight": 1.65,
+    "windSway_m": 0.03
   },
 
   // Cracks in the asphalt and concrete, drawn along the network the weeds grow in ("weeds":
@@ -618,9 +869,9 @@
   // (darkened a little at random). The ground wind holds them out at lean_rad (in a lull, in a gust), and
   // ripples flap their free end flap_m back and forth flutter_hz times a second.
   "snaggedBags": {
-    "count": 14,
-    "size_m": [0.32, 0.55],
-    "colors": ["#ebe9e1", "#e2e4d8", "#d9d4c2", "#262626", "#4a6fa8", "#b8503f", "#c9b45a"],
+    "count": 5,
+    "size_m": [0.26, 0.42],
+    "colors": ["#a9a89f", "#9fa396", "#262626", "#4a6fa8", "#a8584a"],
     "lean_rad": [0.6, 1.05],
     "flap_m": 0.08,
     "flutter_hz": 2.5
@@ -760,8 +1011,10 @@
   // spread_m; seeded by the level id. A card is placed only where it lies flat on what it hit. Drawn
   // in one draw call; presentation only.
   // Behind the main menu: this level, seen from a camera drifting from one point to the other and
-  // back over period_s (vertical fov_deg), with the menu's wash darkest (shade) on the left where the
-  // panels sit. Built at the saved graphics preset; nothing moves in it but the camera and the weeds.
+  // back over period_s (vertical fov_deg), under a wash (0-1) that's darkest on the left where the panels sit
+  // (shade), and thins to shadeRight on the title screen, so the place shows as bright as it is in play, or to
+  // shadeScreens behind the others, whose words run all the way across. Built at the saved graphics preset;
+  // nothing moves in it but the camera and the weeds.
   "menuBackdrop": {
     // A drift for each area: the menu shows the area you played last, if it has one here (else the first).
     "shots": [
@@ -775,17 +1028,17 @@
     ],
     "period_s": 80,
     "fov_deg": 55,
-    "shade": 0.82
+    "shade": 0.72, "shadeRight": 0.04, "shadeScreens": 0.66
   },
 
   // The training ground (the Phase 1 range, scenes/Range.tscn), dressed with the level kit
   // (kit/materials.jsonc ids) under the levels' lighting and tree lines. Looks only: ranges/phase1.jsonc
   // decides what paint hits. The nets, backstop and boards also stop you walking through them.
   "trainingGround": {
-    // The lane, its photo tinted a little greener than the scrub round it, and the gravel behind the
+    // The lane, its photo tinted a little paler than the field round it (it's mown), and the gravel behind the
     // firing line where you stand; the paint of the lines across the lane and of the firing line.
-    "field": "grass_dry",
-    "fieldTint": "#d9e3b6",
+    "field": "grass_field",
+    "fieldTint": "#f2ffe2",
     "firingPoint": "gravel",
     "lineColor": "#e6e2d4",
     "firingLineColor": "#e0b22c",
@@ -950,8 +1203,10 @@
   // standLeafRange_m (fading over the last standFade_m), so a big site's far woods cost little.
   // The rolling ground (M5.8): water in its stream beds (Thornwick Woods' brook), waterDepth_m over the bed's bottom and
   // waterInset_m in from the foot of each bank, so a strip of mud shows either side; dark (waterColor, sRGB), smooth
-  // (waterRoughness) and reflecting (waterSpecular). Looks only: paint and people go through it to the mud.
-  "terrainView": { "waterDepth_m": 0.1, "waterInset_m": 0.3, "waterColor": "#1d2018", "waterRoughness": 0.24, "waterSpecular": 0.22 },
+  // (waterRoughness) and glinting in the sun (waterSpecular), taking waterSkyColor the lower you look along it, its ripples
+  // waterRipple steep and sliding along at waterFlow_mps. Looks only: paint and people go through it to the mud.
+  "terrainView": { "waterDepth_m": 0.1, "waterInset_m": 0.3, "waterColor": "#2f3222", "waterRoughness": 0.12, "waterSpecular": 0.4,
+    "waterSkyColor": "#7d8a93", "waterRipple": 0.045, "waterFlow_mps": 0.25 },
 
   // The buggies (M5.7). From the seat the view takes seatTilt of the body's lean and pitch; the head sways against the
   // pulls of driving (headLag_mpmps2 metres per m/s² of them, at most headLagMax_m, springing back at headLag_hz damped
@@ -961,7 +1216,20 @@
   // lasting sprayLifetime_s: dust off dry loose ground from dustFrom_mps (all of it at dustFull_mps), and whatever the
   // ground is (spray: dust, grass bits, mud, or smoke off hard ground) as the tyre scrubs (sliding or spinning) from
   // scrubFrom_mps (all of it at scrubFull_mps).
+  // The buggy itself (Phase 8) is model, made by tools/art/vehicles (without the art, a plainer one built in code), each
+  // painted the next of paintColors with the next number on its doors and bonnet. Its headlamps glow headLampGlow while
+  // there's anyone aboard and its tail lamps tailLampGlow, or brakeLampGlow braking (1 is white paper in the sun). The
+  // rest fits the model's moving parts together: its suspension arms pivot at armPivot_m (right of the middle, up) and
+  // end the third number in from the wheel's middle, the upper and lower ones armSpread_m above and below, and the
+  // model's arm is armLength_m long; the driver's elbows are elbow_m from their seat (out, up, behind), where the
+  // forearms of your hands on the wheel come from. A ball breaks on the plain box round the body (vehicles.jsonc), so its
+  // splat reaches splatReach_m further in, to the bonnet or the door it's drawn on.
   "vehicleView": {
+    "model": "res://art/models/buggy.glb",
+    "paintColors": ["#d08a12", "#9c2417", "#2a5a8a", "#4d6b2c", "#c9c5b4", "#c45a14"],
+    "headLampGlow": 2.2, "tailLampGlow": 0.6, "brakeLampGlow": 4,
+    "armPivot_m": [0.3, 0.39, 0.125], "armSpread_m": 0.07, "armLength_m": 0.36,
+    "elbow_m": [0.26, 0.24, -0.02], "splatReach_m": 0.12,
     "seatTilt": 0.85,
     "headLag_mpmps2": 0.006, "headLagMax_m": 0.07, "headLag_hz": 3.2, "headLagDamping": 0.55,
     "fovAtSpeed_deg": 6,
@@ -987,8 +1255,33 @@
     "reach_m": 140,
     "lineClearance_m": 14,
     "height_m": [8, 16],
-    "leafColors": ["#4c5a2c", "#56622f", "#465327", "#6a6a32", "#7c6830"],
+    // The picture of four boughs the crowns are made of (tools/art/foliage.py: two of beech, two of oak), painted at load
+    // without it, and the tints it's multiplied by, a tree to a tint: sunlit greens, one going over.
+    "leafPicture": "res://art/textures/leaf_clumps.png",
+    "leafColors": ["#ffffff", "#f3ffe0", "#e2f2d8", "#fff6d2", "#ffe9b8"],
+    // Boughs on a tree 12 m tall (more on a taller one) at a leafDensity of 1.
+    "boughs": 96,
+    // The bark's photo and relief, the size of the piece of trunk in it, and its tint; barkColor is what stands in for it.
+    "barkAlbedo": "res://art/textures/tree_bark_albedo.jpg",
+    "barkNormal": "res://art/textures/tree_bark_normal.jpg",
+    "barkTile_m": 1.4,
+    "barkTint": "#ffffff",
     "barkColor": "#3f3a33",
+    // How much moss the trunks' shady sides grow (0 none, 1 all over them).
+    "moss": 0.45,
+    "mossColor": "#5a6430",
+    // On the presets with leafShadows: how many big boughs cast each crown's shadow, and the share of them left open, for the
+    // sun to come through in flecks.
+    "shadowCards": 7,
+    "dapple": 0.5,
+    // Leaves on the hedges (walls of the "hedge" material): sprigs per square metre, their size (least and most), how far out
+    // of the hedge they may stand (0.12 at the most: paint breaks on the hedge's own faces), how far off they're drawn, and
+    // their tints.
+    "hedge_perM2": 20,
+    "hedgeSprig_m": [0.2, 0.38],
+    "hedgeOut_m": 0.1,
+    "hedgeRange_m": 110,
+    "hedgeColors": ["#d3e2b4", "#bcd19c", "#e2eabd"],
     "sway_m": 0.12
   },
 
@@ -1083,7 +1376,7 @@
     "count": 110,
     "width_m": [0.9, 2.2],
     "height_m": [1.0, 3.6],
-    "on": ["concrete_block", "concrete_wall", "brick_red", "brick_painted", "plaster_peeling"],
+    "on": ["concrete_block", "concrete_wall", "brick_red", "brick_painted", "plaster_peeling", "brick_buff", "render_cream"],
     "fadeStart_m": 45,
     "fadeEnd_m": 75
   },
@@ -1149,17 +1442,17 @@
   // lands on the floor.
   "windowLight": {
     // Spotlight energy per square metre of opening (capped), colour, cone and reach.
-    "energy_perM2": 0.12,
-    "maxEnergy": 1.2,
-    "color": "#c9d2dc",
+    "energy_perM2": 0.3,
+    "maxEnergy": 2.2,
+    "color": "#fff4e4",
     "angle_deg": 70,
-    "range_m": 7,
+    "range_m": 9,
     "mergeDistance_m": 3.5,
     // Bounce light per square metre of sunlit opening (capped), tint (times the sun's colour), reach.
-    "bounceEnergy_perM2": 0.08,
-    "maxBounceEnergy": 1.5,
-    "bounceTint": "#d8c4a8",
-    "bounceRange_m": 6
+    "bounceEnergy_perM2": 0.16,
+    "maxBounceEnergy": 2.0,
+    "bounceTint": "#eedcc2",
+    "bounceRange_m": 7
   },
 
   // Opponents are rigged models from the art pipeline, posed every frame to match the sim's hitbox
@@ -1173,13 +1466,9 @@
     "armbandRadius_m": 0.068,
     "armbandWidth_m": 0.09,
     "armbandGap_m": 0.004,
-    // The generated neck is a thin pale strip between the mask and the collar. A dark gaiter covers it, measured
-    // round the neck the way the armbands are (this wide where the neck can't be measured), with this much room
-    // outside the mesh, and this long, sitting up the neck under the mask.
-    "gaiterRadius_m": 0.08,
-    "gaiterGap_m": 0.008,
-    "gaiterLength_m": 0.045,
-    "gaiterColor": "#241f1c",
+    // The side's colour is in the clothes themselves too: each model's own pictures say where (its jersey and headgear,
+    // tools/art/players/paint.py), and this much of it is given off as light as well, so a side can be told in deep shade.
+    "teamGlow": 0.12,
     // A ball hitting a body, breaking or bouncing off, makes it flinch: the upper body turns away from
     // the hit by up to this much (a ball at 90 m/s; slower ones less), snapping there and easing back.
     "flinch_deg": 9,
@@ -1202,6 +1491,11 @@
     "ladderHipsDown_m": 0.06,
     "ladderLimbMove_s": 0.2,
     "ladderLimbSwing_m": 0.08,
+    // Getting on or off a ladder, the body turns to it, the marker goes onto the back (or comes off it) and the hands go
+    // out to the rails over this long, instead of all in one frame.
+    "ladderTurn_s": 0.3,
+    // A refill broken off and begun again: the support hand eases from where it had got to into the new one over this long.
+    "refillEase_s": 0.25,
     // How the body moves. "animated" (Phase 5) plays the animation set below: clips made by tools/anim/build_clips.py
     // in Blender on the generator's rig (idle, walk, jog, run and the crouched walk each four ways, sprint, the lean, the
     // refill, the flinch, hands up), baked onto each model and blended from the body's movement, its feet fitted to stairs.
@@ -1219,10 +1513,14 @@
     // How the blend's weights follow what the body does, as the most each one's rate may change a second (1/s²), so
     // they ease in and out alike at any frame rate: the step cycle coming in as the body speeds up (from "movingFrom" of
     // the walk's speed, all in by "movingBy"; after a stop it runs on at "lastStep" of it while it blends out, so the last
-    // step finishes), each direction, the crouch, the lean's brace, the sprint over the run, the refill, hands up when out.
+    // step finishes), each direction, the crouch, the lean's brace, the sprint over the run, the refill, hands up when out,
+    // the jump's legs ("air") and the slide. Off the ground for airAfter_s is a jump or a drop, not a step down; the jump's
+    // clip goes by how fast the body rises and falls (its start and end at airFull_mps, a jump's own speed), and landing
+    // at landFull_mps the knees give all the way.
     "animBlend": {
       "movingFrom": 0.15, "movingBy": 0.6, "lastStep": 0.35,
-      "moving_ps2": 60, "direction_ps2": 90, "crouch_ps2": 120, "lean_ps2": 120, "sprint_ps2": 60, "refill_ps2": 60, "out_ps2": 40
+      "moving_ps2": 60, "direction_ps2": 90, "crouch_ps2": 120, "lean_ps2": 120, "sprint_ps2": 60, "refill_ps2": 60, "out_ps2": 40,
+      "air_ps2": 110, "airAfter_s": 0.09, "airFull_mps": 3.2, "landFull_mps": 4.0, "slide_ps2": 24
     },
     // A foot that's down in the clips is held where it came down, across the ground (the clip still rolls it up over the
     // ball): turning while moving, or between two clips' strides, the clips alone would slide it. Once it lifts, the hold
@@ -1375,6 +1673,9 @@
     "maxLegYaw_deg": 65,
     // How far the hips drop for each metre the eye drops when crouching.
     "hipDropPerEyeDrop": 0.85,
+    // The clips take the hips down too (a crouch, a slide), and the lower of the two counts, eased over this much either
+    // side: going straight from one to the other stopped a body getting up from a slide half a metre a second in a frame.
+    "crouchEase_m": 0.06,
     // The drawn body follows the sim's crouch, lean and shoulder swap as fast as it can without its speed changing faster
     // than crouchAccel_mps2 (m/s², the eye height), leanAccel_radps2 (rad/s²) and shoulderAccel_ps2 (per s², the
     // shoulder going from -1 to 1), so a frame's change of pace is at most that × the frame time², at any frame rate.
@@ -1393,7 +1694,12 @@
     // Where the wrists sit on the marker: along it from the back (0) to the front (1), and below it.
     "triggerGrip": 0.3,
     "supportGrip": 0.85,
-    "gripDrop_m": 0.03
+    "gripDrop_m": 0.03,
+    // The players' gloves are modelled closed round a grip: where it lies in the hand, from the wrist (out of the palm, and
+    // along the hand). It's how tools/art/players/glove.py makes them.
+    "gripInHand_m": [0.036, 0.113],
+    // A hand that can't reach its grip (turning away, sitting back in a slide): the shoulder comes forward by up to this.
+    "reachOut_deg": 26
   },
 
   // Paint on your mask when a ball breaks near your face (spec §1.3): drops of the ball's colour that
@@ -1403,7 +1709,9 @@
   // After you're eliminated, a view from above and behind where you stood, facing whoever got you,
   // for duration_s. Then, while your team (or, in free-for-all, anyone) is still in, a camera follows
   // one of them from followBack_m behind and followHeight_m above their eyes; click for the next.
-  "spectator": { "duration_s": 4.0, "height_m": 1.4, "back_m": 2.5, "followBack_m": 3.2, "followHeight_m": 0.9 },
+  // From skipAfter_s after the hit, any key, click or tap goes straight on (on your own; not with others). Not sooner,
+  // or the shot you were firing as you were hit would skip it.
+  "spectator": { "duration_s": 4.0, "skipAfter_s": 0.9, "height_m": 1.4, "back_m": 2.5, "followBack_m": 3.2, "followHeight_m": 0.9 },
 
   // The match HUD (spec §6): top bar with the clock and an in/out icon per player, kill feed,
   // subtitles for what players shout, pickup prompts and a hit marker.
@@ -1429,6 +1737,9 @@
     "calloutMark_s": 4,
     "chatLines": 6,
     "chatShow_s": 10,
+    // A round played again (Retry, Restart, the circuit's Again) starts without its briefing: a line at the top says
+    // what's being played, this long.
+    "rulesLine_s": 5,
     // Opponents' callsigns, dealt in a shuffled order each round (invented names only).
     "callsigns": ["Rook", "Magpie", "Tinker", "Moth", "Ferret", "Badger", "Sparrow", "Flint", "Gannet", "Wren", "Otter", "Lark"],
     // What bots shout; one line is picked per call. Each line is also a voice file per voice in the cast ("audio" →
@@ -1693,7 +2004,8 @@
     // a subtitle. A callout plays from the caller, at full volume within calloutUnitSize_m, out to calloutRange_m.
     // Generated with Higgsfield's seed_audio from these preset voices (median pitch in brackets), the script from
     // tools/art/voice-script.py: a1 Knox (113 Hz), a2 Reid (154 Hz); b1 Brooks (95 Hz), b2 Gideon (73 Hz), for the
-    // stocky one; c1 Petra (167 Hz), c2 Maeve (200 Hz); the referee Alistair (78 Hz).
+    // stocky one; the referee Alistair (78 Hz). The third model's two are made from the second's takes, higher and
+    // with a shorter throat, so they're two more men (tools/art/voice-shift.py): c1 from Brooks, c2 from Gideon.
     "cast": [
       { "id": "callout_a1", "model": 0 },
       { "id": "callout_a2", "model": 0 },

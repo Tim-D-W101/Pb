@@ -40,12 +40,12 @@ public class CastingTests
     [Fact]
     public void Without_bots_teams_and_free_for_all_are_people_alone_and_co_op_keeps_the_squad()
     {
-        CastRound teams = CastWith("teams", 3, ObjectiveKind.Eliminate, 1, bots: false, new Person("Ada", Side: 0), new Person("Bo", Side: 1), new Person("Cy", Side: 1));
+        CastRound teams = CastWith("teams", 3, ObjectiveKind.Eliminate, 1, bots: false, new Person("Abe", Side: 0), new Person("Bo", Side: 1), new Person("Cy", Side: 1));
         Assert.Equal(3, teams.Setup.Roster.Count);
         Assert.All(teams.Setup.Roster, e => Assert.True(e.Person));
-        CastRound ffa = CastWith("ffa", 6, ObjectiveKind.Eliminate, 1, bots: false, new Person("Ada"), new Person("Bo"));
+        CastRound ffa = CastWith("ffa", 6, ObjectiveKind.Eliminate, 1, bots: false, new Person("Abe"), new Person("Bo"));
         Assert.Equal(2, ffa.Setup.Roster.Count);
-        CastRound coop = CastWith("solo", 4, ObjectiveKind.Eliminate, 1, bots: false, new Person("Ada"), new Person("Bo"));
+        CastRound coop = CastWith("solo", 4, ObjectiveKind.Eliminate, 1, bots: false, new Person("Abe"), new Person("Bo"));
         Assert.Equal(6, coop.Setup.Roster.Count);
         Assert.Equal(4, coop.Setup.Roster.Count(e => !e.Person && e.Team == 1));
     }
@@ -53,7 +53,7 @@ public class CastingTests
     [Fact]
     public void Co_op_puts_everyone_on_one_side_together_against_the_squad()
     {
-        CastRound cast = Cast("solo", 6, ObjectiveKind.Eliminate, 1, new Person("Ada"), new Person("Bo"), new Person("Cy"));
+        CastRound cast = Cast("solo", 6, ObjectiveKind.Eliminate, 1, new Person("Abe"), new Person("Bo"), new Person("Cy"));
         List<RosterEntry> roster = cast.Setup.Roster;
         Assert.Equal(9, roster.Count);
         Assert.Equal(new[] { 0, 1, 2 }, cast.PersonIds);
@@ -69,7 +69,7 @@ public class CastingTests
     [Fact]
     public void Teams_keep_each_side_even_and_fill_it_with_bots()
     {
-        CastRound cast = Cast("teams", 4, ObjectiveKind.Eliminate, 1, new Person("Ada", Side: 1), new Person("Bo"), new Person("Cy"), new Person("Di"));
+        CastRound cast = Cast("teams", 4, ObjectiveKind.Eliminate, 1, new Person("Abe", Side: 1), new Person("Bo"), new Person("Cy"), new Person("Ed"));
         List<RosterEntry> roster = cast.Setup.Roster;
         Assert.Equal(8, roster.Count);
         Assert.Equal(4, roster.Count(e => e.Team == 0));
@@ -85,11 +85,11 @@ public class CastingTests
     [Fact]
     public void With_people_on_both_sides_the_sides_take_turns_to_attack()
     {
-        CastRound one = Cast("teams", 3, ObjectiveKind.Hold, 1, new Person("Ada", Side: 0), new Person("Bo", Side: 1));
-        CastRound two = Cast("teams", 3, ObjectiveKind.Hold, 2, new Person("Ada", Side: 0), new Person("Bo", Side: 1));
+        CastRound one = Cast("teams", 3, ObjectiveKind.Hold, 1, new Person("Abe", Side: 0), new Person("Bo", Side: 1));
+        CastRound two = Cast("teams", 3, ObjectiveKind.Hold, 2, new Person("Abe", Side: 0), new Person("Bo", Side: 1));
         Assert.NotEqual(one.Setup.Attackers, two.Setup.Attackers);
         // People only on side 1: they always attack.
-        CastRound alone = Cast("teams", 3, ObjectiveKind.Hold, 2, new Person("Ada", Side: 1));
+        CastRound alone = Cast("teams", 3, ObjectiveKind.Hold, 2, new Person("Abe", Side: 1));
         Assert.Equal(1, alone.Setup.Attackers);
         Assert.Equal(1, alone.Setup.Roster[0].Team);
     }
@@ -97,7 +97,7 @@ public class CastingTests
     [Fact]
     public void Free_for_all_gives_everyone_a_side_of_their_own()
     {
-        CastRound cast = Cast("ffa", 8, ObjectiveKind.Retrieve, 1, new Person("Ada"), new Person("Bo"), new Person("Cy"));
+        CastRound cast = Cast("ffa", 8, ObjectiveKind.Retrieve, 1, new Person("Abe"), new Person("Bo"), new Person("Cy"));
         List<RosterEntry> roster = cast.Setup.Roster;
         Assert.Equal(8, roster.Count);
         Assert.Equal(8, roster.Select(e => e.Team).Distinct().Count());
@@ -117,7 +117,7 @@ public class CastingTests
         GameMode mode = TestData.Config.Rules.FindMode(modeId)!;
         ObjectiveChoice choice = TestData.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)!;
         TierDef tier = TestData.Data.Areas.Areas[0].Tiers[1];
-        Person[] people = { new("Ada", Side: 0), new("Bo", Side: 0) };
+        Person[] people = { new("Abe", Side: 0), new("Bo", Side: 0) };
         SpawnMemory? last = null;
         Vector3? before = null;
         for (int round = 1; round <= 8; round++)
@@ -138,8 +138,8 @@ public class CastingTests
     [Fact]
     public void The_same_seed_casts_the_same_round_everywhere()
     {
-        CastRound a = Cast("teams", 5, ObjectiveKind.Retrieve, 3, new Person("Ada"), new Person("Bo"));
-        CastRound b = Cast("teams", 5, ObjectiveKind.Retrieve, 3, new Person("Ada"), new Person("Bo"));
+        CastRound a = Cast("teams", 5, ObjectiveKind.Retrieve, 3, new Person("Abe"), new Person("Bo"));
+        CastRound b = Cast("teams", 5, ObjectiveKind.Retrieve, 3, new Person("Abe"), new Person("Bo"));
         Assert.Equal(a.Setup.Roster, b.Setup.Roster);
         Assert.True(a.Setup.EndWhenPeopleOut);
     }

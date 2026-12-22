@@ -11,11 +11,13 @@
   "slabThickness_m": 0.25,
   "footprint_m": [0, 0, 14, 40],
   "floorMaterial": "lino",
-  "frames": "steel_painted",
+  "frames": "steel_white",
   "gutters": "steel_painted",
   "fittings": "steel_painted",
   "ceilingLights": "enamel_white",
   "skirting": "paint_green",
+  "trim": { "sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.6, "coping": "concrete_wall" },
+  "roofPlant": { "material": "steel_galvanised", "units": 4, "vents": 8, "ducts": 2, "rooflights": 3 },
   "markings": { "color": "#3d6b52", "lineWidth_m": 0.1, "stencils": [{ "text": "CASUALTY", "at_m": [10, 2.7, 40.16], "size_m": 0.4, "wall": true, "color": "#b33a32" }, { "text": "MAIN ENTRANCE", "at_m": [10, 3.05, 40.16], "size_m": 0.22, "wall": true }] },
   "walls": [
     { "storey": 0, "points_m": [[0, 0], [0, 40], [14, 40], [14, 0]], "thickness_m": 0.3, "material": "render_cream", "openings": [{ "segment": 0, "at_m": 4, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 0, "at_m": 9, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 0, "at_m": 20, "width_m": 1.2, "height_m": 2.2, "kind": "door", "leaf": { "door": "steel", "hinge": "end", "swing": "left", "start": "random" } }, { "segment": 0, "at_m": 26, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 0, "at_m": 30, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 0, "at_m": 36, "width_m": 1, "sill_m": 1.9, "height_m": 0.8, "kind": "window" }, { "segment": 1, "at_m": 3, "width_m": 1, "sill_m": 1.9, "height_m": 0.8, "kind": "window" }, { "segment": 1, "at_m": 10, "width_m": 2, "height_m": 2.4, "kind": "door", "leaf": { "door": "swing", "hinge": "start", "swing": "both", "double": true } }, { "segment": 2, "at_m": 3, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 7, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 10, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 14, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 18, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 22, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 26, "width_m": 1.8, "height_m": 2.3, "kind": "door", "leaf": { "door": "swing", "hinge": "start", "swing": "both", "double": true } }, { "segment": 2, "at_m": 31, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }, { "segment": 2, "at_m": 35, "width_m": 1.6, "sill_m": 0.9, "height_m": 1.4, "kind": "window" }] },
@@ -49,8 +51,8 @@
     { "storey": 2, "baseElevation_m": 6.8, "height_m": 1, "style": "railing", "points_m": [[3.8, 39], [3.8, 35.35], [5.35, 35.35]], "thickness_m": 0.05, "material": "steel_painted" }
   ],
   "floors": [
-    { "elevation_m": 3.4, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino" },
-    { "elevation_m": 6.8, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39]], "material": "lino" }
+    { "elevation_m": 3.4, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino", "ceilingMaterial": "paint_cream" },
+    { "elevation_m": 6.8, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39]], "material": "lino", "ceilingMaterial": "paint_cream" }
   ],
   "roof": { "rect_m": [-0.2, -0.2, 14.2, 40.2], "material": "roof_felt", "ceilingMaterial": "paint_cream", "parapet_m": 0.6, "parapetMaterial": "render_cream" },
   "stairs": [

@@ -245,22 +245,45 @@ public sealed class SimWorld
             };
         }
 
+        FrontLineState? front = null;
+        if (setup.Format == MatchFormat.FrontLine)
+        {
+            FrontLineSite site = Level?.FrontLine ??
+                throw new InvalidOperationException($"{Level?.Id ?? "the range"} isn't set out for a front line (LevelLayout.ForFrontLine)");
+            front = new FrontLineState(Config.Rules.FrontLine, site, Config.Rules.FrontLine.BallsFor(setup.Balls), MatchSeed);
+            mode = FrontLineMode.Instance;
+        }
+
         foreach (PlayerState p in _players)
         {
             p.SprintBlocked = false;
             p.Unarmed = false;
             p.SpeedScale = 1f;
+            p.BackInTick = -1;
+            p.ShieldUntilTick = -1;
+            p.RefillTime = 0f;
+            p.TimesOut = 0;
+            p.ToldLow = false;
         }
 
         Vehicles.Reset(_players);
+        front?.SetUp(_players);
 
         // Capture the flag's bases and the VIP come from where everyone starts (and the seed).
         objective?.SetUp(_players, setup, MatchSeed, Level is null ? null : Collision, Config.Movement.StandEyeHeight);
-        Match = new MatchState(setup, Config.Rules, mode, attackers, heroTeam, objective);
+        Match = new MatchState(setup, Config.Rules, mode, attackers, heroTeam, objective, front);
         foreach (PlayerState p in _players)
         {
             p.Marker.ResetGear();
-            p.Marker.Paint.FillWith(setup.IsPerson(p.Id) ? setup.StartPods : setup.BotPods);
+            if (front is not null)
+            {
+                p.Marker.Restock(front.Balls);
+            }
+            else
+            {
+                p.Marker.Paint.FillWith(setup.IsPerson(p.Id) ? setup.StartPods : setup.BotPods);
+            }
+
             Match.AddPlayer(p.Id);
         }
 
@@ -273,8 +296,33 @@ public sealed class SimWorld
         return Match;
     }
 
-    /// <summary>Ends the briefing: the clock starts and everyone may move and fire.</summary>
+    /// <summary>Ends the briefing: the clock starts and everyone may move and fire (a front line's countdown starts, and they may at its end).</summary>
     public void GoLive() => Match?.GoLive(this);
+
+    /// <summary>
+    /// Front line: puts <paramref name="player"/> behind their barrier at <paramref name="at"/>, facing <paramref name="yaw"/>:
+    /// in, on their feet, with a full load and tank, their recorded poses forgotten, shielded until <paramref name="shieldUntil"/>
+    /// (a tick; −1 for not). The authority's rules decide it; a joining copy does the same as it's told.
+    /// </summary>
+    public void ApplyBackIn(PlayerState player, Vector3 at, float yaw, int shieldUntil)
+    {
+        player.StandAt(at, yaw, Config.Movement.StandEyeHeight);
+        player.BackInTick = -1;
+        player.ShieldUntilTick = shieldUntil;
+        player.RefillTime = 0f;
+        player.ToldLow = false;
+        player.Marker.ResetGear();
+        if (Match?.FrontLine is { } front)
+        {
+            player.Marker.Restock(front.Balls);
+        }
+
+        int index = _players.IndexOf(player);
+        if (index >= 0)
+        {
+            PlayerHits.Forget(index);
+        }
+    }
 
     /// <summary>
     /// Someone playing with others has left mid-round: at the next step they're off the field and count as out, put out by
@@ -322,6 +370,11 @@ public sealed class SimWorld
                 bool climbing = Look(player, cmd, dt);
                 UpdateFootsteps(player);
                 int count = MarkerStep(player, cmd, t0, dt, climbing, Events);
+                if (count > 0)
+                {
+                    player.ShieldUntilTick = -1; // front line: firing ends the shield of being just back in
+                }
+
                 byte rewind = Math.Min(cmd.Rewind, (byte)(PlayerHitboxes.HistoryTicks - 1));
                 for (int k = 0; k < count; k++)
                 {

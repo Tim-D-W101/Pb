@@ -81,7 +81,7 @@ public sealed class GroundSurvey
         Aabb b = _level.Bounds;
         if (x < b.Min.X || x > b.Max.X || z < b.Min.Z || z > b.Max.Z)
         {
-            return LevelBuilder.SurroundingsMaterial;
+            return LevelBuilder.Surroundings(_level);
         }
 
         string? patch = null;

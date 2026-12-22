@@ -32,6 +32,9 @@ public partial class LevelBuilder : Node3D
     /// <summary>The level's materials, as built (for dressing added after the level).</summary>
     public MaterialLibrary Materials => _materials;
 
+    /// <summary>Bays of net, banners and signs a field's dressing built.</summary>
+    public int FieldPieces { get; private set; }
+
     public int MeshCount { get; private set; }
 
     public int ColliderCount { get; private set; }
@@ -59,11 +62,30 @@ public partial class LevelBuilder : Node3D
     /// <summary>How many trees stand out beyond the level (<see cref="Woods"/>).</summary>
     public int TreeCount { get; private set; }
 
-    /// <summary>The level's own woods (Thornwick's stands), if it has any.</summary>
+    /// <summary>How many sprigs of leaves stand out of its hedges (<see cref="Hedges"/>).</summary>
+    public int HedgeSprigs { get; private set; }
+
+    /// <summary>The level's own woods (Thornwick's stands), if it has any, and its hedges' leaves.</summary>
     private Woods? _stands;
 
-    /// <summary>The level's own woods drawn out to <paramref name="scale"/> of their ranges (the graphics preset's view scale).</summary>
-    public void ViewScale(float scale) => _stands?.ViewScale(scale);
+    /// <summary>The woods out beyond the level.</summary>
+    private Woods? _copses;
+
+    /// <summary>
+    /// The woods as a graphics preset has them: the level's own drawn out to its view scale's share of their ranges, and how
+    /// many of their leaves, and whether those cast shadows.
+    /// </summary>
+    public void ApplyPreset(GraphicsPresetDef preset)
+    {
+        _stands?.ViewScale(preset.ViewScale);
+        _stands?.Leaves(preset.LeafDensity, preset.LeafShadows && preset.Shadows);
+        _copses?.Leaves(preset.LeafDensity, false);
+    }
+
+    /// <summary>What lies round a level past its bounds: scrub, or the field it's in when its own ground is grass.</summary>
+    public static string Surroundings(LevelLayout level) => level.GroundMaterial.Id == FieldMaterial ? FieldMaterial : SurroundingsMaterial;
+
+    private const string FieldMaterial = "grass_field";
 
     /// <summary>Where rain runs off the buildings' and walls' details down their faces, for <see cref="RunOff"/>.</summary>
     public List<Drip> Drips { get; } = new();
@@ -79,9 +101,9 @@ public partial class LevelBuilder : Node3D
     /// templates (<see cref="LevelLayout.Buildings"/>).
     /// </summary>
     public void Build(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null, WoodsDef? woods = null,
-        TerrainViewDef? terrainView = null)
+        TerrainViewDef? terrainView = null, GroundEdgesDef? edges = null, RoomLightDef? rooms = null)
     {
-        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView))
+        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView, edges, rooms))
         {
         }
     }
@@ -105,7 +127,7 @@ public partial class LevelBuilder : Node3D
     /// been run to its end.
     /// </summary>
     public IEnumerable<Part> BuildInParts(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null,
-        WoodsDef? woods = null, TerrainViewDef? terrainView = null)
+        WoodsDef? woods = null, TerrainViewDef? terrainView = null, GroundEdgesDef? edges = null, RoomLightDef? rooms = null)
     {
         _terrainView = terrainView;
         var clock = new Pb.Game.Core.LoadClock();
@@ -136,12 +158,13 @@ public partial class LevelBuilder : Node3D
         }
 
         ShapeCount = 0;
+        var models = new PropModels(ChunkSize);
         foreach (PropInstance prop in level.Props)
         {
-            bool drawn = prop.Type.HasModel && TryPlaceModel(prop);
+            bool drawn = prop.Type.HasModel && models.Add(prop);
             if (!drawn && prop.Type.HasShape)
             {
-                drawn = TryBuildShape(level, prop, shapes, id => materialIds.TryGetValue(id, out int index) ? index : -1);
+                drawn = TryBuildShape(level, prop, shapes, FieldDressing.Fabrics(level, prop, id => materialIds.TryGetValue(id, out int index) ? index : -1));
             }
 
             if (!drawn && prop.Type.HasVisual)
@@ -152,6 +175,8 @@ public partial class LevelBuilder : Node3D
                 }
             }
         }
+
+        models.Place(this);
 
         // The buildings' frames in their openings, gutters and trusses.
         var frames = new Dictionary<int, int>();
@@ -170,17 +195,36 @@ public partial class LevelBuilder : Node3D
         DressedWalls = WallDressing.Build(level, id => materialIds.TryGetValue(id, out int index) ? index : -1, at => ChunkMesh(shapes, at.X, at.Z), Drips, Piers, Strands);
         SkirtedFaces = Skirting.Build(level, id => materialIds.TryGetValue(id, out int index) ? index : -1, at => ChunkMesh(shapes, at.X, at.Z));
         SceneryCount = Scenery.Build(level, id => materialIds.TryGetValue(id, out int index) ? index : -1, at => ChunkMesh(shapes, at.X, at.Z));
+        var sheets = new Dictionary<(int Cx, int Cz), ShapeMesh>();
+        FieldPieces = FieldDressing.Build(level, id => materialIds.TryGetValue(id, out int index) ? index : -1, at => ChunkMesh(shapes, at.X, at.Z),
+            at => ChunkMesh(sheets, at.X, at.Z));
 
         clock.Lap("details");
         clock.Wait();
         yield return Part.Shapes;
         clock.Resume();
+        ChunkShadows? shadows = MaterialLibrary.Phone ? new ChunkShadows() : null;
         foreach (((int cx, int cz), ShapeMesh shape) in shapes)
         {
             var mesh = new ArrayMesh();
-            shape.Commit(mesh, m => _materials[m]);
-            AddChild(new MeshInstance3D { Name = $"Props_{cx}_{cz}", Mesh = ShapeMesh.WithLods(mesh) });
+            shape.Commit(mesh, m => _materials[m], shared: _materials);
+            if (shadows is not null)
+            {
+                shape.Shadow(shadows, (cx, cz), m => !_materials.IsTransparent(m));
+            }
+
+            AddChild(new MeshInstance3D { Name = $"Props_{cx}_{cz}", Mesh = ShapeMesh.WithLods(mesh), CastShadow = Casting(shadows is null) });
             ShapeTriangles += shape.TriangleCount;
+            MeshCount++;
+        }
+
+        // See-through sheets (a field's netting) as they are, casting no shadow: a net's would be a faint dapple, not a wall's.
+        foreach (((int cx, int cz), ShapeMesh sheet) in sheets)
+        {
+            var mesh = new ArrayMesh();
+            sheet.Commit(mesh, m => _materials[m]);
+            AddChild(new MeshInstance3D { Name = $"Sheets_{cx}_{cz}", Mesh = mesh, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            ShapeTriangles += sheet.TriangleCount;
             MeshCount++;
         }
 
@@ -209,28 +253,32 @@ public partial class LevelBuilder : Node3D
         if (woods is not null)
         {
             Pb.Sim.Collision.Aabb b = level.Bounds;
-            var trees = new Woods { Name = "Woods" };
+            var trees = _copses = new Woods { Name = "Woods" };
             AddChild(trees);
             trees.Build(new Rect2(b.Min.X, b.Min.Z, b.Max.X - b.Min.X, b.Max.Z - b.Min.Z), StableHash(level.Id), woods, level.Scenery);
             TreeCount = trees.TreeCount;
-            if (level.Trees.Count > 0)
-            {
-                // The level's own woods, where the sim has their trunks.
-                var stands = _stands = new Woods { Name = "Stands" };
-                AddChild(stands);
-                stands.BuildStands(level.Trees, woods);
-                TreeCount += stands.TreeCount;
-            }
+            // The level's own woods, where the sim has their trunks, and its hedges' leaves.
+            var stands = _stands = new Woods { Name = "Stands" };
+            AddChild(stands);
+            stands.BuildStands(level.Trees, woods);
+            TreeCount += stands.TreeCount;
+            HedgeSprigs = Hedges.Build(stands, level, woods);
         }
 
         clock.Lap("horizon and woods");
-        BuildMeshes(render);
+        if (edges is not null)
+        {
+            TerrainTriangles += GroundEdges.Build(this, level, render, _materials, edges);
+        }
+
+        BuildMeshes(render, shadows);
+        shadows?.Place(this);
         clock.Lap("meshes");
         BuildCollision(level);
         BuildOccluders(level);
-        if (ambientProbes)
+        if (ambientProbes && rooms is not null)
         {
-            BuildAmbientProbes(level);
+            BuildAmbientProbes(level, rooms);
         }
 
         clock.Lap("colliders");
@@ -266,7 +314,7 @@ public partial class LevelBuilder : Node3D
 
         // The playable ground, plus scrubland reaching well past where fog swallows it (the sky below
         // the horizon is fog-coloured, so there's no visible edge).
-        int grass = FindMaterial(level, SurroundingsMaterial, level.GroundMaterial.Index);
+        int grass = FindMaterial(level, Surroundings(level), level.GroundMaterial.Index);
         if (level.Terrain is { } terrain)
         {
             // The rolling ground over the level, and the scrubland round it (not under it, where it would show in the dips).
@@ -299,14 +347,15 @@ public partial class LevelBuilder : Node3D
             {
                 Name = "Ground",
                 Mesh = GroundMesh(size, center),
-                MaterialOverride = _materials[level.GroundMaterial.Index],
+                MaterialOverride = PitchGround.For(level) ?? _materials[level.GroundMaterial.Index],
             });
 
             AddChild(new MeshInstance3D
             {
                 Name = "Surroundings",
                 Mesh = GroundMesh(new Vector2(SurroundingsSize, SurroundingsSize), center),
-                MaterialOverride = _materials[grass],
+                // A field lies in a club's mown grass, not scrub.
+                MaterialOverride = _materials[FindMaterial(level, level.FieldDressing?.Surroundings ?? string.Empty, grass)],
                 Position = new Vector3(0f, -0.03f, 0f),
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
             });
@@ -348,12 +397,16 @@ public partial class LevelBuilder : Node3D
         return (int)(h & 0x7fffffff);
     }
 
-    private void BuildMeshes(List<LevelPrimitive> primitives)
+    private static GeometryInstance3D.ShadowCastingSetting Casting(bool on) =>
+        on ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off;
+
+    private void BuildMeshes(List<LevelPrimitive> primitives, ChunkShadows? shadows)
     {
         var groups = new Dictionary<(int Cx, int Cz, int Material), SurfaceTool>();
         foreach (LevelPrimitive p in primitives)
         {
-            var key = ((int)MathF.Floor(p.Center.X / ChunkSize), (int)MathF.Floor(p.Center.Z / ChunkSize), p.Material);
+            MaterialLibrary.Shared? look = _materials.SharedAs(p.Material);
+            var key = ((int)MathF.Floor(p.Center.X / ChunkSize), (int)MathF.Floor(p.Center.Z / ChunkSize), look?.Leader ?? p.Material);
             if (!groups.TryGetValue(key, out SurfaceTool? tool))
             {
                 tool = new SurfaceTool();
@@ -361,27 +414,38 @@ public partial class LevelBuilder : Node3D
                 groups[key] = tool;
             }
 
+            if (look is { } shared)
+            {
+                tool.SetColor(shared.At(1f));
+            }
+
+            float stretch = look?.Stretch ?? 1f;
             if (p.Kind == PrimitiveKind.Cylinder)
             {
-                AddCylinder(tool, p);
+                AddCylinder(tool, p, stretch);
             }
             else
             {
-                AddBox(tool, p);
+                AddBox(tool, p, stretch);
             }
         }
 
         foreach (((int cx, int cz, int material), SurfaceTool tool) in groups)
         {
             tool.GenerateTangents();
+            bool solid = !_materials.IsTransparent(material);
+            if (solid && shadows is not null)
+            {
+                Godot.Collections.Array arrays = tool.CommitToArrays();
+                shadows.Add((cx, cz), arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array(), arrays[(int)Mesh.ArrayType.Normal].AsVector3Array());
+            }
+
             AddChild(new MeshInstance3D
             {
                 Name = $"Mesh_{cx}_{cz}_{material}",
                 Mesh = tool.Commit(),
-                MaterialOverride = _materials[material],
-                CastShadow = _materials.IsTransparent(material)
-                    ? GeometryInstance3D.ShadowCastingSetting.Off
-                    : GeometryInstance3D.ShadowCastingSetting.On,
+                MaterialOverride = _materials.SharedAs(material) is null ? _materials[material] : _materials.ByCorner(material),
+                CastShadow = Casting(solid && shadows is null),
             });
             MeshCount++;
         }
@@ -397,10 +461,8 @@ public partial class LevelBuilder : Node3D
                 continue;
             }
 
-            Shape3D shape = p.Kind == PrimitiveKind.Cylinder
-                ? new CylinderShape3D { Radius = p.HalfExtents.X, Height = p.HalfExtents.Y * 2f }
-                : new BoxShape3D { Size = p.HalfExtents.ToGodot() * 2f };
-            body.AddChild(new CollisionShape3D { Shape = shape, Transform = TransformOf(p) });
+            (Shape3D shape, Transform3D transform) = WalkingShape(p);
+            body.AddChild(new CollisionShape3D { Shape = shape, Transform = transform });
             ColliderCount++;
         }
 
@@ -424,9 +486,10 @@ public partial class LevelBuilder : Node3D
 
     /// <summary>
     /// Indoor areas get an interior reflection probe whose ambient light follows the area's light
-    /// level, so rooms are dim and shafts of sun through windows stand out even without GI.
+    /// level (presentation.jsonc lighting "rooms"), so rooms are dimmer than the yard and the sun through their windows
+    /// stands out even without GI, and nobody across one is ever lost in the dark.
     /// </summary>
-    private void BuildAmbientProbes(LevelLayout level)
+    private void BuildAmbientProbes(LevelLayout level, RoomLightDef rooms)
     {
         foreach (AreaSpec area in level.Areas)
         {
@@ -441,35 +504,17 @@ public partial class LevelBuilder : Node3D
             {
                 Name = "Probe_" + area.Name.Replace(' ', '_').Replace(',', '_'),
                 Position = ((b.Min + b.Max) * 0.5f).ToGodot(),
-                Size = size + new Vector3(0.6f, 0.4f, 0.6f),
+                Size = size + Vector3.One * (rooms.Blend_m * 2f),
                 Interior = true,
                 BoxProjection = true,
                 UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
                 AmbientMode = ReflectionProbe.AmbientModeEnum.Color,
-                AmbientColor = new Color(0.62f, 0.6f, 0.57f),
-                AmbientColorEnergy = 0.18f + 0.55f * area.Light,
-                Intensity = 0.6f,
+                BlendDistance = rooms.Blend_m,
+                AmbientColor = Color.FromHtml(rooms.Color),
+                AmbientColorEnergy = rooms.EnergyFor(area.Name, area.Light),
+                Intensity = rooms.Reflections,
             });
         }
-    }
-
-    private bool TryPlaceModel(PropInstance prop)
-    {
-        string? path = prop.Type.Def.Model;
-        if (ArtFiles.Load<PackedScene>(path) is not { } scene)
-        {
-            return false;
-        }
-
-        Node3D model = scene.Instantiate<Node3D>();
-        float[]? offset = prop.Type.Def.ModelOffset_m;
-        model.Position = prop.Position.ToGodot() + (offset is { Length: 3 }
-            ? new Basis(Vector3.Up, prop.Yaw) * new Vector3(offset[0], offset[1], offset[2])
-            : Vector3.Zero);
-        model.Rotation = new Vector3(0f, prop.Yaw + Mathf.DegToRad(prop.Type.Def.ModelYaw_deg), 0f);
-        model.Scale = Vector3.One * prop.Type.Def.ModelScale;
-        AddChild(model);
-        return true;
     }
 
     /// <summary>
@@ -509,7 +554,7 @@ public partial class LevelBuilder : Node3D
         var key = ((int)MathF.Floor(x / ChunkSize), (int)MathF.Floor(z / ChunkSize));
         if (!shapes.TryGetValue(key, out ShapeMesh? mesh))
         {
-            mesh = new ShapeMesh();
+            mesh = new ShapeMesh { Fine = RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility" };
             shapes[key] = mesh;
         }
 
@@ -530,6 +575,34 @@ public partial class LevelBuilder : Node3D
     }
 
     private static Transform3D TransformOf(LevelPrimitive p) => new(new Basis(ToGodot(p.Rotation)), p.Center.ToGodot());
+
+    /// <summary>
+    /// The walking shape of a primitive and where it stands, matching its paint shape (<see cref="LevelPrimitive.CreateShape"/>):
+    /// a wedge's prism through its box's bottom corners and the ridge along its top, a capsule along its own Z (Godot's
+    /// along Y, so turned onto it).
+    /// </summary>
+    public static (Shape3D Shape, Transform3D Transform) WalkingShape(LevelPrimitive p)
+    {
+        Vector3 h = p.HalfExtents.ToGodot();
+        switch (p.Kind)
+        {
+            case PrimitiveKind.Cylinder:
+                return (new CylinderShape3D { Radius = h.X, Height = h.Y * 2f }, TransformOf(p));
+            case PrimitiveKind.Wedge:
+                return (new ConvexPolygonShape3D
+                {
+                    Points = new[]
+                    {
+                        new Vector3(-h.X, -h.Y, -h.Z), new Vector3(h.X, -h.Y, -h.Z), new Vector3(0f, h.Y, -h.Z),
+                        new Vector3(-h.X, -h.Y, h.Z), new Vector3(h.X, -h.Y, h.Z), new Vector3(0f, h.Y, h.Z),
+                    },
+                }, TransformOf(p));
+            case PrimitiveKind.Capsule:
+                return (new CapsuleShape3D { Radius = h.X, Height = h.Z * 2f }, TransformOf(p) * new Transform3D(new Basis(Vector3.Right, Mathf.Pi / 2f), Vector3.Zero));
+            default:
+                return (new BoxShape3D { Size = h * 2f }, TransformOf(p));
+        }
+    }
 
     private static Quaternion ToGodot(SQuaternion q) => new(q.X, q.Y, q.Z, q.W);
 
@@ -558,30 +631,42 @@ public partial class LevelBuilder : Node3D
     /// <summary>
     /// Adds a box with world-space UVs in metres along each face's own axes (so patterns stay
     /// continuous across wall pieces and follow rotated props) and UV2 = (height above the box's
-    /// base, box height) for the weathering shader.
+    /// base, box height) for the weathering shader. The UVs are times <paramref name="stretch"/> (<see cref="MaterialLibrary.SharedAs"/>).
     /// </summary>
-    private static void AddBox(SurfaceTool tool, LevelPrimitive p)
+    private static void AddBox(SurfaceTool tool, LevelPrimitive p, float stretch)
     {
         Quaternion q = ToGodot(p.Rotation);
         var basis = new Basis(q);
         Vector3 ax = basis.X, ay = basis.Y, az = basis.Z;
         Vector3 c = p.Center.ToGodot();
         Vector3 h = p.HalfExtents.ToGodot();
+        if (p.Kind == PrimitiveKind.Wedge)
+        {
+            AddWedge(tool, p, stretch);
+            return;
+        }
+
+        if (p.Kind == PrimitiveKind.Capsule)
+        {
+            AddCapsule(tool, p, stretch);
+            return;
+        }
+
         Pb.Sim.Collision.Aabb bounds = p.Bounds;
         float baseY = bounds.Min.Y;
         float height = bounds.Max.Y - bounds.Min.Y;
 
         // (normal, A, B, extent along normal, extent along A, extent along B) with A × B = normal.
-        Face(tool, c, ax, -az, ay, h.X, h.Z, h.Y, baseY, height);
-        Face(tool, c, -ax, az, ay, h.X, h.Z, h.Y, baseY, height);
-        Face(tool, c, az, ax, ay, h.Z, h.X, h.Y, baseY, height);
-        Face(tool, c, -az, -ax, ay, h.Z, h.X, h.Y, baseY, height);
-        Face(tool, c, ay, ax, -az, h.Y, h.X, h.Z, baseY, height);
-        Face(tool, c, -ay, ax, az, h.Y, h.X, h.Z, baseY, height);
+        Face(tool, c, ax, -az, ay, h.X, h.Z, h.Y, baseY, height, stretch);
+        Face(tool, c, -ax, az, ay, h.X, h.Z, h.Y, baseY, height, stretch);
+        Face(tool, c, az, ax, ay, h.Z, h.X, h.Y, baseY, height, stretch);
+        Face(tool, c, -az, -ax, ay, h.Z, h.X, h.Y, baseY, height, stretch);
+        Face(tool, c, ay, ax, -az, h.Y, h.X, h.Z, baseY, height, stretch);
+        Face(tool, c, -ay, ax, az, h.Y, h.X, h.Z, baseY, height, stretch);
     }
 
     private static void Face(SurfaceTool tool, Vector3 center, Vector3 normal, Vector3 a, Vector3 b,
-        float extentN, float extentA, float extentB, float baseY, float height)
+        float extentN, float extentA, float extentB, float baseY, float height, float stretch)
     {
         Vector3 fc = center + normal * extentN;
         Vector3 p0 = fc - a * extentA - b * extentB;
@@ -589,23 +674,23 @@ public partial class LevelBuilder : Node3D
         Vector3 p2 = fc + a * extentA + b * extentB;
         Vector3 p3 = fc - a * extentA + b * extentB;
         // With A × B = normal, p0→p1→p2 is counter-clockwise seen from outside; Godot wants clockwise.
-        Vertex(tool, p0, normal, a, b, baseY, height);
-        Vertex(tool, p2, normal, a, b, baseY, height);
-        Vertex(tool, p1, normal, a, b, baseY, height);
-        Vertex(tool, p0, normal, a, b, baseY, height);
-        Vertex(tool, p3, normal, a, b, baseY, height);
-        Vertex(tool, p2, normal, a, b, baseY, height);
+        Vertex(tool, p0, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p2, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p1, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p0, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p3, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p2, normal, a, b, baseY, height, stretch);
     }
 
-    private static void Vertex(SurfaceTool tool, Vector3 position, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height)
+    private static void Vertex(SurfaceTool tool, Vector3 position, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height, float stretch)
     {
         tool.SetNormal(normal);
-        tool.SetUV(new Vector2(position.Dot(a), position.Dot(b)));
+        tool.SetUV(new Vector2(position.Dot(a), position.Dot(b)) * stretch);
         tool.SetUV2(new Vector2(position.Y - baseY, height));
         tool.AddVertex(position);
     }
 
-    private static void AddCylinder(SurfaceTool tool, LevelPrimitive p)
+    private static void AddCylinder(SurfaceTool tool, LevelPrimitive p, float stretch)
     {
         var basis = new Basis(ToGodot(p.Rotation));
         Vector3 axis = basis.Y;
@@ -621,7 +706,7 @@ public partial class LevelBuilder : Node3D
         void V(Vector3 pos, Vector3 n, Vector2 uv)
         {
             tool.SetNormal(n);
-            tool.SetUV(uv);
+            tool.SetUV(uv * stretch);
             tool.SetUV2(new Vector2(pos.Y - baseY, height));
             tool.AddVertex(pos);
         }
@@ -642,5 +727,110 @@ public partial class LevelBuilder : Node3D
             V(tc, axis, Vector2.Zero); V(top0, axis, new Vector2(d0.Dot(u), d0.Dot(w)) * r); V(top1, axis, new Vector2(d1.Dot(u), d1.Dot(w)) * r);
             V(bc, -axis, Vector2.Zero); V(b1, -axis, new Vector2(d1.Dot(u), d1.Dot(w)) * r); V(b0, -axis, new Vector2(d0.Dot(u), d0.Dot(w)) * r);
         }
+    }
+
+    /// <summary>A wedge's prism: its base, its two slopes up to the ridge and its two triangular ends (UVs in metres along each).</summary>
+    private static void AddWedge(SurfaceTool tool, LevelPrimitive p, float stretch)
+    {
+        var basis = new Basis(ToGodot(p.Rotation));
+        Vector3 c = p.Center.ToGodot(), h = p.HalfExtents.ToGodot();
+        Vector3 ax = basis.X, ay = basis.Y, az = basis.Z;
+        Vector3 L(float x, float y, float z) => c + ax * x + ay * y + az * z;
+        Pb.Sim.Collision.Aabb bounds = p.Bounds;
+        float baseY = bounds.Min.Y, height = bounds.Max.Y - bounds.Min.Y;
+        Vector3 bl0 = L(-h.X, -h.Y, -h.Z), br0 = L(h.X, -h.Y, -h.Z), r0 = L(0f, h.Y, -h.Z);
+        Vector3 bl1 = L(-h.X, -h.Y, h.Z), br1 = L(h.X, -h.Y, h.Z), r1 = L(0f, h.Y, h.Z);
+        Vector3 right = (ax * (2f * h.Y) + ay * h.X).Normalized(), left = (-ax * (2f * h.Y) + ay * h.X).Normalized();
+        Vector3 upRight = (r0 - br0).Normalized(), upLeft = (r0 - bl0).Normalized();
+        Quad(tool, bl0, br0, br1, bl1, -ay, ax, az, baseY, height, stretch);
+        Quad(tool, br0, r0, r1, br1, right, upRight, az, baseY, height, stretch);
+        Quad(tool, bl0, bl1, r1, r0, left, upLeft, az, baseY, height, stretch);
+        Tri(tool, bl0, r0, br0, -az, ax, ay, baseY, height, stretch);
+        Tri(tool, bl1, br1, r1, az, ax, ay, baseY, height, stretch);
+    }
+
+    /// <summary>A capsule lying along its own Z: rings round a tube, rounded off at each end (UVs in metres round and along it).</summary>
+    private static void AddCapsule(SurfaceTool tool, LevelPrimitive p, float stretch)
+    {
+        var basis = new Basis(ToGodot(p.Rotation));
+        Vector3 c = p.Center.ToGodot();
+        Vector3 axis = basis.Z, u = basis.X, w = basis.Y;
+        float r = p.HalfExtents.X, half = p.HalfExtents.Z - r;
+        int around = Math.Clamp((int)(r * 40f), 12, 32);
+        const int cap = 6;
+        Pb.Sim.Collision.Aabb bounds = p.Bounds;
+        float baseY = bounds.Min.Y, height = bounds.Max.Y - bounds.Min.Y;
+
+        // The profile from one tip to the other: (along the axis, radius, the normal's share along the axis).
+        var profile = new List<(float Along, float Radius, float Nz, float Nr)>();
+        for (int k = 0; k <= cap; k++)
+        {
+            float a = Mathf.Pi / 2f * (1f - k / (float)cap);
+            profile.Add((-half - r * Mathf.Sin(a), r * Mathf.Cos(a), -Mathf.Sin(a), Mathf.Cos(a)));
+        }
+
+        for (int k = 0; k <= cap; k++)
+        {
+            float a = Mathf.Pi / 2f * (k / (float)cap);
+            profile.Add((half + r * Mathf.Sin(a), r * Mathf.Cos(a), Mathf.Sin(a), Mathf.Cos(a)));
+        }
+
+        Vector3 At(int ring, int i, out Vector3 normal)
+        {
+            float phi = Mathf.Tau * i / around;
+            Vector3 radial = u * Mathf.Cos(phi) + w * Mathf.Sin(phi);
+            (float along, float radius, float nz, float nr) = profile[ring];
+            normal = (axis * nz + radial * nr).Normalized();
+            return c + axis * along + radial * radius;
+        }
+
+        void V(Vector3 pos, Vector3 n, int ring, int i)
+        {
+            tool.SetNormal(n);
+            tool.SetUV(new Vector2(Mathf.Tau * i / around * r, profile[ring].Along) * stretch);
+            tool.SetUV2(new Vector2(pos.Y - baseY, height));
+            tool.AddVertex(pos);
+        }
+
+        for (int ring = 0; ring + 1 < profile.Count; ring++)
+        {
+            for (int i = 0; i < around; i++)
+            {
+                Vector3 a = At(ring, i, out Vector3 na), b = At(ring, i + 1, out Vector3 nb);
+                Vector3 d = At(ring + 1, i, out Vector3 nd), e = At(ring + 1, i + 1, out Vector3 ne);
+                // Clockwise seen from outside (Godot's front faces): the outward normal against the triangle's own.
+                Vector3 outward = (na + nb + nd + ne).Normalized();
+                bool flip = (b - a).Cross(d - a).Dot(outward) > 0f;
+                if (flip)
+                {
+                    V(a, na, ring, i); V(d, nd, ring + 1, i); V(b, nb, ring, i + 1);
+                    V(b, nb, ring, i + 1); V(d, nd, ring + 1, i); V(e, ne, ring + 1, i + 1);
+                }
+                else
+                {
+                    V(a, na, ring, i); V(b, nb, ring, i + 1); V(d, nd, ring + 1, i);
+                    V(b, nb, ring, i + 1); V(e, ne, ring + 1, i + 1); V(d, nd, ring + 1, i);
+                }
+            }
+        }
+    }
+
+    /// <summary>A flat triangle facing <paramref name="normal"/> (wound clockwise from outside), UVs along <paramref name="a"/> and <paramref name="b"/>.</summary>
+    private static void Tri(SurfaceTool tool, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height, float stretch)
+    {
+        if ((p1 - p0).Cross(p2 - p0).Dot(normal) > 0f)
+        {
+            (p1, p2) = (p2, p1);
+        }
+
+        Vertex(tool, p0, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p1, normal, a, b, baseY, height, stretch);
+        Vertex(tool, p2, normal, a, b, baseY, height, stretch);
+    }
+
+    private static void Quad(SurfaceTool tool, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 normal, Vector3 a, Vector3 b, float baseY, float height, float stretch)
+    {
+        Tri(tool, p0, p1, p2, normal, a, b, baseY, height, stretch);
+        Tri(tool, p0, p2, p3, normal, a, b, baseY, height, stretch);
     }
 }

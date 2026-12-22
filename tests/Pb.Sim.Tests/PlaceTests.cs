@@ -34,11 +34,34 @@ public class PlaceTests
             LevelLayout level = Data.Levels[area.Id];
             Assert.True(level.Places[0].Whole, $"{area.Id} doesn't start with the whole of it");
             Assert.Equal(RecordBook.WholeArea, level.Places[0].Id);
-            Assert.True(level.Places.Count >= 4, $"{area.Id} offers only {level.Places.Count} places");
+            // A compound offers its whole and at least three parts; a field offers each of its layouts, played on all of it.
+            Assert.True(level.Field is null ? level.Places.Count >= 4 : level.Places.Count == level.Field.Layouts.Count,
+                $"{area.Id} offers only {level.Places.Count} places");
             Assert.Equal(level.Places.Count, level.Places.Select(p => p.Id).Distinct().Count());
         }
 
         Assert.Equal(new[] { "whole", "warehouse", "offices", "yard", "east_field" }, Works.Places.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void The_menu_starts_a_new_player_in_a_part_of_each_big_area()
+    {
+        foreach (string id in new[] { "oxbarrow_works", "rail_yard", "cold_store", "hospital_wing", "thornwick_woods" })
+        {
+            PlaceSpec first = Data.FirstPlace(Data.Areas.Areas.Single(a => a.Id == id));
+            Assert.False(first.Whole, $"{id} starts you on the whole of it");
+        }
+
+        // An area whose entry names none starts on the whole of it.
+        Assert.True(Data.FirstPlace(new AreaEntryDef { Id = "oxbarrow_works" }).Whole);
+    }
+
+    [Fact]
+    public void The_sports_ground_starts_a_new_player_on_a_front_line()
+    {
+        AreaEntryDef ground = Data.Areas.Areas.Single(a => a.Id == "sports_ground");
+        Assert.True(Data.Config.Rules.FindMode(ground.FirstMode!)!.IsFrontLine);
+        Assert.NotNull(Data.Levels[ground.Id].FrontLineIn(Data.FirstPlace(ground).Id));
     }
 
     [Theory]
@@ -132,7 +155,7 @@ public class PlaceTests
         NavGrid grid = NavGrid.Build(level, Data.Bots.Navigation);
         CoverSet cover = CoverSet.Build(level, grid, TestData.Config.Movement.StandEyeHeight, TestData.Config.Movement.CrouchEyeHeight);
         ObjectiveRules objectives = TestData.Config.Rules.Objectives;
-        foreach (GameMode mode in TestData.Config.Rules.Modes)
+        foreach (GameMode mode in TestData.Config.Rules.Modes.Where(m => !m.IsFrontLine)) // (a front line has starts of its own: FrontLineLevelTests)
         {
             IEnumerable<ObjectiveKind> kinds = mode.Kind == MatchModeKind.FreeForAll
                 ? new[] { ObjectiveKind.Eliminate }

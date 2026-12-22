@@ -47,6 +47,12 @@ public sealed class GameData
     /// <summary>The areas to play in, every one open, in menu order.</summary>
     public AreaListDef Areas { get; }
 
+    /// <summary>
+    /// The place in <paramref name="area"/> the menus have picked before you've picked one (levels/areas.jsonc
+    /// "firstPlace"): a smaller part of a big area; the whole of it where the data names none.
+    /// </summary>
+    public PlaceSpec FirstPlace(AreaEntryDef area) => Levels[area.Id].PlaceOf(area.FirstPlace);
+
     /// <summary>Every area's level, built and validated at load (keyed by level id), the whole of it; <see cref="LevelLayout.ForPlace"/> gives a round in one of its places.</summary>
     public IReadOnlyDictionary<string, LevelLayout> Levels { get; }
 
@@ -103,6 +109,7 @@ public sealed class GameData
                     DisplayName = m.DisplayName,
                     Description = m.Description,
                     Kind = m.Kind,
+                    Format = m.Format,
                     Sizes = m.Sizes,
                     DefaultSize = m.DefaultSize,
                     Roles = m.Roles.Select(r => (r.Role, r.Weight)).ToArray(),
@@ -110,6 +117,7 @@ public sealed class GameData
                 }).ToArray(),
                 MaxPlayers = rules.MaxPlayers,
                 Callout = new CalloutRules(MathF.Cos(rules.Callout.Cone_deg * Units.DegreesToRadians), rules.Callout.Range_m, rules.Callout.Cooldown_s),
+                FrontLine = ToFrontLine(rules.FrontLine),
                 SettleTime = rules.SettleTime_s,
                 TradeCountsAsClear = rules.TradeCountsAsClear,
                 PickupRadius = rules.PickupRadius_m,
@@ -130,6 +138,8 @@ public sealed class GameData
                     RepeatRadius = rules.Spawning.RepeatRadius_m,
                     SpawnOwnRoleChance = rules.Spawning.SpawnOwnRoleChance,
                     EntryLookAhead = rules.Spawning.EntryLookAhead_m,
+                    BarrierBehind = rules.FrontLine.StartBehind_m,
+                    BarrierSpacing = rules.FrontLine.StartSpacing_m,
                 },
                 Doors = new DoorRules
                 {
@@ -222,6 +232,16 @@ public sealed class GameData
 
             LevelLayout built = LevelFactory.Build(level, entry.File, kit);
             CheckTiers(entry, built, files.Areas, bots);
+            if (entry.FirstPlace is { } first && built.Places.All(p => p.Id != first))
+            {
+                throw new DataException(files.Areas, $"areas: '{entry.Id}' has no place '{first}' to pick first (known: {string.Join(", ", built.Places.Select(p => p.Id))})");
+            }
+
+            if (entry.FirstMode is { } mode && (config.Rules.FindMode(mode) is not { } found || (found.IsFrontLine && !built.OffersFrontLine)))
+            {
+                throw new DataException(files.Areas, $"areas: '{entry.Id}' can't be played in the mode '{mode}' it has picked first (known: {string.Join(", ", config.Rules.Modes.Select(m => m.Id))})");
+            }
+
             levels[entry.Id] = built;
         }
 
@@ -440,6 +460,31 @@ public sealed class GameData
             MaskSprayRadius = d.MaskSprayRadius_m,
         };
     }
+
+    private static FrontLineRules ToFrontLine(FrontLineDef d) => new()
+    {
+        Balls = d.Balls,
+        DefaultBalls = d.DefaultBalls,
+        Countdown = d.Countdown_s,
+        CountdownAfterPoint = d.CountdownAfterPoint_s,
+        PointsToWin = d.PointsToWin,
+        MatchTime = d.MatchTime_s,
+        SendBack = d.SendBack_s,
+        SendBackGrow = d.SendBackGrow_s,
+        SendBackGrowEvery = d.SendBackGrowEvery_s,
+        SendBackMost = d.SendBackMost_s,
+        Shield = d.Shield_s,
+        Refill = d.Refill_s,
+        Hold = d.Hold_s,
+        TakenKeepsOut = d.TakenKeepsOut,
+        LowPaint = d.LowPaint,
+        TeammateHitsCount = d.TeammateHitsCount,
+        StartBehind = d.StartBehind_m,
+        StartSpacing = d.StartSpacing_m,
+        Bots = new FrontLineBotRules(d.Bots.HoldBackShare, d.Bots.GuardAhead_m, d.Bots.GuardFor_s, d.Bots.RefillBelow, d.Bots.PressAfter_s, d.Bots.BoundMin_m,
+            d.Bots.BoundMax_m, d.Bots.BoundCoverWithin_m, d.Bots.BoundPauseMin_s, d.Bots.BoundPauseMax_s, d.Bots.BoldShare,
+            d.Bots.FightWithin_m, d.Bots.FightMin_s, d.Bots.FightMax_s, d.Bots.WaveWait_s, d.Bots.LaneWidth_m, d.Bots.RushWithin_m, d.Bots.RushWhenIn, d.Bots.AlarmWithin_m, d.Bots.AlarmInterval_s, d.Bots.Chasers),
+    };
 
     private static FootstepParams ToFootsteps(FootstepsDef d, SurfaceRegistry surfaces, string file)
     {

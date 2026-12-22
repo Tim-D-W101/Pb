@@ -62,6 +62,26 @@ public sealed class Awareness
 
     /// <summary>Where the teammate who last called it stood (feet).</summary>
     public Vector3 ContactFrom { get; internal set; }
+
+    /// <summary>As if they'd never seen or heard of them.</summary>
+    internal void Forget()
+    {
+        Meter = 0f;
+        Visible = false;
+        Spotted = false;
+        SpottedFor = 0f;
+        ReactionScale = 1f;
+        LastKnown = Vector3.Zero;
+        LastKnownSeen = false;
+        SinceLead = float.MaxValue;
+        SinceSeen = float.MaxValue;
+        HasLead = false;
+        EstimatedVelocity = Vector3.Zero;
+        SinceShotAt = float.MaxValue;
+        SinceContact = float.MaxValue;
+        FromContact = false;
+        ContactFrom = Vector3.Zero;
+    }
 }
 
 /// <summary>
@@ -119,6 +139,28 @@ public sealed class BotSenses
 
     /// <summary>Forget everything (a new round).</summary>
     public void Reset() => _known.Clear();
+
+    /// <summary>Forget everyone (a front line, back in behind your barrier): as <see cref="Reset"/>, without letting go of the entries.</summary>
+    internal void Forget()
+    {
+        foreach (Awareness a in _known)
+        {
+            a.Forget();
+        }
+
+        Focus = null;
+        HighestMeter = 0f;
+    }
+
+    /// <summary>Forget <paramref name="targetId"/> (a front line: they've just been put back behind their barrier).</summary>
+    internal void Forget(int targetId)
+    {
+        For(targetId)?.Forget();
+        if (Focus?.TargetId == targetId)
+        {
+            Focus = null;
+        }
+    }
 
     /// <summary>
     /// One tick: look at every enemy, listen to the last step's events (<paramref name="heard"/>), age the

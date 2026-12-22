@@ -31,9 +31,10 @@ public partial class ArtImport : Node
     private const string Provenance = "res://data/assets.jsonc";
 
     private const string Header =
-        "// Provenance of every imported art asset (spec: original IP only), written by tools/art/import.sh:\n" +
-        "// the Higgsfield job that made it, the generator and prompt, where it was downloaded from, and the\n" +
-        "// files the import produced. A sim test checks that every texture and model the kit uses is listed.\n";
+        "// Provenance of every imported art asset (spec: original IP only), written by tools/art/import.sh (generated for\n" +
+        "// this game: the Higgsfield job, the generator and prompt) and tools/art/cc0.py (free libraries: the asset, who made\n" +
+        "// it, and its licence, public domain), with where it was downloaded from and the files the import produced. A record\n" +
+        "// with no licence is of generated art. A sim test checks that every texture and model the kit uses is listed.\n";
 
     public override void _Ready()
     {
@@ -571,7 +572,7 @@ public partial class ArtImport : Node
             }
         }
 
-        assets.Add(new JsonObject
+        var record = new JsonObject
         {
             ["id"] = id,
             ["kind"] = kind,
@@ -582,7 +583,13 @@ public partial class ArtImport : Node
             ["imported"] = DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["files"] = new JsonArray(files.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray()),
             ["notes"] = notes,
-        });
+        };
+        if (Args.Value("--licence") is { } licence)
+        {
+            record["licence"] = licence;
+        }
+
+        assets.Add(record);
         var write = new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         File.WriteAllText(path, Header + new JsonObject { ["assets"] = assets }.ToJsonString(write) + "\n");
     }

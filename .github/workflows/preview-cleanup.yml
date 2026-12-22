@@ -1,0 +1,29 @@
+name: Take down a closed pull request's preview
+
+# A pull request's builds are published as a preview of its own ("preview-<number>": ci.yml's publish job). It goes when
+# the pull request closes, merged or not; copies of the game downloaded from it then go back to the finished one by
+# themselves (tools/package/windows/update.ps1). pull_request_target, so that it also runs for one closed with conflicts
+# (pull_request doesn't): it runs main's copy of the script and nothing of the pull request's.
+on:
+  pull_request_target:
+    types: [closed]
+
+# The pull request's own CI group (ci.yml): a build still under way is stopped, rather than publishing a preview after
+# this has taken it down.
+concurrency:
+  group: ci-refs/pull/${{ github.event.pull_request.number }}/merge
+  cancel-in-progress: true
+
+jobs:
+  remove:
+    name: Take down the preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # deletes the release and its tag
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/ci/remove-previews.sh "$NUMBER"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}

@@ -107,8 +107,8 @@ picture comes from this (`xvfb-run -a -s "-screen 0 2400x1080x24" godot --path g
 --rendering-driver opengl3_es --resolution 2400x1080 --fixed-fps 10 res://scenes/Level.tscn -- --touch-demo
 --level=thornwick_woods --preset=mobile --dpi=400 --touch-shots=/tmp/shots`). A phone's still screens aren't drawn again
 (`game/core/IdleDrawing.cs`: the engine's low-processor mode in the menus, and a paused round kept as a picture with the 3D
-pass off, `PauseMenu.Freeze`); both touch demos check it, counting drawn frames when they're run drawn. On a phone the developer's read-out (F4) starts
-off; Settings, Video has the frame rate alone.
+pass off, `PauseMenu.Freeze`); both touch demos check it, counting drawn frames when they're run drawn. The developer's read-out (F4) starts
+off everywhere; Settings, Video has the frame rate alone.
 
 Third person (Phase 7; `game/player/PlayerController.cs` `PlaceCamera` and `Aim`, the distances in presentation.jsonc
 `thirdPerson`): the camera behind you and over the marker's shoulder, your own body drawn; H, touch's VIEW, or Settings,
@@ -139,7 +139,8 @@ again when they don't: Settings, Video, on at first on a phone. Scripted runs dr
 `--mobile-bench` on a Thornwick Woods run measures the mobile preset against `graphics.mobileBudget` as the run quits: drawn
 (`--rendering-method gl_compatibility --rendering-driver opengl3_es`) it counts draw calls and triangles, headless it times
 the game's own work a frame (`--bench-hide=NAME,...` hides nodes to see what they cost). `tools/ci/mobile-bench.sh godot`
-runs CI's four (the vehicle demo's drive and a team round, each drawn on Mesa's OpenGL ES and timed headless).
+runs CI's six (the vehicle demo's drive, a team round and a front line on the farm, each drawn on Mesa's OpenGL ES and timed
+headless); a drawn one names the views its heaviest frames were seen from, as `--views` takes them.
 
 Playing with others from the command line (Phase 4; the menu's Play with others does the same):
 - **Hosting and joining:** `-- --host` (on `--port=N`, with `--password=WORD`) or `-- --join=ADDRESS`, as `--name=NAME`
@@ -157,9 +158,28 @@ Playing with others from the command line (Phase 4; the menu's Play with others 
 Godot 4.7.2 .NET is expected on PATH as `godot` (CI installs it with `tools/ci/install-godot.sh`).
 Build `game/Pb.csproj` before running Godot headless.
 
+The front line (Phase 8; `Pb.Sim/Match/FrontLine.cs`, `rules.jsonc` `frontLine`, architecture §21.1): `--mode=frontline --size=2..5
+--balls=50|100|200`, on a level whose file has a `frontLine` (`--level=sports_ground`, `--place=crossfire` for its other layout;
+`rail_yard`; `thornwick_woods`; Oxbarrow Works with `--place=yard`). Which place and mode the menu starts a new player on is
+`areas.jsonc`'s `firstPlace` and `firstMode`. The title's Speed test runs from its Start button with `-- --speed-test` on the main
+scene; a drawn run prints what the graphics card holds as it quits (`RENDER: graphics memory`).
+
 ## Importing art
 
-Art is generated with Higgsfield, then the finished result is imported:
+Art comes from two places: generated for the game with Higgsfield (which costs credits: only when the owner says so), or
+from the free public-domain libraries Poly Haven and ambientCG (CC0 only):
+
+```bash
+tools/art/cc0.py texture <material-id> ambientcg:Grass001 [--size=1024] [--ao=0.5]      # the photo's own maps, ready to tile
+tools/art/cc0.py model <prop-id> polyhaven:wooden_crate_01 [--tris=4000] [--height=M]   # needs Blender 4.2 ($BLENDER) and $GODOT
+```
+
+Some art is built by scripts of our own, and a hand import over it would be lost at the next build: the players
+(`tools/art/players.sh`), your own gloves and sleeves (`tools/art/hands.sh`), the vehicles (`tools/art/vehicles/build.py`),
+the leaves and plants (`tools/art/foliage.py`) and the surfaces' fine grain (`tools/art/surface_grain.py`). Edit the script,
+not its files. `tools/art/texture-memory.py` adds up what the models' pictures take on the graphics card.
+
+A generated result is imported once it's finished:
 
 ```bash
 tools/art/import.sh texture <material-id> <job-id> <generator> <url> "<prompt>"   # tiling albedo + normal + roughness maps
@@ -212,6 +232,8 @@ The main scene is the menu (`scenes/Main.tscn`), so name the scene for anything 
 live in the level file (`viewpoints`), and the range's in `ranges/phase1.jsonc`; `--views="x,y,z>tx,ty,tz;…"` (or `x,y,z,yaw,pitch`) replaces them
 for close-ups of anything in the level. On `Level.tscn`, through the player's own camera,
 `-- --posture-demo` runs a short scripted shoulder swap / lean / muzzle-in-cover sequence,
+`-- --hands-demo` your own hands and marker through every move, `-- --line-up=N` (with `--mode=ffa --size=8`) the players in
+pairs at 10, 30 and 60 m and then each of the cast close up, N frames each (2 or more),
 `-- --duel-demo` an elimination each way (callout, splat on a character, hit marker, a ball past your head, one breaking
 close by, mask spray, the hit moment and walking off; add `--duel-distance=2` for a close-up), `-- --splat-demo` shots at
 the nearest long enough wall at a glance (streaks) and square on (round splats); both print SMOKE PASS or FAIL (CI runs
@@ -243,7 +265,7 @@ the round ends, on a new seed each run, starting away from the last round's star
 the art on, fails it if any character's head or hands jump further than that in a frame (at 30 fps and above: below,
 the checks allow for the body's own motion, `CharactersDef.FrameLimit`), and `--min-contact-marks=N` if fewer of your bot
 teammates' contacts reached your HUD; `--fast --show-summary` at `--fixed-fps 1` films it through to its summary, a
-second of the round a frame. `--mode=solo|ffa|teams`, `--size=N` (opponents in solo, everyone in free-for-all, a side
+second of the round a frame. `--mode=solo|ffa|teams|frontline`, `--size=N` (opponents in solo, everyone in free-for-all, a side
 in teams), `--objective=eliminate|retrieve|hold|flag|escort` (the last two with `--mode=teams`) and `--place=ID` pick the mode, size,
 objective and where in the area (the menu's choices; they're in `rules.jsonc` and the level file's `places`), e.g.
 `-- --round-tour --mode=ffa --size=6 --place=warehouse`; `--render-scale=0.25` (with `--preset=low`) makes long lavapipe

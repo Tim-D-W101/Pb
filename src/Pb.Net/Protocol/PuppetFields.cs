@@ -1,5 +1,6 @@
 using System.Numerics;
 using Pb.Net.Packing;
+using Pb.Sim.Match;
 using Pb.Sim.Players;
 
 namespace Pb.Net.Protocol;
@@ -7,14 +8,16 @@ namespace Pb.Net.Protocol;
 /// <summary>
 /// Another player as a snapshot carries them, quantised to a list of fields: where they stand, how they move, look and
 /// lean, and what they're doing (on a ladder, refilling, out). It's everything their character is drawn from, and their
-/// hitboxes on a joining copy.
+/// hitboxes on a joining copy; and in a front line how often they've been sent back, how many balls they have, and when
+/// they're back in and their shield ends.
 /// </summary>
 public static class PuppetFields
 {
-    public const int Count = 21;
+    public const int Count = 26;
 
     private const int X = 0, Y = 1, Z = 2, VX = 3, VY = 4, VZ = 5, Yaw = 6, Pitch = 7, Head = 8, Stance = 9, Eye = 10, Lean = 11,
-        Shoulder = 12, Tuck = 13, Flags = 14, Ladder = 15, Phase = 16, Refill = 17, Eliminations = 18, Hits = 19, Sling = 20;
+        Shoulder = 12, Tuck = 13, Flags = 14, Ladder = 15, Phase = 16, Refill = 17, Eliminations = 18, Hits = 19, Sling = 20,
+        TimesOut = 21, Balls = 22, Filling = 23, BackIn = 24, Shield = 25;
 
     private const float MaxSpeed = 16f;
     private const float HalfTurn = MathF.PI * 0.5f;
@@ -42,9 +45,15 @@ public static class PuppetFields
         into[Eliminations] = 7;
         into[Hits] = 8;
         into[Sling] = 6;
+        into[TimesOut] = 8;
+        into[Balls] = 8;
+        into[Filling] = 5;
+        into[BackIn] = 32; // the server's tick + 1 (whole, so it's sent once and not counted down)
+        into[Shield] = 32;
     }
 
-    public static void Capture(PlayerState p, in PositionQuant grid, Span<uint> into)
+    /// <summary>A player's fields as the server has them now; <paramref name="front"/> is the front line, when that's what's played.</summary>
+    public static void Capture(PlayerState p, in PositionQuant grid, Span<uint> into, FrontLineState? front = null)
     {
         grid.Quantize(p.Position, out into[X], out into[Y], out into[Z]);
         into[VX] = Quant.Range(p.Velocity.X, -MaxSpeed, MaxSpeed, 12);
@@ -67,6 +76,15 @@ public static class PuppetFields
         into[Eliminations] = (uint)Math.Clamp(p.Eliminations, 0, 127);
         into[Hits] = (uint)Math.Clamp(p.Hits, 0, 255);
         into[Sling] = Quant.Range(p.Sling, 0f, 1f, 6);
+        into[TimesOut] = into[Balls] = into[Filling] = into[BackIn] = into[Shield] = 0;
+        if (front is not null)
+        {
+            into[TimesOut] = (uint)Math.Clamp(p.TimesOut, 0, 255);
+            into[Balls] = (uint)Math.Clamp(p.Marker.Paint.Loader, 0, 255);
+            into[Filling] = Quant.Range(front.RefillShare(p), 0f, 1f, 5);
+            into[BackIn] = (uint)Math.Max(0, p.BackInTick + 1);
+            into[Shield] = (uint)Math.Max(0, p.ShieldUntilTick + 1);
+        }
     }
 
     /// <summary>A player's state, as a joining copy draws them, from two snapshots' fields <paramref name="t"/> of the way from a to b.</summary>
@@ -110,6 +128,23 @@ public static class PuppetFields
     {
         p.Eliminations = (int)fields[Eliminations];
         p.Hits = (int)fields[Hits];
+    }
+
+    /// <summary>
+    /// Front line, on a joining copy: a player's numbers as the newest snapshot has them, its server ticks put on this
+    /// copy's clock (<paramref name="ticksOn"/> on from the server's). <paramref name="own"/>: this copy's own player, whose
+    /// paint it has already.
+    /// </summary>
+    public static void FrontLine(PlayerState p, ReadOnlySpan<uint> fields, FrontLineRules rules, int ticksOn, bool own)
+    {
+        p.TimesOut = (int)fields[TimesOut];
+        p.RefillTime = Quant.FromRange(fields[Filling], 0f, 1f, 5) * rules.Refill;
+        p.BackInTick = fields[BackIn] == 0 ? -1 : (int)fields[BackIn] - 1 + ticksOn;
+        p.ShieldUntilTick = fields[Shield] == 0 ? -1 : (int)fields[Shield] - 1 + ticksOn;
+        if (!own)
+        {
+            p.Marker.Paint.Loader = (int)fields[Balls];
+        }
     }
 
     private static Vector3 Velocity(ReadOnlySpan<uint> f) => new(

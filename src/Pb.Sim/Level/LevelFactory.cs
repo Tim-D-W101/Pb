@@ -427,6 +427,136 @@ public static class LevelFactory
             playerSpawns.Add(new SpawnPoint(position, def.PlayerSpawns[i].Yaw_deg * Units.DegreesToRadians));
         }
 
+        // A field's layouts, after everything of the level's own: each one's bunkers and their twins follow it, so a place can
+        // play any of them; the level is built in the whole of it's.
+        FieldSpec? field = null;
+        FieldLayoutSpec? fieldLayout = null;
+        if (def.Field is { } fieldDef)
+        {
+            if (fieldDef.Dressing is { } dressing)
+            {
+                Validator scope = errors.Scope(nameof(LevelDef.Field)).Scope(nameof(FieldDef.Dressing));
+                foreach ((string property, string id) in new[]
+                         {
+                             (nameof(FieldDressingDef.Surroundings), dressing.Surroundings), (nameof(FieldPitchDef.Worn), dressing.Pitch.Worn),
+                             (nameof(FieldDressingDef.Net), dressing.Net), (nameof(FieldDressingDef.Posts), dressing.Posts),
+                             (nameof(FieldDressingDef.Cables), dressing.Cables), (nameof(FieldDressingDef.Skirt), dressing.Skirt),
+                             (nameof(FieldFabricsDef.Middle), dressing.Fabrics.Middle),
+                         }.Concat(dressing.Fabrics.Ends.Select(end => (nameof(FieldFabricsDef.Ends), end))))
+                {
+                    Material(scope, property, id);
+                }
+
+                for (int i = 0; i < dressing.Banners.Length; i++)
+                {
+                    Validator banner = scope.Item(nameof(FieldDressingDef.Banners), i);
+                    Material(banner, nameof(FieldBannerDef.Print), dressing.Banners[i].Print);
+                    if (dressing.Banners[i].Material is { } cloth)
+                    {
+                        Material(banner, nameof(FieldBannerDef.Material), cloth);
+                    }
+                }
+            }
+
+            // The barriers the sides start behind, one at each end: part of the level itself, whatever the layout.
+            var startWalls = new List<FieldBunker>();
+            for (int side = 0; side < 2; side++)
+            {
+                foreach (float x in fieldDef.StartWall.X_m)
+                {
+                    var at = new Vector3(x, 0f, side == 0 ? fieldDef.StartWall.Z_m : -fieldDef.StartWall.Z_m);
+                    float yaw = side == 0 ? 0f : MathF.PI;
+                    int before = props.Count;
+                    PlaceProp(errors.Scope(nameof(LevelDef.Field)).Scope(nameof(FieldDef.StartWall)),
+                        new PropPlacementDef { Prop = fieldDef.StartWall.Prop, Position_m = new[] { at.X, 0f, at.Z }, Yaw_deg = yaw * Units.RadiansToDegrees },
+                        PlanFrame.Identity, "startwall:");
+                    if (props.Count > before)
+                    {
+                        startWalls.Add(new FieldBunker(props[^1].Type, at, yaw, StartWallTags, side, props.Count - 1));
+                    }
+                }
+            }
+
+            int basePrimitives = sink.Items.Count, baseProps = props.Count;
+            var layouts = new List<FieldLayoutSpec>();
+            for (int i = 0; i < fieldDef.Layouts.Length; i++)
+            {
+                FieldLayoutDef ld = fieldDef.Layouts[i];
+                Validator scope = errors.Scope(nameof(LevelDef.Field)).Item(nameof(FieldDef.Layouts), i);
+                sink.Items.RemoveRange(basePrimitives, sink.Items.Count - basePrimitives);
+                props.RemoveRange(baseProps, props.Count - baseProps);
+                var bunkers = new List<FieldBunker>();
+                for (int b = 0; b < ld.Bunkers.Length; b++)
+                {
+                    FieldBunkerDef bd = ld.Bunkers[b];
+                    if (bd.At_m is not { Length: 2 } at)
+                    {
+                        continue;
+                    }
+
+                    var position = new Vector3(at[0], 0f, at[1]);
+                    float yaw = bd.Yaw_deg * Units.DegreesToRadians;
+                    (Vector3 twinPosition, float twinYaw) = FieldTwin(ld.Symmetry, position, yaw);
+                    bool ownTwin = Vector3.Distance(position, twinPosition) < 0.01f;
+                    for (int side = 0; side < (ownTwin ? 1 : 2); side++)
+                    {
+                        Vector3 p = side == 0 ? position : twinPosition;
+                        float y = side == 0 ? yaw : twinYaw;
+                        int before = props.Count;
+                        PlaceProp(scope.Item(nameof(FieldLayoutDef.Bunkers), b),
+                            new PropPlacementDef { Prop = bd.Prop, Position_m = new[] { p.X, 0f, p.Z }, Yaw_deg = y * Units.RadiansToDegrees }, PlanFrame.Identity,
+                            $"layout:{ld.Id}:");
+                        if (props.Count > before)
+                        {
+                            bunkers.Add(new FieldBunker(props[^1].Type, p, y, bd.Tags, ownTwin ? -1 : side, props.Count - 1));
+                        }
+                    }
+                }
+
+                var lanes = new List<FieldLane>();
+                foreach (FieldLaneDef lane in ld.Lanes)
+                {
+                    if (lane.From_m is not { Length: 2 } f || lane.To_m is not { Length: 2 } t)
+                    {
+                        continue;
+                    }
+
+                    var from = new Vector3(f[0], 0f, f[1]);
+                    var to = new Vector3(t[0], 0f, t[1]);
+                    lanes.Add(new FieldLane(lane.Name, from, to, 0));
+                    lanes.Add(new FieldLane(lane.Name, FieldTwin(ld.Symmetry, from, 0f).Position, FieldTwin(ld.Symmetry, to, 0f).Position, 1));
+                }
+
+                layouts.Add(new FieldLayoutSpec
+                {
+                    Id = ld.Id,
+                    Symmetry = ld.Symmetry,
+                    Primitives = sink.Items.Skip(basePrimitives).ToArray(),
+                    Props = props.Skip(baseProps).ToArray(),
+                    Bunkers = bunkers,
+                    Lanes = lanes,
+                });
+            }
+
+            if (layouts.Count > 0 && fieldDef.Size_m is { Length: 2 } size && fieldDef.StartBox_m is { Length: 2 } box)
+            {
+                field = new FieldSpec
+                {
+                    Size = new Vector2(size[0], size[1]),
+                    StartBox = new Vector2(box[0], box[1]),
+                    StartWalls = startWalls,
+                    Layouts = layouts,
+                    BasePrimitives = basePrimitives,
+                    BaseProps = baseProps,
+                };
+                fieldLayout = field.Layout(def.Places.FirstOrDefault(p => p.Rect_m is null)?.Layout);
+                sink.Items.RemoveRange(basePrimitives, sink.Items.Count - basePrimitives);
+                sink.Items.AddRange(fieldLayout.Primitives);
+                props.RemoveRange(baseProps, props.Count - baseProps);
+                props.AddRange(fieldLayout.Props);
+            }
+        }
+
         AreaSpec spawnArea = areas.First(a => a.Name == def.SpawnArea);
         LevelObjectives objectives = def.Objectives is null ? LevelObjectives.None
             : ToObjectives(errors.Scope(nameof(LevelDef.Objectives)), def.Objectives, areas, playerSpawns, bounds, Lift);
@@ -438,6 +568,41 @@ public static class LevelFactory
         for (int i = 0; i < def.Places.Length; i++)
         {
             places.Add(ToPlace(def.Places[i], errors.Item(nameof(LevelDef.Places), i), bounds, playerSpawns, deadZone, viewpoints, Lift));
+        }
+
+        // Where a front line can be played: each one's own cover is built as if it came last, then lifted out again, so it
+        // stands there only while one is played (LevelLayout.ForFrontLine puts it back).
+        var fronts = new List<FrontLineSite>();
+        for (int i = 0; def.FrontLine is not null && i < def.FrontLine.Length; i++)
+        {
+            Validator item = errors.Item(nameof(LevelDef.FrontLine), i);
+            FrontLineSiteDef site = def.FrontLine[i];
+            int firstProp = props.Count, firstPrimitive = sink.Items.Count, firstOwner = owners.Count, firstLadder = ladders.Count;
+            for (int k = 0; site.Props is not null && k < site.Props.Length; k++)
+            {
+                PlaceProp(item.Item(nameof(FrontLineSiteDef.Props), k), site.Props[k], PlanFrame.Identity, string.Empty);
+            }
+
+            if (ladders.Count > firstLadder)
+            {
+                item.Error(nameof(FrontLineSiteDef.Props), "nothing with a ladder: a front line's cover is put in after the ladders are");
+                ladders.RemoveRange(firstLadder, ladders.Count - firstLadder);
+            }
+
+            if (ToFrontLine(site, item, places, bounds, Lift, props.GetRange(firstProp, props.Count - firstProp),
+                    sink.Items.GetRange(firstPrimitive, sink.Items.Count - firstPrimitive), owners.GetRange(firstOwner, owners.Count - firstOwner)) is { } front)
+            {
+                if (fronts.Any(f => f.Place.Id == front.Place.Id))
+                {
+                    item.Error(nameof(FrontLineSiteDef.Place), $"'{front.Place.Id}' already has one");
+                }
+
+                fronts.Add(front);
+            }
+
+            props.RemoveRange(firstProp, props.Count - firstProp);
+            sink.Items.RemoveRange(firstPrimitive, sink.Items.Count - firstPrimitive);
+            owners.RemoveRange(firstOwner, owners.Count - firstOwner);
         }
 
         errors.ThrowIfErrors();
@@ -459,6 +624,9 @@ public static class LevelFactory
             Walls = walls,
             Scenery = def.Scenery,
             Markings = def.Markings,
+            Field = field,
+            FieldLayout = fieldLayout,
+            FieldDressing = def.Field?.Dressing,
             Owners = owners,
             PlayerSpawns = playerSpawns,
             SpawnArea = spawnArea.Box,
@@ -477,8 +645,112 @@ public static class LevelFactory
             NavCellSize = def.NavCellSize_m,
             Places = places,
             Place = places.FirstOrDefault(p => p.Whole),
+            FrontLines = fronts,
         };
     }
+
+    /// <summary>
+    /// A front line from its definition: the ground it's kept inside (its own rect, else its place's, else the level's) and
+    /// each side's end facing the other's. Null when it's too wrong to build (the errors say why).
+    /// </summary>
+    private static FrontLineSite? ToFrontLine(FrontLineSiteDef d, Validator item, IReadOnlyList<PlaceSpec> places, Aabb bounds, Func<Vector3, Vector3> lift,
+        IReadOnlyList<PropInstance> props, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners)
+    {
+        PlaceSpec? place = places.FirstOrDefault(p => p.Id == d.Place);
+        if (place is null)
+        {
+            item.Error(nameof(FrontLineSiteDef.Place), $"'{d.Place}' is none of this level's places");
+            return null;
+        }
+
+        if (d.Ends.Length != 2 || d.Ends.Any(e => e.Barrier_m.Length != 2 || e.Barrier_m.Any(p => p is not { Length: 2 })))
+        {
+            return null; // the definition's own checks said so
+        }
+
+        Aabb rect = place.Bounds ?? bounds;
+        if (d.Rect_m is { Length: 4 } r)
+        {
+            var own = new Aabb(new Vector3(r[0], rect.Min.Y, r[1]), new Vector3(r[2], rect.Max.Y, r[3]));
+            if (own.Min.X < rect.Min.X || own.Min.Z < rect.Min.Z || own.Max.X > rect.Max.X || own.Max.Z > rect.Max.Z)
+            {
+                item.Error(nameof(FrontLineSiteDef.Rect_m), $"reaches outside '{place.Id}'");
+            }
+
+            rect = own;
+        }
+
+        var line = new (Vector3 A, Vector3 B, Vector3 Middle)[2];
+        for (int e = 0; e < 2; e++)
+        {
+            float[][] b = d.Ends[e].Barrier_m;
+            Vector3 a = new(b[0][0], 0f, b[0][1]), z = new(b[1][0], 0f, b[1][1]);
+            line[e] = (a, z, (a + z) * 0.5f);
+        }
+
+        var ends = new FrontLineEnd[2];
+        for (int e = 0; e < 2; e++)
+        {
+            Vector3 along = line[e].B - line[e].A;
+            Vector3 forward = Vector3.Normalize(new Vector3(-along.Z, 0f, along.X));
+            if (Vector3.Dot(forward, line[1 - e].Middle - line[e].Middle) < 0f)
+            {
+                forward = -forward;
+            }
+
+            ends[e] = new FrontLineEnd(lift(line[e].Middle), forward, along.Length() * 0.5f, d.Ends[e].Depth_m);
+            foreach (Vector3 corner in new[] { line[e].A, line[e].B, line[e].A - forward * d.Ends[e].Depth_m, line[e].B - forward * d.Ends[e].Depth_m })
+            {
+                if (corner.X < rect.Min.X || corner.X > rect.Max.X || corner.Z < rect.Min.Z || corner.Z > rect.Max.Z)
+                {
+                    item.Item(nameof(FrontLineSiteDef.Ends), e).Error(nameof(FrontLineEndDef.Barrier_m),
+                        $"its start area reaches outside the ground it's played on (at [{corner.X:0.#}, {corner.Z:0.#}])");
+                    break;
+                }
+            }
+        }
+
+        for (int e = 0; e < 2; e++)
+        {
+            if (ends[e].Contains(ends[1 - e].Middle) || ends[e].Ahead(ends[1 - e].Middle) < 10f)
+            {
+                item.Error(nameof(FrontLineSiteDef.Ends), "the two barriers must face each other, at least 10 m apart");
+                break;
+            }
+        }
+
+        return new FrontLineSite
+        {
+            Place = new PlaceSpec
+            {
+                Id = place.Id,
+                DisplayName = place.DisplayName,
+                Description = place.Description,
+                Bounds = rect,
+                PlayerSpawns = ends.Select(e => new SpawnPoint(lift(e.AreaMiddle), e.Yaw)).ToArray(),
+                DeadZone = lift(ends[0].AreaMiddle),
+                SpawnScale = place.SpawnScale,
+                Still = place.Still,
+                Layout = place.Layout,
+            },
+            Ends = ends,
+            Props = props,
+            Primitives = primitives,
+            Owners = owners,
+        };
+    }
+
+    /// <summary>What a start barrier's pieces are tagged: they stand behind everything else.</summary>
+    private static readonly string[] StartWallTags = { "back" };
+
+    /// <summary>
+    /// Where a field's bunker (or lane end) on side 0's half has its twin on the other: across the halfway line (z = 0), or
+    /// half round the field's middle. Every bunker is the same front to back (along its own z), so its mirror image is
+    /// itself turned the other way (−yaw); a snake's curve stays on the same side of the field.
+    /// </summary>
+    public static (Vector3 Position, float Yaw) FieldTwin(FieldSymmetry symmetry, Vector3 position, float yaw) => symmetry == FieldSymmetry.Mirror
+        ? (new Vector3(position.X, position.Y, -position.Z), -yaw)
+        : (new Vector3(-position.X, position.Y, -position.Z), yaw + MathF.PI);
 
     /// <summary>A place from its definition: its rect inside the level, with an entry, a walk-off spot and the viewpoint of its picture inside it.</summary>
     private static PlaceSpec ToPlace(PlaceDef d, Validator item, Aabb bounds, List<SpawnPoint> levelEntries, Vector3 levelDeadZone,
@@ -504,6 +776,7 @@ public static class LevelFactory
             DeadZone = d.DeadZone_m is { Length: 3 } z ? lift(Validator.ToVector3(z)) : null,
             SpawnScale = d.SpawnScale,
             Still = StillOf(d, item, rect, viewpoints),
+            Layout = d.Layout,
         };
 
         IReadOnlyList<SpawnPoint> entries = place.PlayerSpawns ?? levelEntries.Where(s => place.Contains(s.Position)).ToArray();
@@ -634,6 +907,18 @@ public static class LevelFactory
         var unused = new Validator("(kit)");
         MaterialRef Material(string? id) => KitCatalog.ResolveMaterial(materials, unused, "material", id);
 
+        // A slab you walk on: one, or with a ceiling a 2 cm skin of its material on top of the slab that shows from below.
+        void Layers(Vector4 rect, IReadOnlyList<Vector4> holes, float top, float thickness, MaterialRef material, string? ceiling, PrimitiveRole role)
+        {
+            const PrimitiveFlags flags = PrimitiveFlags.Paint | PrimitiveFlags.Walk | PrimitiveFlags.Render | PrimitiveFlags.Occluder;
+            const float skin = 0.02f;
+            KitGeometry.Slab(sink, frame, rect, holes, top, ceiling is null ? thickness : skin, material, flags, role, owner);
+            if (ceiling is not null)
+            {
+                KitGeometry.Slab(sink, frame, rect, holes, top - skin, thickness - skin, Material(ceiling), flags, role, owner);
+            }
+        }
+
         MaterialRef floor = Material(b.FloorMaterial);
         // Ground floor: a thin slab whose top sits 2 mm above the ground, so paint hits the floor
         // material indoors while walking never notices the step.
@@ -642,36 +927,30 @@ public static class LevelFactory
 
         foreach (WallDef w in b.Walls)
         {
-            float baseY = float.IsNaN(w.BaseElevation_m) ? b.StoreyBase(w.Storey) : w.BaseElevation_m;
-            float height = float.IsNaN(w.Height_m) ? b.Storeys_m[Math.Clamp(w.Storey, 0, b.Storeys_m.Length - 1)] : w.Height_m;
-            KitGeometry.WallRun(sink, frame, w, baseY, height, Material(w.Material), owner);
+            KitGeometry.WallRun(sink, frame, w, b.WallBase(w), b.WallHeight(w), Material(w.Material), owner);
         }
 
         foreach (SlabDef s in b.Floors ?? Array.Empty<SlabDef>())
         {
             float thickness = float.IsNaN(s.Thickness_m) ? b.SlabThickness_m : s.Thickness_m;
-            KitGeometry.Slab(sink, frame, KitGeometry.Rect(s.Rect_m), KitGeometry.Rects(s.Holes_m), s.Elevation_m, thickness,
-                Material(s.Material ?? b.FloorMaterial),
-                PrimitiveFlags.Paint | PrimitiveFlags.Walk | PrimitiveFlags.Render | PrimitiveFlags.Occluder, PrimitiveRole.Floor, owner);
+            Layers(KitGeometry.Rect(s.Rect_m), KitGeometry.Rects(s.Holes_m), s.Elevation_m, thickness, Material(s.Material ?? b.FloorMaterial),
+                s.CeilingMaterial, PrimitiveRole.Floor);
         }
 
         if (b.Roof is { } roof)
         {
             float thickness = float.IsNaN(roof.Thickness_m) ? b.SlabThickness_m : roof.Thickness_m;
             float top = b.TotalHeight + thickness;
-            const PrimitiveFlags roofFlags = PrimitiveFlags.Paint | PrimitiveFlags.Walk | PrimitiveFlags.Render | PrimitiveFlags.Occluder;
             Vector4 rect = KitGeometry.Rect(roof.Rect_m);
             IReadOnlyList<Vector4> holes = KitGeometry.Rects(roof.Holes_m);
-            if (roof.CeilingMaterial is { } ceiling)
+            // Open to the slopes, only the slab's rim is left, closing the eaves over the walls.
+            Layers(rect, roof.Pitch is { Open: true } ? new[] { KitGeometry.Inside(rect) } : holes, top, thickness, Material(roof.Material),
+                roof.CeilingMaterial, PrimitiveRole.Roof);
+
+            if (roof.Pitch is { Open: true } slopes)
             {
-                // A 2 cm skin of roofing on top of a structural slab that shows from inside.
-                const float skin = 0.02f;
-                KitGeometry.Slab(sink, frame, rect, holes, top, skin, Material(roof.Material), roofFlags, PrimitiveRole.Roof, owner);
-                KitGeometry.Slab(sink, frame, rect, holes, top - skin, thickness - skin, Material(ceiling), roofFlags, PrimitiveRole.Roof, owner);
-            }
-            else
-            {
-                KitGeometry.Slab(sink, frame, rect, holes, top, thickness, Material(roof.Material), roofFlags, PrimitiveRole.Roof, owner);
+                KitGeometry.SlopeHoles(sink, frame, rect, holes, top, slopes.Rise_m, owner);
+                holes = Array.Empty<Vector4>();
             }
 
             foreach (Vector4 h in holes)
@@ -686,6 +965,12 @@ public static class LevelFactory
                         (x1 - x0) * 0.5f, (z1 - z0) * 0.5f, owner));
                 }
             }
+
+            if (roof.Pitch is { } pitch)
+            {
+                KitGeometry.PitchedRoof(sink, frame, rect, KitGeometry.Rects(roof.Holes_m), top, pitch.Rise_m, Material(pitch.Material), Material(pitch.Gables), owner);
+            }
+
             if (roof.Parapet_m > 0f)
             {
                 const float parapetThickness = 0.2f;

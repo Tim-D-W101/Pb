@@ -5,6 +5,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- As the game runs (game/Pb.csproj): with tiered PGO on, the .NET 8 JIT can crash the run. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
@@ -24,7 +26,15 @@
     <Compile Include="..\..\game\net\ServerDef.cs" Link="Game\ServerDef.cs" />
     <!-- The third-person view's sums (Phase 7): the aim through the crosshair and the stick by the camera. -->
     <Compile Include="..\..\game\player\ThirdPersonAim.cs" Link="Game\ThirdPersonAim.cs" />
+    <!-- How your marker moves in your hands in first person (Phase 8). -->
+    <Compile Include="..\..\game\player\MarkerMotion.cs" Link="Game\MarkerMotion.cs" />
     <Compile Include="..\..\game\core\RenderScaleGovernor.cs" Link="Game\RenderScaleGovernor.cs" />
+    <!-- The speed test (Phase 8): its data, its way round, its fight's aims and its verdicts. -->
+    <Compile Include="..\..\game\core\SpeedTestDef.cs" Link="Game\SpeedTestDef.cs" />
+    <Compile Include="..\..\game\core\SpeedReport.cs" Link="Game\SpeedReport.cs" />
+    <Compile Include="..\..\game\core\Contracts.cs" Link="Game\Contracts.cs" />
+    <Compile Include="..\..\game\core\SpeedPilot.cs" Link="Game\SpeedPilot.cs" />
+    <Compile Include="..\..\game\core\FlyPath.cs" Link="Game\FlyPath.cs" />
     <!-- Hit feedback's sums (Phase 5): the incoming-fire arcs and the near misses are plain C# too. -->
     <Compile Include="..\..\game\ui\IncomingFire.cs" Link="Game\IncomingFire.cs" />
     <Compile Include="..\..\game\ballistics\FlybyScan.cs" Link="Game\FlybyScan.cs" />

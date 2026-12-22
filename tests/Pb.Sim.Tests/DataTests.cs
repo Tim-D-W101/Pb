@@ -18,7 +18,8 @@ public class DataTests
 
     /// <summary>
     /// Spec: original IP only. Every texture and model the kit or the characters use needs a provenance
-    /// record in assets.jsonc (written by tools/art/import.sh): the Higgsfield job, prompt and download URL.
+    /// record in assets.jsonc (written by tools/art/import.sh and tools/art/cc0.py): the Higgsfield job, prompt and
+    /// download URL, or the free library's asset and its licence.
     /// </summary>
     [Fact]
     public void Every_kit_texture_and_model_has_a_provenance_record()
@@ -130,7 +131,7 @@ public class DataTests
         // presentation.jsonc is the game's file, not the sim's: every art path in it counts.
         IEnumerable<string> presentation = Regex.Matches(source.ReadAllText("presentation.jsonc"), "\"(res://art/[^\"]+)\"")
             .Select(m => m.Groups[1].Value);
-        return data.Kit.Materials.SelectMany(m => new[] { m.Def.Albedo, m.Def.Normal, m.Def.RoughnessMap })
+        return data.Kit.Materials.SelectMany(m => new[] { m.Def.Albedo, m.Def.Normal, m.Def.RoughnessMap, m.Def.WornAlbedo, m.Def.Grain?.Texture })
             .Concat(data.Kit.Props.Values.Select(p => p.Def.Model))
             .Concat(presentation)
             .Where(path => !string.IsNullOrWhiteSpace(path) && !recorded.Contains(path))
@@ -161,6 +162,10 @@ public class DataTests
 
         public string Generator { get; set; } = "";
 
+        /// <summary>The licence of art from a free library; empty for art generated for this game.</summary>
+        [Optional]
+        public string Licence { get; set; } = "";
+
         public string Prompt { get; set; } = "";
 
         public string Source { get; set; } = "";
@@ -178,6 +183,17 @@ public class DataTests
             v.NotEmpty(nameof(Generator), Generator);
             v.NotEmpty(nameof(Prompt), Prompt);
             v.NotEmpty(nameof(Source), Source);
+            // Free libraries' art must be public domain (tools/art/cc0.py), so the game stays the owner's to do anything with.
+            if (Licence is not ("" or "CC0-1.0"))
+            {
+                v.Error(nameof(Licence), $"'{Licence}' isn't CC0-1.0");
+            }
+
+            if (Licence == "" && (Source.Contains("polyhaven.com") || Source.Contains("ambientcg.com")))
+            {
+                v.Error(nameof(Licence), "a free library's asset needs its licence (CC0-1.0)");
+            }
+
             if (Kind is not ("texture" or "model" or "clip" or "voice"))
             {
                 v.Error(nameof(Kind), $"'{Kind}' is not texture, model, clip or voice");

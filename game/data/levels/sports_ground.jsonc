@@ -1,0 +1,282 @@
+// The Sports Ground (Phase 8, from pull request 9's field): the paintball club's own field, inflatable bunkers on mown
+// turf inside nets, on a bright weekend. The home of the team games.
+// World frame: metres, x east, z south (north is −Z), y up. The field is 36 m wide (x −18…18) and 45 m long between
+// its back lines (z −22.5…22.5), the halfway line at z = 0. Side 0 starts in the south start box, behind its back line
+// (z 22.5…26.5) and the barrier along it, side 1 in the north one. The nets stand round the field 2 m out at the sides
+// and 5 m behind the back lines: the level's bounds, so a ball leaving them is gone and nobody walks through them.
+// The south end is orange and the north end blue (the bunkers, the barrier, the start box, the banner and the flags),
+// the bunkers by the halfway line yellow, so you always know which way you're facing.
+// A layout gives the bunkers on side 0's half (z ≥ 0), each a kit prop ("bunker_*", kit/props.jsonc) at [x, z] turned by
+// yaw_deg, and how the other half is made: "mirror" across the halfway line (each bunker's twin is on the same side of
+// the field), or "rotate" half round the middle (each side has its own on its left). A bunker's tags say how far up the
+// field it is (back, mid, front) and which side it's on (the snake side, the wedge side, or the centre), for the bots;
+// lanes are the lines people run, which the pitch is worn along. Each place is one layout, played on the whole field.
+// Moving a bunker: FieldTests holds every layout to being fair (nobody standing in one start box can see anyone standing
+// in the other; cover all the way up both flanks and the middle, never more than a short dash apart).
+{
+  "id": "sports_ground",
+  "displayName": "The Sports Ground",
+  "description": "The paintball club's own field on a sunny weekend: bright inflatable bunkers on striped turf inside the nets, an orange end and a blue end, and a barrier at each for your side to start behind.",
+  "boundsMin_m": [-20, -2, -27.5],
+  "boundsMax_m": [20, 9, 27.5],
+  "groundMaterial": "turf_pitch",
+  // In the south start box, behind the barrier's gaps, so straight on is the way out (the first a touch to the right, past
+  // the bunkers and up the field: CI's smoke test walks it).
+  "playerSpawns": [
+    { "position_m": [4.65, 0, 24.4], "yaw_deg": -4.5 },
+    { "position_m": [1.6, 0, 24.4], "yaw_deg": 0 },
+    { "position_m": [-1.6, 0, 24.4], "yaw_deg": 0 },
+    { "position_m": [-4.6, 0, 24.4], "yaw_deg": 0 }
+  ],
+  "spawnArea": "the sports ground",
+  "deadZone_m": [18.5, 0, 26],
+  // Nothing to go inside: the clubhouse is a prop, outside the nets.
+  "buildings": [],
+  // The car park: gravel, over the south-east corner.
+  "groundPatches": [
+    { "rect_m": [16, 37, 46, 56], "material": "gravel" },
+    { "rect_m": [-9, 35.6, 9, 38.4], "material": "gravel" }
+  ],
+  // Outside the nets, where nobody goes: the pits behind each end (each side's gazebo in its colour over benches and
+  // tables), flags along the ends, the scoreboard by the west touchline, floodlights at the corners, the clubhouse and the
+  // vans to the south, and the club's hedge round it all.
+  "props": [
+    // The south pits (orange) and the clubhouse behind them.
+    { "prop": "gazebo_orange", "position_m": [-13.5, 0, 31.6] },
+    { "prop": "gazebo_yellow", "position_m": [-9.8, 0, 31.6] },
+    { "prop": "gazebo_orange", "position_m": [13.5, 0, 31.6] },
+    { "prop": "trestle_table", "position_m": [-13.5, 0, 32.1] },
+    { "prop": "trestle_table", "position_m": [-9.9, 0, 32.2], "yaw_deg": 4 },
+    { "prop": "trestle_table", "position_m": [13.4, 0, 32.1], "yaw_deg": -3 },
+    { "prop": "bench", "position_m": [-13.5, 0, 30.2], "yaw_deg": 180 },
+    { "prop": "bench", "position_m": [-9.8, 0, 30.2], "yaw_deg": 180 },
+    { "prop": "bench", "position_m": [13.5, 0, 30.2], "yaw_deg": 180 },
+    { "prop": "clubhouse", "position_m": [0, 0, 41.2], "yaw_deg": 180 },
+    { "prop": "feather_flag_orange", "position_m": [-6.4, 0, 29.3] },
+    { "prop": "feather_flag_orange", "position_m": [6.4, 0, 29.3] },
+    { "prop": "feather_flag_yellow", "position_m": [-17, 0, 29.3] },
+    { "prop": "feather_flag_yellow", "position_m": [17, 0, 29.3] },
+    // The north pits (blue).
+    { "prop": "gazebo_blue", "position_m": [-9.5, 0, -31.8] },
+    { "prop": "gazebo_blue", "position_m": [9.5, 0, -31.8] },
+    { "prop": "trestle_table", "position_m": [-9.5, 0, -32.3] },
+    { "prop": "trestle_table", "position_m": [9.6, 0, -32.3], "yaw_deg": 5 },
+    { "prop": "bench", "position_m": [-9.5, 0, -30.4] },
+    { "prop": "bench", "position_m": [9.5, 0, -30.4] },
+    { "prop": "feather_flag_blue", "position_m": [-5, 0, -29.3], "yaw_deg": 180 },
+    { "prop": "feather_flag_blue", "position_m": [5, 0, -29.3], "yaw_deg": 180 },
+    { "prop": "feather_flag_yellow", "position_m": [-15.5, 0, -29.3], "yaw_deg": 180 },
+    { "prop": "feather_flag_yellow", "position_m": [15.5, 0, -29.3], "yaw_deg": 180 },
+    // Down the touchlines: the scoreboard and the watchers' benches.
+    { "prop": "scoreboard", "position_m": [-24.5, 0, 0], "yaw_deg": 90 },
+    { "prop": "bench", "position_m": [-23, 0, 9], "yaw_deg": 90 },
+    { "prop": "bench", "position_m": [-23, 0, -9], "yaw_deg": 90 },
+    { "prop": "bench", "position_m": [23, 0, 6], "yaw_deg": -90 },
+    { "prop": "bench", "position_m": [23, 0, -6], "yaw_deg": -90 },
+    { "prop": "gazebo_yellow", "position_m": [25.5, 0, 0], "yaw_deg": 90 },
+    { "prop": "trestle_table", "position_m": [25.4, 0, 0], "yaw_deg": 90 },
+    { "prop": "floodlight_mast", "position_m": [-23, 0, 20], "yaw_deg": 120 },
+    { "prop": "floodlight_mast", "position_m": [23, 0, 20], "yaw_deg": -120 },
+    { "prop": "floodlight_mast", "position_m": [-23, 0, -20], "yaw_deg": 60 },
+    { "prop": "floodlight_mast", "position_m": [23, 0, -20], "yaw_deg": -60 },
+    // The car park.
+    { "prop": "club_van_white", "position_m": [22, 0, 42], "yaw_deg": 4 },
+    { "prop": "club_van_blue", "position_m": [25.4, 0, 42.4], "yaw_deg": -3 },
+    { "prop": "club_van_white", "position_m": [34, 0, 41.6], "yaw_deg": 186 },
+    // The hedge: along the north, and down both sides.
+    { "prop": "hedge_row", "position_m": [-31.5, 0, -39] },
+    { "prop": "hedge_row", "position_m": [-23.6, 0, -39.1] },
+    { "prop": "hedge_row", "position_m": [-15.7, 0, -39] },
+    { "prop": "hedge_row", "position_m": [-7.8, 0, -39] },
+    { "prop": "hedge_row", "position_m": [0.1, 0, -39.1] },
+    { "prop": "hedge_row", "position_m": [8, 0, -39] },
+    { "prop": "hedge_row", "position_m": [15.9, 0, -39] },
+    { "prop": "hedge_row", "position_m": [23.8, 0, -39.1] },
+    { "prop": "hedge_row", "position_m": [31.7, 0, -39] },
+    { "prop": "hedge_row", "position_m": [-35, 0, -34.6], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [-35.1, 0, -26.7], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [-35, 0, -18.8], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [-35, 0, -10.9], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [-35.1, 0, 4.9], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [-35, 0, 12.8], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [-35, 0, 20.7], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.2, 0, -34.6], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.1, 0, -26.7], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.2, 0, -18.8], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.2, 0, -10.9], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.1, 0, -3], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.2, 0, 4.9], "yaw_deg": 90 },
+    { "prop": "hedge_row", "position_m": [35.2, 0, 12.8], "yaw_deg": 90 }
+  ],
+  "areas": [
+    { "name": "the sports ground", "rect_m": [-20, -27.5, 20, 27.5] },
+    { "name": "the field", "rect_m": [-18, -22.5, 18, 22.5] },
+    { "name": "the orange half", "rect_m": [-18, 0, 18, 22.5] },
+    { "name": "the blue half", "rect_m": [-18, -22.5, 18, 0] },
+    { "name": "the orange start", "rect_m": [-8, 22.5, 8, 27.5] },
+    { "name": "the blue start", "rect_m": [-8, -27.5, 8, -22.5] }
+  ],
+  // The other side starts in the north box or up its own half; a free-for-all scatters everyone across the field. Each
+  // stands clear of the bunkers in every layout.
+  "opponentSpawns": [
+    { "id": "north_box", "position_m": [0, 0, -24.4], "yaw_deg": 180, "roles": ["rusher", "sentry"] },
+    { "id": "north_box_left", "position_m": [-2.5, 0, -24.4], "yaw_deg": 180, "roles": ["flanker", "rusher"] },
+    { "id": "north_box_right", "position_m": [2.5, 0, -24.4], "yaw_deg": 180, "roles": ["sentry", "rusher"] },
+    { "id": "north_box_far_left", "position_m": [-4.8, 0, -24.4], "yaw_deg": 180, "roles": ["flanker"] },
+    { "id": "north_box_far_right", "position_m": [4.8, 0, -24.4], "yaw_deg": 180, "roles": ["flanker"] },
+    { "id": "north_mid_left", "position_m": [-8.2, 0, -15.6], "yaw_deg": 180, "roles": ["sentry", "rusher"] },
+    { "id": "north_mid_right", "position_m": [8.4, 0, -15.2], "yaw_deg": 180, "roles": ["sentry", "flanker"] },
+    { "id": "north_wide_left", "position_m": [-17, 0, -20], "yaw_deg": 180, "roles": ["flanker", "sentry"] },
+    { "id": "north_wide_right", "position_m": [17, 0, -20], "yaw_deg": 180, "roles": ["marksman", "sentry"] },
+    { "id": "north_centre", "position_m": [0, 0, -20], "yaw_deg": 180, "roles": ["marksman", "sentry"] },
+    { "id": "south_wide_left", "position_m": [-17, 0, 20], "yaw_deg": 0, "roles": ["flanker"] },
+    { "id": "south_wide_right", "position_m": [17, 0, 20], "yaw_deg": 0, "roles": ["sentry"] },
+    { "id": "south_mid_left", "position_m": [-8.2, 0, 15.6], "yaw_deg": 0, "roles": ["sentry", "flanker"] },
+    { "id": "south_mid_right", "position_m": [8.4, 0, 15.2], "yaw_deg": 0, "roles": ["sentry"] }
+  ],
+  "viewpoints": [
+    { "name": "from the orange start", "position_m": [4.7, 1.65, 26.0], "yaw_deg": 14, "pitch_deg": -4 },
+    { "name": "from the blue start", "position_m": [-4.7, 1.65, -26.0], "yaw_deg": 194, "pitch_deg": -4 },
+    { "name": "over the field", "position_m": [-18.5, 7.2, 27], "yaw_deg": -36, "pitch_deg": -18 },
+    { "name": "down the snake side", "position_m": [-17, 1.4, 20.5], "yaw_deg": -6, "pitch_deg": -3 },
+    { "name": "down the wedge side", "position_m": [17, 1.5, 21], "yaw_deg": 12, "pitch_deg": -3 },
+    { "name": "over the halfway line", "position_m": [18.8, 3.6, 6], "yaw_deg": 68, "pitch_deg": -14 }
+  ],
+  "field": {
+    "size_m": [36, 45],
+    // Behind each back line: 10 m wide and 4 m deep, room for five a side.
+    "startBox_m": [10, 4],
+    // The barrier each side starts behind, just in front of its back line: 1.3 m tall, so standing you see (and shoot)
+    // over it and crouched you're hidden; five pieces across 15 m, wider than the box, with 1 m gaps to leave by.
+    "startWall": { "prop": "bunker_barrier", "z_m": 22.0, "x_m": [-6.4, -3.2, 0, 3.2, 6.4] },
+    "dressing": {
+      // The ground all round, out to the horizon.
+      "surroundings": "grass_club",
+      // The pitch: mown in stripes stripe_m wide across the field, stripeContrast lighter and darker by turns; worn to the
+      // soil of "worn" in the start boxes, within wearReach_m of the bunkers and along the layout's lanes (0 none, 1 bare
+      // soil); its lines ([x0, z0, x1, z1]); and the start boxes' grass painted in their side's colour, boxPaint strong.
+      "pitch": {
+        "stripe_m": 4.5, "stripeContrast": 0.2,
+        // Blades of grass standing within bladeReach_m of the camera (not on the phone's preset or Low), drawn as
+        // bladeSheets sheets one over another: how tall and how far apart they are.
+        "bladeHeight_m": 0.03, "bladeSpacing_m": 0.011, "bladeSheets": 6, "bladeReach_m": 9,
+        "worn": "dirt", "wearStart": 0.5, "wearBunkers": 0.75, "wearRuns": 0.42, "wearReach_m": 1.3,
+        "lineColor": "#ecece6", "lineWidth_m": 0.12,
+        "lines_m": [
+          // The touchlines, back lines and halfway line.
+          [-18, -22.5, 18, -22.5], [-18, 22.5, 18, 22.5], [-18, -22.5, -18, 22.5], [18, -22.5, 18, 22.5], [-18, 0, 18, 0],
+          // The start boxes.
+          [-5, 22.5, -5, 26.5], [5, 22.5, 5, 26.5], [-5, 26.5, 5, 26.5],
+          [-5, -22.5, -5, -26.5], [5, -22.5, 5, -26.5], [-5, -26.5, 5, -26.5],
+          // A mark up each touchline a third and two thirds of the way.
+          [-18, -7.5, -16.8, -7.5], [-18, 7.5, -16.8, 7.5], [16.8, -7.5, 18, -7.5], [16.8, 7.5, 18, 7.5],
+          [-18, -15, -16.8, -15], [-18, 15, -16.8, 15], [16.8, -15, 18, -15], [16.8, 15, 18, 15]
+        ],
+        "boxColors": ["#f2611a", "#1b63d6"], "boxPaint": 0.55
+      },
+      // Each end's bunkers and barrier in its own colour (the south's, then the north's), and those within middle_m of the
+      // halfway line in the middle's.
+      "fabrics": { "ends": ["nylon_orange", "nylon_blue"], "middle": "nylon_yellow", "middle_m": 5.6 },
+      // The nets on the level's bounds: 5.5 m tall on steel posts about 5 m apart, hung from cables that sag a little, the
+      // posts stayed to pegs outside, with a skirt along their foot.
+      "netHeight_m": 5.5, "postSpacing_m": 5, "postRadius_m": 0.045, "stayReach_m": 1.6, "cableSag_m": 0.12,
+      "net": "net_black", "posts": "steel_galvanised", "cables": "strap_black", "skirt": "strap_black", "skirtHeight_m": 0.3,
+      // The banners on the nets (yaw 0 faces +z), their words printed in the kit material "print": the club's at each end in
+      // that end's colour, invented brands down the sides. Last, words alone: the scoreboard's and the clubhouse's sign.
+      "banners": [
+        { "text": "OXBARROW PAINTBALL CLUB", "at_m": [0, 3.3, 27.46], "size_m": [14, 1.3], "yaw_deg": 180, "material": "nylon_orange", "print": "panel_white" },
+        { "text": "OXBARROW PAINTBALL CLUB", "at_m": [0, 3.3, -27.46], "size_m": [14, 1.3], "yaw_deg": 0, "material": "nylon_blue", "print": "panel_white" },
+        { "text": "KILNMARK", "at_m": [19.96, 1.0, -15], "size_m": [5, 0.9], "yaw_deg": -90, "material": "nylon_white", "print": "enamel_blue" },
+        { "text": "VELLIS", "at_m": [19.96, 1.0, -5], "size_m": [4, 0.9], "yaw_deg": -90, "material": "nylon_yellow", "print": "strap_black" },
+        { "text": "NORREL", "at_m": [19.96, 1.0, 5], "size_m": [4, 0.9], "yaw_deg": -90, "material": "nylon_white", "print": "nylon_orange" },
+        { "text": "QUARROW", "at_m": [19.96, 1.0, 15], "size_m": [5, 0.9], "yaw_deg": -90, "material": "nylon_orange", "print": "panel_white" },
+        { "text": "QUARROW", "at_m": [-19.96, 1.0, -15], "size_m": [5, 0.9], "yaw_deg": 90, "material": "nylon_blue", "print": "panel_white" },
+        { "text": "NORREL", "at_m": [-19.96, 1.0, -5], "size_m": [4, 0.9], "yaw_deg": 90, "material": "nylon_white", "print": "enamel_blue" },
+        { "text": "VELLIS", "at_m": [-19.96, 1.0, 5], "size_m": [4, 0.9], "yaw_deg": 90, "material": "nylon_yellow", "print": "strap_black" },
+        { "text": "KILNMARK", "at_m": [-19.96, 1.0, 15], "size_m": [5, 0.9], "yaw_deg": 90, "material": "nylon_white", "print": "nylon_orange" },
+        { "text": "OXBARROW PAINTBALL CLUB", "at_m": [-24.375, 4.2, 0], "size_m": [4.6, 0.42], "yaw_deg": 90, "print": "panel_white" },
+        { "text": "ORANGE", "at_m": [-24.36, 3.72, 1.25], "size_m": [2.1, 0.5], "yaw_deg": 90, "print": "panel_white" },
+        { "text": "BLUE", "at_m": [-24.36, 3.72, -1.25], "size_m": [2.1, 0.5], "yaw_deg": 90, "print": "panel_white" },
+        { "text": "0", "at_m": [-24.36, 2.88, 1.25], "size_m": [2.1, 1.7], "yaw_deg": 90, "print": "panel_white" },
+        { "text": "0", "at_m": [-24.36, 2.88, -1.25], "size_m": [2.1, 1.7], "yaw_deg": 90, "print": "panel_white" },
+        { "text": "CLUBHOUSE", "at_m": [0, 2.78, 36.56], "size_m": [4.4, 0.6], "yaw_deg": 180, "print": "enamel_blue" }
+      ]
+    },
+    "layouts": [
+      {
+        // The classic: the snake down the west side, wedges down the east, a wing on the halfway line and the tall
+        // bunkers in the middle, mirrored across the halfway line.
+        "id": "classic",
+        "symmetry": "mirror",
+        "bunkers": [
+          { "prop": "bunker_wing", "at_m": [0, 0], "tags": ["centre", "front"] },
+          { "prop": "bunker_snake", "at_m": [-13.7, 8.0], "tags": ["snake", "front"] },
+          { "prop": "bunker_can", "at_m": [-14.7, 17.2], "tags": ["snake", "back"] },
+          { "prop": "bunker_wing", "at_m": [-4.0, 16.0], "tags": ["snake", "back"] },
+          { "prop": "bunker_brick", "at_m": [-9.8, 11.3], "yaw_deg": 12, "tags": ["snake", "mid"] },
+          { "prop": "bunker_can", "at_m": [-4.1, 4.0], "tags": ["centre", "front"] },
+          { "prop": "bunker_temple", "at_m": [1.7, 17.8], "tags": ["centre", "back"] },
+          { "prop": "bunker_tower", "at_m": [-1.9, 11.2], "tags": ["centre", "mid"] },
+          { "prop": "bunker_wing", "at_m": [3.2, 14.6], "tags": ["centre", "back"] },
+          { "prop": "bunker_can", "at_m": [13.3, 17.6], "tags": ["wedge", "back"] },
+          { "prop": "bunker_can", "at_m": [4.4, 10.4], "tags": ["centre", "mid"] },
+          { "prop": "bunker_wedge", "at_m": [10.4, 10.9], "yaw_deg": 15, "tags": ["wedge", "mid"] },
+          { "prop": "bunker_brick", "at_m": [6.4, 4.2], "yaw_deg": -10, "tags": ["wedge", "front"] },
+          { "prop": "bunker_wedge", "at_m": [14.5, 4.5], "tags": ["wedge", "front"] }
+        ],
+        "lanes": [
+          { "name": "the snake run", "from_m": [-7.9, 22.5], "to_m": [-14.2, 14] },
+          { "name": "up the middle", "from_m": [-1.6, 22.5], "to_m": [-2.2, 5.5] },
+          { "name": "the right hand run", "from_m": [4.8, 22.5], "to_m": [7.6, 6] },
+          { "name": "the wedge run", "from_m": [7.9, 22.5], "to_m": [14.8, 7] }
+        ]
+      },
+      {
+        // Crossfire: each side's snake on its left and its wedges on its right, so the runs cross in the middle; turned
+        // half round the middle.
+        "id": "crossfire",
+        "symmetry": "rotate",
+        "bunkers": [
+          { "prop": "bunker_tower", "at_m": [0, 0], "tags": ["centre", "front"] },
+          { "prop": "bunker_snake", "at_m": [-12.9, 8.8], "tags": ["snake", "front"] },
+          { "prop": "bunker_can", "at_m": [-12.8, 17.6], "tags": ["snake", "back"] },
+          { "prop": "bunker_wing", "at_m": [-4.2, 13.5], "tags": ["snake", "mid"] },
+          { "prop": "bunker_brick", "at_m": [-8.9, 7.6], "tags": ["snake", "mid"] },
+          { "prop": "bunker_wing", "at_m": [-1.9, 6.8], "tags": ["centre", "front"] },
+          { "prop": "bunker_temple", "at_m": [-0.1, 17.4], "tags": ["centre", "back"] },
+          { "prop": "bunker_can", "at_m": [0.6, 12.6], "tags": ["centre", "mid"] },
+          { "prop": "bunker_wing", "at_m": [4.9, 18.4], "tags": ["wedge", "back"] },
+          { "prop": "bunker_cake", "at_m": [7.7, 12.6], "tags": ["wedge", "mid"] },
+          { "prop": "bunker_wedge", "at_m": [14.9, 12.9], "tags": ["wedge", "mid"] },
+          { "prop": "bunker_can", "at_m": [6.1, 6.0], "tags": ["centre", "front"] },
+          { "prop": "bunker_wedge", "at_m": [13.8, 5.4], "yaw_deg": 20, "tags": ["wedge", "front"] },
+          { "prop": "bunker_brick", "at_m": [-5.9, 2.2], "yaw_deg": 90, "tags": ["snake", "front"] }
+        ],
+        "lanes": [
+          { "name": "the snake run", "from_m": [-7.9, 22.5], "to_m": [-12.9, 14.6] },
+          { "name": "the crossing", "from_m": [-1.6, 22.5], "to_m": [2.6, 8] },
+          { "name": "the long left", "from_m": [-4.8, 22.5], "to_m": [-6.8, 9] },
+          { "name": "the wedge run", "from_m": [7.9, 22.5], "to_m": [14.2, 7.6] }
+        ]
+      }
+    ]
+  },
+  // Front line (rules.jsonc "frontLine"): on either layout, from end to end. The barriers are the field's own, which each
+  // side starts behind in every game here; a start area is the barrier's width and reaches back nearly to the net.
+  "frontLine": [
+    { "place": "whole", "ends": [{ "barrier_m": [[-7.5, 22], [7.5, 22]], "depth_m": 5 }, { "barrier_m": [[-7.5, -22], [7.5, -22]], "depth_m": 5 }] },
+    { "place": "crossfire", "ends": [{ "barrier_m": [[-7.5, 22], [7.5, 22]], "depth_m": 5 }, { "barrier_m": [[-7.5, -22], [7.5, -22]], "depth_m": 5 }] }
+  ],
+  // The places are the field's layouts, each played on the whole field. It's a small field, so a side starts closer
+  // together, and the sides nearer to each other, than in the big areas (spawnScale).
+  "places": [
+    {
+      "id": "whole", "displayName": "Classic", "layout": "classic", "still": "over the field", "spawnScale": 0.6,
+      "description": "The snake down the west side and wedges down the east, a wing on the halfway line and the tall bunkers in the middle; each side's half the mirror of the other's."
+    },
+    {
+      "id": "crossfire", "displayName": "Crossfire", "layout": "crossfire", "still": "from the orange start", "spawnScale": 0.6,
+      "description": "Each side has its snake on its left and its wedges on its right, so the runs cross in the middle; the field turned half round for the other side."
+    }
+  ]
+}
