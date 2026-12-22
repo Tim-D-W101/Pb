@@ -20,6 +20,9 @@ internal static class BunkerShapes
     /// <summary>Steps across one panel: closer together towards its seams, where it curves most.</summary>
     private const int Steps = 6;
 
+    /// <summary>The same round a can or a cake, whose edge you see against the sky from close by.</summary>
+    private const int RoundSteps = 10;
+
     /// <summary>
     /// The fabrics and fittings of one bunker (kit material indices): its own colour, its contrasting panels, the straps and
     /// the pegs; and a shift to its UVs (m), so the paint marks on it aren't another's.
@@ -222,7 +225,7 @@ internal static class BunkerShapes
         const float Rim = 0.16f;
         int gores = Math.Max(6, (int)MathF.Round(Mathf.Tau * radius / 0.75f));
         var outline = new Circle(radius);
-        List<Station> round = Panels(0f, outline.Length, gores);
+        List<Station> round = Panels(0f, outline.Length, gores, RoundSteps);
         float low = height * (tall ? 0.52f : 0.38f), high = height * (tall ? 0.8f : 0.76f);
         var rings = new List<Ring>();
         Foot(rings, 0.1f);
@@ -250,7 +253,7 @@ internal static class BunkerShapes
         Foot(rings, 0.12f);
         Straight(rings, new[] { 0.12f, height - Rim }, 0);
         Close(rings, height, Rim, outline.Reach, 5, 0.06f);
-        Loft(m, outline, Panels(0f, outline.Length, gores), rings, null, Vector3.Zero, look.Shift, (gore, _) => gore % 2 == 0 ? look.Fabric : look.Panel);
+        Loft(m, outline, Panels(0f, outline.Length, gores, RoundSteps), rings, null, Vector3.Zero, look.Shift, (gore, _) => gore % 2 == 0 ? look.Fabric : look.Panel);
         for (int k = 0; pegged && k < 5; k++)
         {
             float a = Mathf.Tau * (k + 0.25f) / 5f;
@@ -416,10 +419,10 @@ internal static class BunkerShapes
     // ---------------------------------------------------------------- how they're built
 
     /// <summary><paramref name="count"/> panels side by side round an outline, numbered from 0.</summary>
-    private static List<Station> Panels(float from, float length, int count)
+    private static List<Station> Panels(float from, float length, int count, int steps = Steps)
     {
         var into = new List<Station>();
-        Append(into, from, length, count, 0);
+        Append(into, from, length, count, 0, steps);
         return into;
     }
 

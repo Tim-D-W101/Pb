@@ -34,6 +34,7 @@ public partial class ViewpointTour : Node
         _framesPerView = Args.Ticks("--shots", 40) ?? 40;
         hud.Visible = false;
         viewModel.Visible = false; // drawn with its own projection, so it would show through any camera
+        viewModel.ProcessMode = ProcessModeEnum.Disabled; // or it would show itself again next frame
         _camera = new Camera3D { Name = "TourCamera", Fov = 62f, Far = farClip, Near = 0.05f };
         AddChild(_camera);
         _camera.MakeCurrent();

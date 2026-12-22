@@ -57,6 +57,7 @@ public partial class PlaceStills : Node
         DirAccess.MakeDirRecursiveAbsolute(_dir);
         hud.Visible = false;
         viewModel.Visible = false;
+        viewModel.ProcessMode = ProcessModeEnum.Disabled; // or it would show itself again next frame
         _camera = new Camera3D { Name = "StillCamera", Fov = 62f, Far = farClip, Near = 0.05f };
         AddChild(_camera);
         _camera.MakeCurrent();
