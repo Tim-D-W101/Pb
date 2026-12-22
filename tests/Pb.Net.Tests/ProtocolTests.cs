@@ -315,6 +315,24 @@ public class ProtocolTests
         [new SimEvent { Type = SimEventType.RoundEnded, Tick = 100, TargetId = 1, Extra = (int)RoundEnd.LastStanding, Value = 1f, PlayerId = -1, ColliderId = -1 }],
         [new SimEvent { Type = SimEventType.HoldChanged, Tick = 98, Team = 1, Position = new Vector3(0f, 4f, 2f), Value = 33.5f, Extra = 2, PlayerId = -1,
             TargetId = -1, ColliderId = -1 }],
+        // The front line's.
+        [new SimEvent { Type = SimEventType.CountdownTick, Tick = 97, Extra = 5, PlayerId = -1, TargetId = -1, ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.SentBack, Tick = 97, PlayerId = 2, TargetId = 7, Team = 1, Position = new Vector3(4f, 0f, -9f), Value = 3f,
+            ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.PlayerBackIn, Tick = 98, PlayerId = 7, Team = 1, Position = new Vector3(8f, 0f, 30f), Value = 3.14f, Extra = 458,
+            TargetId = -1, ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.PlayerBackIn, Tick = 98, PlayerId = 0, Team = 0, Position = new Vector3(8f, 0f, -20f), Value = -1.5f, Extra = -1,
+            TargetId = -1, ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.Refilled, Tick = 99, PlayerId = 3, Team = 0, Position = new Vector3(8f, 0f, -20f), Extra = 200, TargetId = -1,
+            ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.PaintLow, Tick = 99, PlayerId = 3, Team = 0, Position = new Vector3(8f, 0f, -20f), Extra = 12, TargetId = -1,
+            ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.HoldStarted, Tick = 99, PlayerId = 3, Team = 0, Position = new Vector3(8f, 0f, 30f), Value = 3f, TargetId = -1,
+            ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.HoldStopped, Tick = 99, PlayerId = -1, Team = 1, Position = new Vector3(8f, 0f, 30f), Value = 1.25f, TargetId = -1,
+            ColliderId = -1 }],
+        [new SimEvent { Type = SimEventType.PointScored, Tick = 100, PlayerId = 3, Team = 0, Position = new Vector3(8f, 0f, 30f), Extra = 2, Value = 1f,
+            TargetId = -1, ColliderId = -1 }],
         [new SimEvent { Type = NetEventTypes.Callout, Tick = 97, PlayerId = 6, TargetId = 2, Extra = 4, Position = new Vector3(9f, 0f, 9f), ColliderId = -1 }],
     ];
 
@@ -380,7 +398,7 @@ public class ProtocolTests
         {
             Round = 3, LevelId = "rail_yard", PlaceId = "tracks", ModeId = "teams", Size = 5, Objective = ObjectiveKind.Hold, TierId = "hard",
             Seed = 0xFEEDFACE12345678UL, TimeLimit = 600f, StartPods = 2, BotPods = 3, Pickups = true, Attackers = 1, EndWhenPeopleOut = true,
-            YourPlayerId = 4,
+            YourPlayerId = 4, Balls = 200,
         };
         setup.Roster.Add(new RosterEntry { PlayerId = 0, Team = 0, Name = "Ada", Person = true, Look = 1, Position = new Vector3(1f, 2f, 3f), Yaw = 0.5f });
         setup.Roster.Add(new RosterEntry { PlayerId = 4, Team = 1, Name = "Kestrel", Person = false, Position = new Vector3(-1f, 0f, 9f), Yaw = -2f });
@@ -390,11 +408,12 @@ public class ProtocolTests
         Assert.Equal((0xFEEDFACE12345678UL, 600f, 2, 3, true, (byte)1, true, 4),
             (s.Seed, s.TimeLimit, s.StartPods, s.BotPods, s.Pickups, s.Attackers, s.EndWhenPeopleOut, s.YourPlayerId));
         Assert.Equal(setup.Roster, s.Roster);
+        Assert.Equal(200, s.Balls);
 
         w.Reset();
         var over = new RoundOverMessage { Round = 3, Result = new MatchResult(RoundEnd.Held, 1), Elapsed = 123.5f, EndTick = 9000 };
         over.Stats.Add(new StatsEntry(0, 40, 3, 2, 1, 100.5f, -1));
-        over.Stats.Add(new StatsEntry(4, 10, 0, 0, 0, 30f, 4000));
+        over.Stats.Add(new StatsEntry(4, 10, 0, 0, 0, 30f, 4000, TimesOut: 6));
         over.Write(w);
         RoundOverMessage o = RoundOverMessage.Read(w.Finish())!;
         Assert.Equal((over.Round, over.Result, over.Elapsed, over.EndTick), (o.Round, o.Result, o.Elapsed, o.EndTick));

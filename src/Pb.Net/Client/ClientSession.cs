@@ -30,6 +30,9 @@ public sealed class ClientSession
     private const int History = 256;
     private const int OwnHits = 64;
 
+    /// <summary>Front line: further than this in one tick is no correction but being put back behind the barrier (m).</summary>
+    private const float BackInJump = 3f;
+
     private readonly IPredictedBody? _body;
     private readonly InputCommand[] _commands = new InputCommand[History];
     private readonly double[] _t0 = new double[History];
@@ -44,6 +47,7 @@ public sealed class ClientSession
     private bool _predicted;
     private uint _predictedShots;
     private double _tickStart;
+    private int _frontTick = -1;
 
     public ClientSession(NetClient client, SimWorld sim, int round, int localPlayerId, IPredictedBody? body)
     {
@@ -205,8 +209,22 @@ public sealed class ClientSession
             return;
         }
 
+        // Front line: back behind the barrier, after being sent back or (from where this copy had them after the same
+        // command) because a point was scored. It's predicted from where the server put it: what was pressed before is no
+        // part of that, so none of it is replayed.
         int slot = lastRun & (History - 1);
-        if (lastRun < 0 || _seqs[slot] != lastRun)
+        bool known = lastRun >= 0 && _seqs[slot] == lastRun;
+        if (Following || (known && Sim.Match?.FrontLine is not null && Vector3.Distance(_states[slot].Position, server.Position) > BackInJump))
+        {
+            Following = false;
+            CorrectionOffset = Vector3.Zero;
+            Array.Fill(_seqs, -1);
+            server.Restore(Local, Sim.Time);
+            _body?.Reset(server);
+            return;
+        }
+
+        if (!known)
         {
             return;
         }
@@ -325,6 +343,15 @@ public sealed class ClientSession
         if (Client.Newest is { } newest)
         {
             Fields.ApplyRound(Sim, newest.World);
+            if (Sim.Match?.FrontLine is { } front && newest.Tick != _frontTick)
+            {
+                // Once a snapshot: its ticks are put on this copy's clock as it comes, so what's left of them runs down.
+                _frontTick = newest.Tick;
+                for (int i = 0; i < players.Count && i < Fields.Players; i++)
+                {
+                    PuppetFields.FrontLine(players[i], Fields.Puppet(newest.World, i), front.Rules, Sim.Tick - newest.Tick, players[i] == Local);
+                }
+            }
         }
     }
 
@@ -352,6 +379,8 @@ public sealed class ClientSession
 
     private bool AboutMe(in SimEvent e) =>
         Local is not null && (e.Type == SimEventType.PlayerEliminated && e.TargetId == Local.Id || e.Type == SimEventType.MaskSprayed ||
+                              e.Type is SimEventType.SentBack && e.TargetId == Local.Id ||
+                              e.PlayerId == Local.Id && e.Type is SimEventType.PlayerBackIn or SimEventType.Refilled or SimEventType.PaintLow ||
                               e.PlayerId == Local.Id && e.Type is SimEventType.BallBroke or SimEventType.BallBounced or SimEventType.BallDespawned
                                   or SimEventType.ShotFired);
 
@@ -412,6 +441,11 @@ public sealed class ClientSession
     {
         SimEvent copy = e;
         copy.Tick = Sim.Tick;
+        if (e.Type == SimEventType.PlayerBackIn && e.Extra >= 0)
+        {
+            copy.Extra = Sim.Tick + Math.Max(0, e.Extra - e.Tick); // when their shield ends, on this copy's clock
+        }
+
         Sim.Events.Add(copy);
     }
 
