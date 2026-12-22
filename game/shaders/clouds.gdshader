@@ -32,11 +32,11 @@ float cloud(vec2 at, float h, float lod) {
 	// Only its broad shapes where the clouds have height: its finer ones, the same all the way up, would streak their sides.
 	float where = textureLod(base_noise, uv, steps > 0 ? max(lod, 2.6) : lod).r;
 	// The bites out of the edges, about as deep as they're wide: the noise is read further along the higher up the point
-	// is, one way and another, so a cloud's side is lumps and not a curtain; and further along as time goes by, so they
-	// slowly boil.
-	float bites = textureLod(puff_noise, uv * 3.7 + vec2(0.62, 0.37) * h + drift / tile * 0.35, lod).r;
+	// is, one way and another, so a cloud's side is lumps and not a curtain (much further, and it changes too much between
+	// two steps of a ray, which show as ribs); and further along as time goes by, so they slowly boil.
+	float bites = textureLod(puff_noise, uv * 3.7 + vec2(0.31, 0.185) * h + drift / tile * 0.35, lod).r;
 	if (steps > 0) {
-		bites = mix(bites, textureLod(puff_noise, uv * 5.3 + vec2(-0.55, 0.71) * h - drift / tile * 0.2, lod).r, 0.5);
+		bites = mix(bites, textureLod(puff_noise, uv * 5.3 + vec2(-0.275, 0.355) * h - drift / tile * 0.2, lod).r, 0.5);
 	}
 
 	float most = mix(0.68, 0.28, cover);

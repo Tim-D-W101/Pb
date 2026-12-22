@@ -458,7 +458,7 @@
     // looks), and what a few with dark walls have besides (extra, by the area's name); how much their surfaces mirror them;
     // and how far outside a room its light fades out through the doors and windows.
     "rooms": {
-      "color": "#fff1de", "least": 0.75, "perLight": 0.45, "extra": { "the boiler house": 0.6, "engine shed": 0.35, "the gantry": 0.35 },
+      "color": "#fff1de", "least": 0.75, "perLight": 0.45, "extra": { "the boiler house": 0.6, "engine shed": 0.5, "the gantry": 0.5 },
       "reflections": 0.6, "blend_m": 0.3
     },
     // The clouds drifting over (looks only): the height of their undersides, the size of the noise's tile across them
