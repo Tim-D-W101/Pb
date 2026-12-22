@@ -225,8 +225,10 @@ areas = toned(areas)
 
 north = {
     "id": "north_wing", "displayName": "North wing", "storeys_m": [ST, ST, ST], "slabThickness_m": 0.25, "footprint_m": [0, 0, 56, 14],
-    "floorMaterial": "lino", "frames": "steel_painted", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
+    "floorMaterial": "lino", "frames": "steel_white", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
     "skirting": "paint_green",
+    "trim": {"sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.6, "coping": "concrete_wall"},
+    "roofPlant": {"material": "steel_galvanised", "units": 4, "vents": 8, "ducts": 2, "rooflights": 3},
     "markings": {"color": "#3d6b52", "lineWidth_m": 0.1, "stencils": [
         {"text": "THEATRE", "at_m": [29, 5.4, 5.71], "size_m": 0.3, "yaw_deg": 180, "wall": True},
         {"text": "OUTPATIENTS", "at_m": [18, 2.3, 8.29], "size_m": 0.3, "wall": True},
@@ -339,8 +341,10 @@ areas = [
 areas = toned(areas)
 west = {
     "id": "west_wing", "displayName": "West wing", "storeys_m": [ST, ST, ST], "slabThickness_m": 0.25, "footprint_m": [0, 0, 14, 40],
-    "floorMaterial": "lino", "frames": "steel_painted", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
+    "floorMaterial": "lino", "frames": "steel_white", "gutters": "steel_painted", "fittings": "steel_painted", "ceilingLights": "enamel_white",
     "skirting": "paint_green",
+    "trim": {"sills": "concrete_wall", "lintels": "concrete_wall", "doors": "steel_white", "plinth": "concrete_wall", "plinth_m": 0.6, "coping": "concrete_wall"},
+    "roofPlant": {"material": "steel_galvanised", "units": 4, "vents": 8, "ducts": 2, "rooflights": 3},
     "markings": {"color": "#3d6b52", "lineWidth_m": 0.1, "stencils": [
         {"text": "CASUALTY", "at_m": [10, 2.7, 40.16], "size_m": 0.4, "wall": True, "color": "#b33a32"},
         {"text": "MAIN ENTRANCE", "at_m": [10, 3.05, 40.16], "size_m": 0.22, "wall": True}]},

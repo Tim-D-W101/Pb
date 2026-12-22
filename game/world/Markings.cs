@@ -19,6 +19,9 @@ public partial class Markings : Node3D
     /// <summary>Cards sit this far off what they're painted on.</summary>
     private const float Lift = 0.004f;
 
+    /// <summary>From one stencilled character to the next, as a share of their height.</summary>
+    private const float Advance = MarkingPainter.DigitAspect * 0.92f;
+
     /// <summary>A line is drawn in cards about this long, each worn differently.</summary>
     private const float Dash = 2f;
 
@@ -182,6 +185,9 @@ public partial class Markings : Node3D
         Line(cards, Corner(r[0], r[3]), Corner(r[0], r[1]), width, paint, view, random);
     }
 
+    /// <summary>How wide a stencil's lettering is (m).</summary>
+    public static float TextWidth(StencilDef stencil) => stencil.Text.Length * stencil.Size_m * Advance;
+
     /// <summary>Stencilled characters side by side, centred on the stencil's point, on the floor or upright on a wall.</summary>
     private static void Stencil(List<Card> cards, PlanFrame frame, StencilDef stencil, Color paint, MarkingsViewDef view, Random random)
     {
@@ -192,8 +198,8 @@ public partial class Markings : Node3D
         Vector3 right = plan * Vector3.Right;
         Vector3 up = stencil.Wall ? Vector3.Up : plan * Vector3.Forward;
         Vector3 normal = stencil.Wall ? plan * Vector3.Back : Vector3.Up;
-        Vector3 middle = frame.ToWorld(at.ToSim()).ToGodot() + normal * Lift;
-        float size = stencil.Size_m, step = size * MarkingPainter.DigitAspect * 0.92f;
+        Vector3 middle = frame.ToWorld(at.ToSim()).ToGodot() + normal * (stencil.Board is null ? Lift : Lift + BuildingDetails.BoardDepth);
+        float size = stencil.Size_m, step = size * Advance;
         for (int i = 0; i < stencil.Text.Length; i++)
         {
             int cell = MarkingPainter.Cell(stencil.Text[i]);
@@ -203,7 +209,8 @@ public partial class Markings : Node3D
             }
 
             float offset = (i - (stencil.Text.Length - 1) * 0.5f) * step;
-            cards.Add(new Card(middle + right * offset, right * size, up * size, normal, cell, Shade(paint, random), Opacity(view, random)));
+            cards.Add(new Card(middle + right * offset, right * size, up * size, normal, cell,
+                Shade(paint, random), stencil.Board is null ? Opacity(view, random) : 1f)); // a sign's painted to last
         }
     }
 

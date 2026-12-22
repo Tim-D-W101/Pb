@@ -13,10 +13,13 @@
   "slabThickness_m": 0.2,
   "footprint_m": [0, 0, 56, 36],
   "floorMaterial": "concrete_floor",
-  "frames": "steel_painted",
+  "frames": "steel_blue",
   "gutters": "steel_painted",
   "fittings": "steel_painted",
   "ceilingLights": "enamel_white",
+  // The outside's finish and its roof (looks, but for the pitch, which paint breaks on): kit defs TrimDef, RoofPlantDef, PitchDef.
+  "trim": { "flashings": "steel_blue", "guards": "steel_yellow", "plinth": "concrete_wall", "plinth_m": 0.4, "fascia": "cladding_cobalt", "fascia_m": 0.75 },
+  "roofPlant": { "material": "steel_galvanised", "units": 7, "vents": 8, "ducts": 3, "rooflights": 4 },
   "markings": {
     "color": "#d4aa2c",
     "lineWidth_m": 0.1,
@@ -37,7 +40,7 @@
       { "text": "DOCK 2", "at_m": [22, 5.4, 36.16], "size_m": 0.6, "wall": true, "color": "#3a3d40" },
       { "text": "DOCK 3", "at_m": [34, 5.4, 36.16], "size_m": 0.6, "wall": true, "color": "#3a3d40" },
       { "text": "DOCK 4", "at_m": [46, 5.4, 36.16], "size_m": 0.6, "wall": true, "color": "#3a3d40" },
-      { "text": "KELDMOOR COLD STORE", "at_m": [28, 6.6, 36.16], "size_m": 0.7, "wall": true, "color": "#5b6f8a" }
+      { "text": "KELDMOOR COLD STORE", "at_m": [28, 6.3, 36.16], "size_m": 0.7, "wall": true, "color": "#f2efe4", "board": "steel_blue" }
     ]
   },
   "walls": [

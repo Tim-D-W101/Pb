@@ -34,6 +34,52 @@ public class LevelKitTests
         return sink.Items;
     }
 
+    /// <summary>
+    /// A pitched roof is where it's drawn: a ball dropped on it breaks on the slope over that point, one through a hole in it
+    /// doesn't, one at the gable breaks on the triangle and not on the air beside it, and nobody walks on any of it.
+    /// </summary>
+    [Fact]
+    public void APitchedRoofStopsPaintWhereItIs()
+    {
+        var sink = new PrimitiveSink();
+        // 10 m along x by 6 m, eaves at 3 m, rising 1.5 m to a ridge at z = 0; a 1 m hole on the south slope.
+        KitGeometry.PitchedRoof(sink, PlanFrame.Identity, new Vector4(-5, -3, 5, 3), new[] { new Vector4(1, 1, 2, 2) }, 3f, 1.5f, Concrete, Concrete, 0);
+        CollisionWorld world = WorldOf(sink.Items);
+
+        Assert.True(world.SweepSphere(new Vector3(-2, 10, 1.5f), new Vector3(-2, 0, 1.5f), BallRadius, out SweepHit slope));
+        Assert.InRange(slope.Point.Y, 3.7f, 3.8f); // half way down the slope
+        Assert.True(slope.Normal.Z > 0.2f && slope.Normal.Y > 0.8f);
+        Assert.False(world.SweepSphere(new Vector3(1.5f, 10, 1.5f), new Vector3(1.5f, 0, 1.5f), BallRadius, out _));
+
+        Assert.True(world.SweepSphere(new Vector3(-10, 3.3f, 0), new Vector3(0, 3.3f, 0), BallRadius, out SweepHit gable));
+        Assert.InRange(gable.Point.X, -5.01f, -4.9f);
+        Assert.False(world.SweepSphere(new Vector3(-10, 4.2f, 2.4f), new Vector3(10, 4.2f, 2.4f), BallRadius, out _));
+        Assert.DoesNotContain(sink.Items, p => p.Has(PrimitiveFlags.Walk));
+    }
+
+    /// <summary>
+    /// The openings an open pitched roof lets the sky in by lie in its slopes, over the hole they're for: one across the ridge
+    /// is two, one each side, both facing up and out.
+    /// </summary>
+    [Fact]
+    public void AnOpenRoofsHolesLieInItsSlopes()
+    {
+        var sink = new PrimitiveSink();
+        KitGeometry.SlopeHoles(sink, PlanFrame.Identity, new Vector4(-5, -3, 5, 3), new[] { new Vector4(1, -1, 2, 1) }, 3f, 1.5f, 0);
+
+        Assert.Equal(2, sink.Apertures.Count);
+        foreach (Aperture a in sink.Apertures)
+        {
+            Assert.Equal(ApertureKind.RoofHole, a.Kind);
+            Assert.Equal(1.5f, a.Center.X, 3);
+            Assert.Equal(4.25f, a.Center.Y, 3); // a metre short of the ridge the slope is at 4, at the ridge 4.5
+            Assert.Equal(1f, MathF.Abs(a.Center.Z) * 2f, 3);
+            Assert.True(a.Normal.Y > 0.8f && a.Normal.Z * a.Center.Z > 0f, $"{a.Normal} at {a.Center}");
+            // Its corners are the hole's, one edge on the ridge.
+            Assert.Equal(new[] { 4f, 4.5f }, new[] { a.At(0f, -1f).Y, a.At(0f, 1f).Y }.Order().Select(y => MathF.Round(y, 3)));
+        }
+    }
+
     [Fact]
     public void DoorLeavesTwoPiersAndALintel()
     {
@@ -315,17 +361,24 @@ public class LevelKitTests
         Assert.Equal(2.5f, knocked.HalfWidth, 3);
         Assert.Equal(0.85f, knocked.HalfHeight, 3);
 
-        // The warehouse (placed at x −34, z −36): twelve clerestory windows and two holes in the roof.
+        // The warehouse (placed at x −34, z −36): twelve clerestory windows and two holes in the roof, which is open to its
+        // slopes, so each hole is an opening in them: the big one, across the ridge, is two.
         Aperture[] warehouse = level.Apertures.Where(a => level.Owners[a.Owner] == "warehouse#0").ToArray();
         Assert.Equal(12, warehouse.Count(a => a.Kind == ApertureKind.Window));
-        Aperture[] holes = warehouse.Where(a => a.Kind == ApertureKind.RoofHole).OrderBy(a => a.Area).ToArray();
-        Assert.Equal(2, holes.Length);
-        Assert.True(Vector3.Distance(new Vector3(-1f, 8.075f, -19f), holes[0].Center) < 0.001f, $"small hole at {holes[0].Center}");
-        Assert.True(Vector3.Distance(new Vector3(-14f, 8.075f, -25f), holes[1].Center) < 0.001f, $"large hole at {holes[1].Center}");
-        Assert.Equal(6f, holes[1].HalfWidth, 3);
-        Assert.Equal(5f, holes[1].HalfHeight, 3);
-        Assert.All(holes, h => Assert.Equal(1f, h.Normal.Y, 3));
-        Vector3 roofBeside = holes[1].At(1.2f, 0f);
+        Aperture[] holes = warehouse.Where(a => a.Kind == ApertureKind.RoofHole).OrderBy(a => a.Center.Z).ToArray();
+        Assert.Equal(3, holes.Length);
+        // The slopes climb 2.6 m over 12.3 m from the flat roof's top at 8.15 m to the ridge at z = −24.
+        const float rise = 2.6f, span = 12.3f;
+        foreach ((Aperture hole, float x, float z) in new[] { (holes[0], -14f, -27f), (holes[1], -14f, -22f), (holes[2], -1f, -19f) })
+        {
+            var at = new Vector3(x, 8.15f + rise * (1f - MathF.Abs(z + 24f) / span), z);
+            Assert.True(Vector3.Distance(at, hole.Center) < 0.001f, $"a hole at {hole.Center}, not {at}");
+            Assert.Equal(MathF.Cos(MathF.Atan2(rise, span)), hole.Normal.Y, 3);
+        }
+
+        Assert.Equal(6f, holes[0].HalfWidth, 3);
+        Assert.Equal(3f * MathF.Sqrt(1f + rise * rise / (span * span)), holes[0].HalfHeight, 3);
+        Vector3 roofBeside = holes[0].At(1.2f, 0f);
         Assert.True(shell.SweepSphere(roofBeside + Vector3.UnitY, roofBeside - Vector3.UnitY, BallRadius, out _), "roof beside the hole");
     }
 

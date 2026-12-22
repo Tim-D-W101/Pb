@@ -48,7 +48,7 @@
     ]
   },
   "buildings": [
-    { "building": "goods_shed", "position_m": [-48, 0, 62] },
+    { "building": "barn", "position_m": [-48, 0, 62] },
     { "building": "depot_office", "position_m": [12, 0, 70] },
     { "building": "pump_house", "position_m": [34, 0, 88] },
     { "building": "gatehouse", "position_m": [7, 0, 114] },
@@ -451,6 +451,6 @@
       { "name": "the west gate", "at_m": [-176, 0, -8] },
       { "name": "the east gate", "at_m": [176, 0, -14] }
     ],
-    "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "goods shed", "pump house"]
+    "holdRooms": ["signal box, upstairs", "yard office", "the boiler house", "the barn", "pump house"]
   }
 }

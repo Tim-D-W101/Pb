@@ -108,6 +108,7 @@ public sealed class KitCatalog
         for (int i = 0; i < materialsDef.Materials.Length; i++)
         {
             MaterialDef m = materialsDef.Materials[i];
+            m.Grain ??= materialsDef.Grain;
             if (!surfaces.TryGet(m.Surface, out SurfaceId surface))
             {
                 materialErrors.Item(nameof(MaterialsDef.Materials), i).Error(nameof(MaterialDef.Surface),
@@ -308,6 +309,47 @@ public sealed class KitCatalog
             if (roof.Parapet_m > 0f)
             {
                 ResolveMaterial(materials, scope, nameof(RoofDef.ParapetMaterial), roof.ParapetMaterial ?? roof.Material);
+            }
+
+            if (roof.Pitch is { } pitch)
+            {
+                Validator slopes = scope.Scope(nameof(RoofDef.Pitch));
+                ResolveMaterial(materials, slopes, nameof(PitchDef.Material), pitch.Material);
+                ResolveMaterial(materials, slopes, nameof(PitchDef.Gables), pitch.Gables);
+                if (pitch.Trim is not null)
+                {
+                    ResolveMaterial(materials, slopes, nameof(PitchDef.Trim), pitch.Trim);
+                }
+            }
+        }
+
+        if (b.Trim is { } trim)
+        {
+            Validator scope = v.Scope(nameof(BuildingDef.Trim));
+            foreach ((string key, string? id) in new[]
+            {
+                (nameof(TrimDef.Sills), trim.Sills), (nameof(TrimDef.Lintels), trim.Lintels), (nameof(TrimDef.Doors), trim.Doors),
+                (nameof(TrimDef.Guards), trim.Guards), (nameof(TrimDef.Plinth), trim.Plinth), (nameof(TrimDef.Coping), trim.Coping), (nameof(TrimDef.Fascia), trim.Fascia),
+                (nameof(TrimDef.Flashings), trim.Flashings),
+            })
+            {
+                if (id is not null)
+                {
+                    ResolveMaterial(materials, scope, key, id);
+                }
+            }
+        }
+
+        if (b.RoofPlant is not null)
+        {
+            ResolveMaterial(materials, v.Scope(nameof(BuildingDef.RoofPlant)), nameof(RoofPlantDef.Material), b.RoofPlant.Material);
+        }
+
+        for (int i = 0; i < (b.Markings?.Stencils?.Length ?? 0); i++)
+        {
+            if (b.Markings!.Stencils![i].Board is { } board)
+            {
+                ResolveMaterial(materials, v.Scope(nameof(BuildingDef.Markings)).Item(nameof(MarkingsDef.Stencils), i), nameof(StencilDef.Board), board);
             }
         }
 

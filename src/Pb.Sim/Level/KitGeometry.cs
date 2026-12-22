@@ -466,6 +466,104 @@ public static class KitGeometry
         }
     }
 
+    /// <summary>A pitched roof's slopes and its boxed gable ends: how thick they are, and how far the gables stand in from the roof's ends (m).</summary>
+    public const float SlopeThickness = 0.07f, GableThickness = 0.1f, GableInset = 0.03f;
+
+    /// <summary>A gable's triangle is this many courses of boxes for paint; the game draws it with straight edges.</summary>
+    private const int GableCourses = 8;
+
+    /// <summary>How far in from the roof's edges its flat rim reaches when the room is open to the slopes: over the walls (m).</summary>
+    private const float OpenRim = 0.5f;
+
+    /// <summary>What an open roof leaves out of its flat slab: all of <paramref name="rect"/> but its rim.</summary>
+    public static Vector4 Inside(Vector4 rect) => new(rect.X + OpenRim, rect.Y + OpenRim, rect.Z - OpenRim, rect.W - OpenRim);
+
+    /// <summary>
+    /// An open pitched roof's holes as openings to the sky, for the light and the rain that come in through them: each lies in
+    /// its slope, and one over the ridge is two.
+    /// </summary>
+    public static void SlopeHoles(PrimitiveSink sink, PlanFrame frame, Vector4 rect, IReadOnlyList<Vector4> holes, float top, float rise, int owner)
+    {
+        bool alongX = rect.Z - rect.X >= rect.W - rect.Y;
+        float ridge = alongX ? (rect.Y + rect.W) * 0.5f : (rect.X + rect.Z) * 0.5f;
+        float span = (alongX ? rect.W - rect.Y : rect.Z - rect.X) * 0.5f, slope = MathF.Atan2(rise, span);
+        foreach (Vector4 hole in holes)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x0 = MathF.Max(hole.X, rect.X), z0 = MathF.Max(hole.Y, rect.Y), x1 = MathF.Min(hole.Z, rect.Z), z1 = MathF.Min(hole.W, rect.W);
+                (x0, x1, z0, z1) = (alongX, side) switch
+                {
+                    (true, < 0) => (x0, x1, z0, MathF.Min(z1, ridge)),
+                    (true, _) => (x0, x1, MathF.Max(z0, ridge), z1),
+                    (false, < 0) => (x0, MathF.Min(x1, ridge), z0, z1),
+                    (false, _) => (MathF.Max(x0, ridge), x1, z0, z1),
+                };
+                if (x1 - x0 < 0.01f || z1 - z0 < 0.01f)
+                {
+                    continue;
+                }
+
+                // U along the building's x, V along its −z, so U × V points out of the slope; the one that climbs it tilts.
+                Vector3 u = alongX ? Vector3.UnitX : new Vector3(MathF.Cos(slope), -side * MathF.Sin(slope), 0f);
+                Vector3 v = alongX ? new Vector3(0f, side * MathF.Sin(slope), -MathF.Cos(slope)) : -Vector3.UnitZ;
+                var middle = new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f);
+                float y = top + rise * (1f - MathF.Abs((alongX ? middle.Y : middle.X) - ridge) / span);
+                float long_ = 1f / MathF.Cos(slope);
+                sink.Apertures.Add(new Aperture(ApertureKind.RoofHole, frame.PlanToWorld(middle, y),
+                    Vector3.Transform(u, frame.Rotation), Vector3.Transform(v, frame.Rotation),
+                    (x1 - x0) * 0.5f * (alongX ? 1f : long_), (z1 - z0) * 0.5f * (alongX ? long_ : 1f), owner));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Two slopes over <paramref name="rect"/> from its long edges, whose tops are at <paramref name="top"/>, up to a ridge
+    /// <paramref name="rise"/> above, each cut where the roof has holes, and a gable filling the triangle at each end. Paint
+    /// breaks on them, and they don't count as somewhere to walk: nobody gets up there.
+    /// </summary>
+    public static void PitchedRoof(PrimitiveSink sink, PlanFrame frame, Vector4 rect, IReadOnlyList<Vector4> holes, float top, float rise,
+        MaterialRef material, MaterialRef gables, int owner)
+    {
+        // Worked out with the ridge along x, and turned a quarter for one along z.
+        bool alongX = rect.Z - rect.X >= rect.W - rect.Y;
+        Vector4 Turned(Vector4 r) => alongX ? r : new Vector4(r.Y, r.X, r.W, r.Z);
+        Vector4 plan = Turned(rect);
+        Vector4[] cut = holes.Select(Turned).ToArray();
+        float ridge = (plan.Y + plan.W) * 0.5f, span = (plan.W - plan.Y) * 0.5f;
+        float slope = MathF.Atan2(rise, span);
+        Vector3 Point(float u, float y, float v) => alongX ? new Vector3(u, y, v) : new Vector3(v, y, u);
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector4 half = side < 0 ? plan with { W = ridge } : plan with { Y = ridge };
+            // The slope's own frame: y out of the roof, z down it to the eave, so tiles and sheets lie the right way up.
+            float yaw = (side < 0 ? MathF.PI : 0f) + (alongX ? 0f : MathF.PI * 0.5f);
+            Quaternion turn = Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitX, slope), Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw));
+            Vector3 normal = Vector3.Transform(Vector3.UnitY, turn);
+            foreach (Vector4 r in SubtractHoles(half, cut))
+            {
+                float middle = (r.Y + r.W) * 0.5f;
+                float y = top + rise * (1f - MathF.Abs(middle - ridge) / span);
+                sink.AddBox(frame, Point((r.X + r.Z) * 0.5f, y, middle) - normal * (SlopeThickness * 0.5f), turn,
+                    new Vector3((r.Z - r.X) * 0.5f, SlopeThickness * 0.5f, (r.W - r.Y) * 0.5f / MathF.Cos(slope)), material,
+                    PrimitiveFlags.Paint | PrimitiveFlags.Render, PrimitiveRole.Roof, owner);
+            }
+        }
+
+        const float inset = GableInset + GableThickness * 0.5f;
+        foreach (float end in new[] { plan.X + inset, plan.Z - inset })
+        {
+            for (int k = 0; k < GableCourses; k++)
+            {
+                // Each course as wide as the slopes leave at its middle.
+                float reach = span * (1f - (k + 0.5f) / GableCourses);
+                var half = new Vector3(GableThickness * 0.5f, rise / GableCourses * 0.5f, reach);
+                sink.AddBox(frame, Point(end, top + rise * (k + 0.5f) / GableCourses, ridge), Quaternion.Identity,
+                    alongX ? half : new Vector3(half.Z, half.Y, half.X), gables, PrimitiveFlags.Paint, PrimitiveRole.Roof, owner);
+            }
+        }
+    }
+
     /// <summary>
     /// A straight flight: solid stepped boxes for paint and looks, plus one invisible ramp for
     /// walking so the character glides up instead of catching on every step edge.

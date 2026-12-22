@@ -9,16 +9,17 @@ namespace Pb.Game.World;
 /// world space, and turns each material's triangles into one mesh surface. It follows the kit
 /// shader's mesh contract (weathered.gdshader): UV in metres along each face (v up on walls),
 /// UV2 = (height above the prop's base, prop height), so photographs tile at their real size and
-/// grime gathers at the foot of each prop. Parts are given in the prop's frame and placed with
+/// grime gathers at the foot of each prop, and the vertex colour's red and green worn edges and recesses. Parts are given in the prop's frame and placed with
 /// <see cref="Place"/>; triangles are wound clockwise seen from outside, as Godot wants.
 /// </summary>
-public sealed class ShapeMesh
+public sealed partial class ShapeMesh
 {
     private readonly Dictionary<int, Surface> _surfaces = new();
     private Transform3D _place = Transform3D.Identity;
     private Basis _normals = Basis.Identity;
     private float _baseY;
     private float _height = 1f;
+    private Color _shade = Colors.White;
 
     public int TriangleCount { get; private set; }
 
@@ -37,6 +38,7 @@ public sealed class ShapeMesh
         _normals = prop.Basis.Inverse().Transposed();
         _baseY = 0f;
         _height = MathF.Max(height, 0.05f);
+        _shade = Colors.White;
     }
 
     /// <summary>A box of <paramref name="size"/> centred on <paramref name="center"/>, turned by <paramref name="rotation"/>.</summary>
@@ -54,6 +56,95 @@ public sealed class ShapeMesh
     }
 
     public void Box(int material, Vector3 center, Vector3 size) => Box(material, center, size, Basis.Identity);
+
+    /// <summary>
+    /// How much light reaches the parts added from now on (the shader darkens them): 1 in the open, towards 0 deep in a
+    /// recess, like the blocks between a pallet's decks.
+    /// </summary>
+    public void Light(float share) => _shade.G = Mathf.Clamp(share, 0f, 1f);
+
+    /// <summary>
+    /// A box whose edges are cut off by <paramref name="bevel"/> metres, shaded as if rounded, so they catch the light, and
+    /// worn there by <paramref name="wear"/> (0 as new, 1 the most: the shader knocks the paint off in broken runs).
+    /// </summary>
+    public void Bevelled(int material, Vector3 center, Vector3 size, Basis rotation, float bevel, float wear = 0.8f, Vector2 uvOffset = default)
+    {
+        if (!Fine)
+        {
+            Box(material, center, size, rotation, uvOffset);
+            return;
+        }
+
+        Vector3 h = size * 0.5f;
+        float b = MathF.Min(bevel, MathF.Min(h.X, MathF.Min(h.Y, h.Z)) * 0.9f);
+        Color open = _shade;
+        Vector3 ax = rotation.X, ay = rotation.Y, az = rotation.Z;
+        // The faces, drawn in by the bevel: (normal, A, B), as in Box.
+        Span<(Vector3 N, Vector3 A, Vector3 B, float Hn, float Ha, float Hb)> faces = stackalloc (Vector3, Vector3, Vector3, float, float, float)[]
+        {
+            (ax, -az, ay, h.X, h.Z, h.Y), (-ax, az, ay, h.X, h.Z, h.Y), (az, ax, ay, h.Z, h.X, h.Y), (-az, -ax, ay, h.Z, h.X, h.Y),
+            (ay, ax, -az, h.Y, h.X, h.Z), (-ay, ax, az, h.Y, h.X, h.Z),
+        };
+        foreach ((Vector3 n, Vector3 a, Vector3 up, float hn, float ha, float hb) in faces)
+        {
+            Face(material, center, n, a, up, hn, ha - b, hb - b, uvOffset);
+        }
+
+        _shade.R = 1f - Mathf.Clamp(wear, 0f, 1f);
+        Vector2 Uv(Vector3 p, int face) => new Vector2((p - center).Dot(_faceA[face] switch { 0 => ax, 1 => -ax, 2 => az, _ => -az }),
+            (p - center).Dot(_faceB[face] switch { 0 => ay, 1 => az, _ => -az })) + uvOffset;
+        Span<Vector3> normals = stackalloc[] { ax, -ax, az, -az, ay, -ay };
+        // Twelve edges: one strip each between two faces, its corners shaded by the face they lie on.
+        for (int i = 0; i < 6; i++)
+        {
+            for (int j = i + 1; j < 6; j++)
+            {
+                if (i / 2 == j / 2)
+                {
+                    continue; // opposite faces share no edge
+                }
+
+                Vector3 ni = normals[i], nj = normals[j];
+                Vector3 run = ni.Cross(nj);
+                float hi = Extent(i, h), hj = Extent(j, h), hr = Extent(3 * 2 - i / 2 * 2 - j / 2 * 2, h) - b;
+                Vector3 onI = center + ni * hi + nj * (hj - b), onJ = center + nj * hj + ni * (hi - b);
+                Vector3 a = onI - run * hr, bb = onI + run * hr, c = onJ + run * hr, d = onJ - run * hr;
+                // run = ni × nj, so up the run on face i and back down it on face j is clockwise seen from outside.
+                Smooth(material, a, ni, Uv(a, i), bb, ni, Uv(bb, i), c, nj, Uv(c, i));
+                Smooth(material, a, ni, Uv(a, i), c, nj, Uv(c, i), d, nj, Uv(d, i));
+            }
+        }
+
+        // Eight corners: a triangle each between three strips.
+        for (int k = 0; k < 8; k++)
+        {
+            int ix = (k & 1) == 0 ? 0 : 1, iz = (k & 2) == 0 ? 2 : 3, iy = (k & 4) == 0 ? 4 : 5;
+            Vector3 nx = normals[ix], nz = normals[iz], ny = normals[iy];
+            Vector3 px = center + nx * h.X + nz * (h.Z - b) + ny * (h.Y - b);
+            Vector3 pz = center + nz * h.Z + nx * (h.X - b) + ny * (h.Y - b);
+            Vector3 py = center + ny * h.Y + nx * (h.X - b) + nz * (h.Z - b);
+            bool flip = (pz - px).Cross(py - px).Dot(nx + ny + nz) > 0f;
+            if (flip)
+            {
+                Smooth(material, px, nx, Uv(px, ix), py, ny, Uv(py, ix), pz, nz, Uv(pz, ix));
+            }
+            else
+            {
+                Smooth(material, px, nx, Uv(px, ix), pz, nz, Uv(pz, ix), py, ny, Uv(py, ix));
+            }
+        }
+
+        _shade = open;
+    }
+
+    public void Bevelled(int material, Vector3 center, Vector3 size, float bevel, float wear = 0.8f) =>
+        Bevelled(material, center, size, Basis.Identity, bevel, wear);
+
+    /// <summary>Which of the box's axes each face's u and v run along (Bevelled's order of faces: ±x, ±z, ±y).</summary>
+    private static readonly int[] _faceA = { 3, 2, 0, 1, 0, 0 }, _faceB = { 0, 0, 0, 0, 2, 1 };
+
+    /// <summary>A half size along the axis a face of that order looks down.</summary>
+    private static float Extent(int face, Vector3 half) => (face / 2) switch { 0 => half.X, 1 => half.Z, _ => half.Y };
 
     /// <summary>
     /// A solid of revolution about the +Y axis of <paramref name="rotation"/> through <paramref name="center"/>:
@@ -354,33 +445,80 @@ public sealed class ShapeMesh
 
     /// <summary>Adds every surface to <paramref name="mesh"/> with the given materials, tangents generated.</summary>
     /// <param name="tangents">False for materials without a normal map (the woods' bark): the engine's tangents are the slow part.</param>
-    public void Commit(ArrayMesh mesh, Func<int, Material> materials, bool tangents = true)
+    /// <param name="shared">The kit's materials, for those a phone draws as one (<see cref="MaterialLibrary.SharedAs"/>) to be joined.</param>
+    public void Commit(ArrayMesh mesh, Func<int, Material> materials, bool tangents = true, MaterialLibrary? shared = null)
     {
+        var joined = new SortedDictionary<int, Surface>();
         foreach ((int material, Surface s) in _surfaces)
         {
-            if (s.Positions.Count == 0)
+            if (shared?.SharedAs(material) is not { } look)
             {
+                Commit(mesh, s, materials(material), tangents);
                 continue;
             }
 
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = s.Positions.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = s.Uvs.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV2] = s.Uv2s.ToArray();
-            var tool = new SurfaceTool();
-            tool.CreateFromArrays(arrays);
-            // Shared corners become one vertex (an index buffer), then tangents for the normal maps.
-            tool.Index();
-            if (tangents)
+            if (!joined.TryGetValue(look.Leader, out Surface? all))
             {
-                tool.GenerateTangents();
+                joined[look.Leader] = all = new Surface { Shaded = true };
             }
 
-            tool.SetMaterial(materials(material));
-            tool.Commit(mesh);
+            all.Positions.AddRange(s.Positions);
+            all.Normals.AddRange(s.Normals);
+            all.Uv2s.AddRange(s.Uv2s);
+            for (int i = 0; i < s.Uvs.Count; i++)
+            {
+                all.Uvs.Add(s.Uvs[i] * look.Stretch);
+                all.Shades.Add(look.At(s.Shades[i].G));
+            }
         }
+
+        foreach ((int leader, Surface s) in joined)
+        {
+            Commit(mesh, s, shared!.ByCorner(leader), tangents);
+        }
+    }
+
+    /// <summary>Adds the parts whose material <paramref name="casts"/> a shadow to the chunk's one shadow (phones, before <see cref="Clear"/>).</summary>
+    public void Shadow(ChunkShadows shadows, (int Cx, int Cz) chunk, Func<int, bool> casts)
+    {
+        foreach ((int material, Surface s) in _surfaces)
+        {
+            if (casts(material))
+            {
+                shadows.Add(chunk, s.Positions, s.Normals);
+            }
+        }
+    }
+
+    private static void Commit(ArrayMesh mesh, Surface s, Material material, bool tangents)
+    {
+        if (s.Positions.Count == 0)
+        {
+            return;
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = s.Positions.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = s.Uvs.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = s.Uv2s.ToArray();
+        if (s.Shaded)
+        {
+            arrays[(int)Mesh.ArrayType.Color] = s.Shades.ToArray();
+        }
+
+        var tool = new SurfaceTool();
+        tool.CreateFromArrays(arrays);
+        // Shared corners become one vertex (an index buffer), then tangents for the normal maps.
+        tool.Index();
+        if (tangents)
+        {
+            tool.GenerateTangents();
+        }
+
+        tool.SetMaterial(material);
+        tool.Commit(mesh);
     }
 
     public void Clear()
@@ -467,6 +605,8 @@ public sealed class ShapeMesh
         s.Normals.Add((_normals * normal).Normalized());
         s.Uvs.Add(uv);
         s.Uv2s.Add(new Vector2(MathF.Max(local.Y - _baseY, 0f), _height));
+        s.Shades.Add(_shade);
+        s.Shaded |= _shade.R < 1f || _shade.G < 1f;
     }
 
     private sealed class Surface
@@ -475,6 +615,11 @@ public sealed class ShapeMesh
         public readonly List<Vector3> Normals = new();
         public readonly List<Vector2> Uvs = new();
         public readonly List<Vector2> Uv2s = new();
+
+        /// <summary>The shader's wear (red, 1 for none) and light (green) at each corner; left out while all are white.</summary>
+        public readonly List<Color> Shades = new();
+
+        public bool Shaded;
     }
 
     /// <summary>
