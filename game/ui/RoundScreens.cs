@@ -512,6 +512,10 @@ public static class RoundScreens
                 return ("THEIR SIDE WINS", UiKit.Bad, f.ObjectiveLine ?? "");
             case RoundOutcome.FrontLineDrawn:
                 return ("A DRAW", UiKit.Accent, f.ObjectiveLine ?? "");
+            case RoundOutcome.Cleared when f.FrontLine is not null:
+                return ("YOUR SIDE WINS", UiKit.Good, "There's nobody left on the other side.");
+            case RoundOutcome.Eliminated when f.FrontLine is not null:
+                return ("THEIR SIDE WINS", UiKit.Bad, "There's nobody left on your side.");
         }
 
         if (outcome == RoundOutcome.Extracted)

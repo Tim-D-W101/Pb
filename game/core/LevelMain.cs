@@ -2875,12 +2875,12 @@ public partial class LevelMain : Node3D, ISimEventListener
         NetSummary(delta);
         ConnectionWarning(delta);
         Snap();
-        ShowFrontLineHud();
         _hud.TouchLayout(_touch.Active ? _touch.HudSpot : null);
         // The view (Settings, the view key, the touch button): the camera eases out behind you, or back in.
         _player.ThirdPerson = _settings.ThirdPerson;
         _scoreboard.Visible = (Input.IsActionPressed("scoreboard") || _touch.ScoresHeld || Args.Has("--show-scoreboard")) && _overlay is null && _chat?.Typing != true &&
                               !_pause.Open;
+        ShowFrontLineHud();
         if (_net is not null && _chat is not null)
         {
             foreach (Pb.Net.Lobby.ChatLine line in _net.TakeChat())
