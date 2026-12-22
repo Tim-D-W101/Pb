@@ -11,7 +11,7 @@ from pathlib import Path
 
 ORDER = {
     "callouts": ["spotted", "lost", "underFire", "refill", "hit", "flanking", "pushing", "moving", "manDown", "caseTaken",
-                 "caseDown", "caseAlarm", "roomAlarm"],
+                 "caseDown", "caseAlarm", "roomAlarm", "flagAlarm", "vipAlarm"],
     "referee": ["start", "oneMinute", "thirtySeconds", "timeUp", "youreOut", "won", "lost", "lastStanding", "caseOut",
                 "roomHeld", "roomTaken", "roomContested"],
 }
@@ -51,7 +51,8 @@ def main():
     missing = set(hud) - set(ORDER[which])
     if missing:
         sys.exit(f"voice-script.py doesn't know {', '.join(sorted(missing))}: add them to ORDER")
-    print("\n".join(line for key in ORDER[which] for line in hud[key]))
+    # Each line once, where it first comes: the later kinds of call reuse lines already in the take.
+    print("\n".join(dict.fromkeys(line for key in ORDER[which] for line in hud[key])))
 
 
 if __name__ == "__main__":

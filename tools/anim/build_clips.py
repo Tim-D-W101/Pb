@@ -213,6 +213,24 @@ def leg_ik(pose, side, ankle, knee_hint, foot_pitch, foot_yaw):
     pose.fixed[foot] = rot(q_yaw @ RIGHT, foot_pitch) @ q_yaw
 
 
+def leg_down(pose, side, ankle, bend, foot):
+    """Thigh and shin for a leg along the ground: the ankle at `ankle`, the knee (and its cap) towards `bend`, the foot turned `foot` from its rest."""
+    rig = pose.rig
+    up, low = side + "UpLeg", side + "Leg"
+    pose.solve()
+    hip = pose.joint(up)
+    a, b = rig.thigh[side], rig.shin[side]
+    to = ankle - hip
+    d = min(to.length, (a + b) * 0.995)
+    along = to.normalized()
+    ang = math.acos(max(-1.0, min(1.0, (a * a + d * d - b * b) / (2 * a * d))))
+    out = (bend - along * bend.dot(along)).normalized()
+    knee = hip + along * (a * math.cos(ang)) + out * (a * math.sin(ang))
+    pose.fixed[up] = (frame_of(knee - hip, out) @ frame_of(rig.head[low] - rig.head[up], FWD).transposed()).to_quaternion()
+    pose.fixed[low] = (frame_of(hip + along * d - knee, out) @ frame_of(rig.head[side + "Foot"] - rig.head[low], FWD).transposed()).to_quaternion()
+    pose.fixed[side + "Foot"] = foot
+
+
 def arm_ik(pose, side, hand, elbow_hint):
     """Upper arm and forearm for the wrist at `hand` (armature space), the elbow bending towards `elbow_hint`."""
     rig = pose.rig
@@ -566,6 +584,92 @@ def sit(rig, drive, seconds=3.0):
     return out, seconds
 
 
+# In the air (Phase 8): how far each foot is ahead of the body (m), how high (m) and how it's pitched (deg, toes up), leaving
+# the ground, at the top and coming down: the leading (left) leg and the trailing one.
+AIR = {
+    "Left": ((0.08, 0.02, -30.0), (0.27, 0.20, -4.0), (0.12, 0.00, 7.0)),
+    "Right": ((-0.14, 0.03, -42.0), (-0.24, 0.26, -48.0), (-0.09, 0.02, -12.0)),
+}
+
+# Landing: how far the knees give (m) and the body bows over them (deg).
+LAND_DIP = 0.08
+LAND_BOW = 4.0
+
+
+def air(rig, seconds=0.65):
+    """
+    Off the ground, from the push-off to the feet coming down (the game plays it by how fast the body rises or falls, not
+    by the clock, so a hop and a long drop both end with the legs reaching for the ground): the leading knee comes up, the
+    trailing leg folds behind, and both open out to land.
+    """
+    frames = round(seconds * FPS)
+    out = []
+    for f in range(frames + 1):
+        t = f / frames
+        # Through the three places: eased, the top held a little.
+        k = smooth(t * 2.0) if t < 0.5 else smooth(t * 2.0 - 1.0)
+        a, b = (0, 1) if t < 0.5 else (1, 2)
+        pose = Pose(rig)
+        tuck = math.sin(math.pi * t)
+        standing_base(pose, drop=0.01 + 0.03 * t, lean=5.0 + 3.0 * tuck)
+        pose.turn("Hips", rot(UP, deg(-10)))
+        carry_arms(pose, raise_deg=2.0 * tuck)
+        pose.solve()
+        for side, sign in (("Left", -1.0), ("Right", 1.0)):
+            ahead, high, pitch = (AIR[side][a][i] + (AIR[side][b][i] - AIR[side][a][i]) * k for i in range(3))
+            ankle = Vector((rig.hips.x, rig.hips.y, 0.0)) + RIGHT * (sign * 11.0) + FWD * (ahead * 100.0) + UP * (rig.ankle_height + high * 100.0)
+            leg_ik(pose, side, ankle, FWD + RIGHT * (0.12 * sign), deg(pitch), -deg(6) * sign)
+        out.append(pose)
+    return out, seconds
+
+
+# Sliding: the hips this high over the ground (m; where the game's own drop of the eyes takes them), the leading (left)
+# foot out this far ahead of them.
+SLIDE_HIPS = 0.25
+SLIDE_LEAD = 0.74
+
+
+def slide(rig, seconds=0.6):
+    """
+    A slide on one hip: the leading leg out ahead with its heel down and toes up, the other folded, its foot by the first
+    one's knee and its own knee up and out, the back upright behind the marker (as its hitbox is). The ground shakes it a little.
+    """
+    frames = round(seconds * FPS)
+    out = []
+    for f in range(frames + 1):
+        t = 2.0 * math.pi * f / frames
+        shake = math.sin(t) + 0.5 * math.sin(3.0 * t + 1.0)
+        pose = Pose(rig)
+        standing_base(pose, drop=(rig.hips.z - SLIDE_HIPS * 100.0) / 100.0 + 0.004 * shake, lean=-7.0 + 0.8 * shake)
+        pose.turn("Hips", rot(UP, deg(-16)) @ rot(FWD, deg(5.0 + 0.6 * shake)))
+        for b in ("Spine02", "Spine01", "Spine"):
+            pose.turn(b, rot(UP, deg(5.3)) @ rot(FWD, deg(-1.6)))
+        carry_arms(pose, raise_deg=0.6 * shake)
+        pose.solve()
+        under = Vector((rig.hips.x, rig.hips.y, 0.0))
+        lead = under + RIGHT * -12.0 + FWD * (SLIDE_LEAD * 100.0) + UP * (rig.ankle_height + 0.5 + 0.4 * shake)
+        leg_down(pose, "Left", lead, UP + RIGHT * -0.12, rot(UP, deg(5)) @ rot(RIGHT, deg(32.0 + 2.0 * shake)))
+        folded = under + RIGHT * 1.0 + FWD * 32.0 + UP * (rig.ankle_height - 3.0)
+        leg_down(pose, "Right", folded, RIGHT * 0.8 + UP * 0.75 + FWD * 0.1, rot(UP, deg(28)) @ rot(FWD, deg(38)) @ rot(RIGHT, deg(-20)))
+        out.append(pose)
+    return out, seconds
+
+
+def land(rig, seconds=0.6):
+    """Coming down: the knees give and the body bows over them, and it comes up again (added on top, like the hit)."""
+    frames = round(seconds * FPS)
+    out = []
+    for f in range(frames + 1):
+        t = f / frames
+        k = smooth(t / 0.42) if t < 0.42 else 1.0 - smooth((t - 0.42) / 0.58)
+        pose = Pose(rig)
+        standing_base(pose, drop=LAND_DIP * k, lean=LAND_BOW * k)
+        carry_arms(pose)
+        stance_feet(pose, rig)
+        out.append(pose)
+    return out, seconds
+
+
 def clips(rig):
     """Every clip: name -> (frames, length in seconds, loops)."""
     made = {}
@@ -584,6 +688,9 @@ def clips(rig):
     made["hands_up"] = (*hands_up(rig), True)
     made["sit_drive"] = (*sit(rig, True), True)
     made["sit_ride"] = (*sit(rig, False), True)
+    made["air"] = (*air(rig), False)
+    made["land"] = (*land(rig), False)
+    made["slide"] = (*slide(rig), True)
     return made
 
 

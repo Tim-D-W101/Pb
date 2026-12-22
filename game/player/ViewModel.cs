@@ -11,10 +11,11 @@ namespace Pb.Game.Player;
 /// your gloved hands moved onto its grips, or without it the model built in code (<see cref="MarkerShape"/>),
 /// with the player's paint showing in its see-through loader. It's drawn by viewmodel.gdshader
 /// with its own FOV and a squashed depth range, so it never clips into the bunker you're
-/// hugging. It sits on its own render layer so paint decals don't project onto it. While you refill
-/// the loader from a pod, the marker cants towards you, the support hand drops off the foregrip and
-/// comes back up with a pod, tips it into the loader (paint pouring in) and goes back to the foregrip,
-/// in step with the sim's refill (<see cref="RefillProgress"/>).
+/// hugging. It sits on its own render layer so paint decals don't project onto it. It moves in your
+/// hands as you turn, run, land and fire (<see cref="MarkerMotion"/>), which never moves the aim. While
+/// you refill the loader from a pod, the marker comes down and cants towards you, the support hand drops
+/// off the foregrip and comes back up with a pod, tips it into the loader (paint pouring in) and goes back
+/// to the foregrip, in step with the sim's refill (<see cref="RefillProgress"/>).
 /// </summary>
 public partial class ViewModel : Node3D
 {
@@ -26,13 +27,14 @@ public partial class ViewModel : Node3D
     private Basis _tilt = Basis.Identity;
     private Vector3 _muzzleTip;
     private float _viewFov;
-    private float _kick;
-    private float _kickBack;
-    private float _kickRecover;
+    private ViewModelDef _def = null!;
+    private MarkerMotion _motion = null!;
+    private Color _side;
+    private ViewArms? _arms;
     private MultiMesh? _paint;
-    private Node3D _support = null!;
+    private Node3D? _support;
     private Vector3 _foregrip;
-    private Node3D _podHand = null!;
+    private Node3D? _podHand;
     private Vector3 _podTop;
     private readonly MeshInstance3D[] _pouring = new MeshInstance3D[5];
     private float _phase = 1f;
@@ -42,8 +44,10 @@ public partial class ViewModel : Node3D
     private readonly Vector4[] _paintColour = new Vector4[ViewModelPaint.Slots];
     private bool _paintChanged;
 
-    /// <summary>Where the pod's mouth is as it pours, and which way it points (marker frame: right, up, back).</summary>
-    private static readonly Vector3 Mouth = new(-0.03f, 0.238f, 0f), Pour = new Vector3(0.75f, -0.62f, 0.15f).Normalized();
+    /// <summary>Where the coded hand's pod has its mouth as it pours, and which way it points (marker frame: right, up, back).</summary>
+    private static readonly Vector3 CodedMouth = new(-0.03f, 0.238f, 0f), CodedPour = new Vector3(0.75f, -0.62f, 0.15f).Normalized();
+
+    private Vector3 _mouth = CodedMouth, _pour = CodedPour;
 
     public void Build(ViewModelDef def, MarkerModelDef markerModel, Color loaderColor)
     {
@@ -54,8 +58,9 @@ public partial class ViewModel : Node3D
         _tilt = Basis.FromEuler(new Vector3(Mathf.DegToRad(tilt.X), Mathf.DegToRad(tilt.Y), Mathf.DegToRad(tilt.Z)));
         _muzzleTip = FromRightUpForward(Validator.ToVector3(def.MuzzleTip_m));
         _viewFov = def.Fov_deg;
-        _kickBack = def.KickBack_m;
-        _kickRecover = def.KickRecover_s;
+        _def = def;
+        _motion = new MarkerMotion(def.Motion.Rules);
+        _side = loaderColor;
         Position = _rest;
         Basis = _tilt;
 
@@ -78,14 +83,33 @@ public partial class ViewModel : Node3D
         _foregrip = HandShape.ForegripTop;
         if (MarkerModel.Create(markerModel, _muzzleTip, markerModel.ViewScale) is { } model)
         {
-            // The generated model, its muzzle on the barrel tip, with its own textures; the hands are
-            // the coded ones, moved onto its grips. Its loader isn't see-through, so no paint shows.
-            ToViewModel(model);
+            // The generated model, its muzzle on the barrel tip, with its own textures, and your arms on it
+            // (without them the coded hands, moved onto its grips). Its loader isn't see-through, so no paint shows.
+            ToViewModel(model, (mesh, material) =>
+            {
+                MarkerModel.ColourLoader(material, model, mesh, markerModel, _side);
+                material.SetShaderParameter("loader_band", new Vector2(markerModel.ViewBand_m[0], markerModel.ViewBand_m[1]));
+            });
             AddChild(model);
+            _arms = ViewArms.TryCreate(def, markerModel, model, ToArms, () =>
+            {
+                var tube = new ShapeMesh();
+                HandShape.BuildPod(tube, Vector3.Back * def.Refill.PodAbove_m, Vector3.Back, 24);
+                return Part("Pod", tube, materials, Vector3.Zero);
+            });
+        }
+
+        if (_arms is not null)
+        {
+            (_mouth, _pour) = (_arms.Mouth, _arms.Pour);
+            AddChild(_arms);
+        }
+        else if (GetNodeOrNull<Node3D>("MarkerModel") is { } placed)
+        {
             var trigger = new ShapeMesh();
             HandShape.BuildTrigger(trigger);
-            AddChild(Part("TriggerHand", trigger, materials, HandShape.PistolGripTop - MarkerModel.Point(model, markerModel.PistolGrip_m)));
-            _foregrip = MarkerModel.Point(model, markerModel.Foregrip_m);
+            AddChild(Part("TriggerHand", trigger, materials, HandShape.PistolGripTop - MarkerModel.Point(placed, markerModel.PistolGrip_m)));
+            _foregrip = MarkerModel.Point(placed, markerModel.Foregrip_m);
         }
         else
         {
@@ -112,16 +136,20 @@ public partial class ViewModel : Node3D
             });
         }
 
-        // The support hand on its own, turning about the top of the foregrip, and the hand that brings
-        // a pod up to the loader (hidden until you refill), turning about where it grips the pod.
-        var support = new ShapeMesh();
-        HandShape.BuildSupport(support);
-        _support = Pivot("SupportHand", support, materials, HandShape.ForegripTop);
-        _support.Position = _foregrip;
-        var pod = new ShapeMesh();
-        _podTop = HandShape.BuildPodHand(pod, Mouth, Pour, 24);
-        _podHand = Pivot("PodHand", pod, materials, _podTop);
-        _podHand.Visible = false;
+        if (_arms is null)
+        {
+            // The coded support hand on its own, turning about the top of the foregrip, and the hand that brings
+            // a pod up to the loader (hidden until you refill), turning about where it grips the pod.
+            var support = new ShapeMesh();
+            HandShape.BuildSupport(support);
+            _support = Pivot("SupportHand", support, materials, HandShape.ForegripTop);
+            _support.Position = _foregrip;
+            var pod = new ShapeMesh();
+            _podTop = HandShape.BuildPodHand(pod, CodedMouth, CodedPour, 24);
+            _podHand = Pivot("PodHand", pod, materials, _podTop);
+            _podHand.Visible = false;
+        }
+
         var ball = new SphereMesh { Radius = 0.0087f, Height = 0.0174f, RadialSegments = 8, Rings = 4 };
         for (int i = 0; i < _pouring.Length; i++)
         {
@@ -179,7 +207,14 @@ public partial class ViewModel : Node3D
     public float Side { get; set; } = 1f;
 
     /// <summary>Small recoil kick when the local player fires.</summary>
-    public void Kick() => _kick = 1f;
+    public void Kick() => _motion.Fire();
+
+    /// <summary>
+    /// How you're moving this frame, for the marker's own motion: the look's turn (left, up; deg/s), your speed along the
+    /// ground and up (m/s), and whether you're on it. <paramref name="steady"/> (the head bob's setting off) leaves only the kick.
+    /// </summary>
+    public void Move(float dt, Vector2 turned_degps, float speed, float rising, bool grounded, bool steady) =>
+        _motion.Update(dt, new System.Numerics.Vector2(turned_degps.X, turned_degps.Y), speed, rising, grounded, steady);
 
     /// <summary>On a ladder: the marker goes down out of sight (it's slung) while both hands are on the rungs.</summary>
     public bool Lowered { get; set; }
@@ -197,11 +232,6 @@ public partial class ViewModel : Node3D
 
     public override void _Process(double delta)
     {
-        if (_kick > 0f)
-        {
-            _kick = Mathf.Max(0f, _kick - (float)delta / _kickRecover);
-        }
-
         // The refill plays in step with the sim; stopped early, it runs on quickly to the end.
         _time += (float)delta;
         float progress = RefillProgress;
@@ -219,11 +249,38 @@ public partial class ViewModel : Node3D
         _low = Mathf.MoveToward(_low, Lowered ? 1f : 0f, (float)delta / 0.3f);
         float low = Smooth(0f, 1f, _low);
         Visible = !Hidden && !ThirdPerson && low < 0.98f;
-        Position = Rest + new Vector3(0, 0, _kickBack * _kick * _kick) + new Vector3(0f, -0.02f, 0.015f) * cant + new Vector3(0.04f, -0.34f, 0.1f) * low;
+        ViewModelRefillDef refill = _def.Refill;
+        Vector3 turn = Validator.ToVector3(refill.Cant_deg).ToGodot() * cant + _motion.Turn_deg.ToGodot() - new Vector3(40f * low, 0f, 0f);
+        Position = Rest + _motion.Offset.ToGodot() + MarkerPoint(Validator.ToVector3(refill.Shift_m)) * cant + new Vector3(0.04f, -0.34f, 0.1f) * low;
         // On the left shoulder the hands swap: the whole model is mirrored, while it passes under your chin.
         // Refilling, it rolls the loader towards you and tips its nose up a little; going onto a ladder, its nose drops away.
-        Basis = Tilt * Basis.FromEuler(new Vector3(Mathf.DegToRad(7f) * cant - Mathf.DegToRad(40f) * low, 0f, Mathf.DegToRad(-16f) * cant)) *
-                Basis.FromScale(new Vector3(Side < 0f ? -1f : 1f, 1f, 1f));
+        Basis = Tilt * Basis.FromEuler(turn * (Mathf.Pi / 180f)) * Basis.FromScale(new Vector3(Side < 0f ? -1f : 1f, 1f, 1f));
+
+        bool pouring = _arms?.Pose(f, _time) ?? PoseCodedHands(f);
+        if (Visible)
+        {
+            PushPaint();
+        }
+
+        // While it pours, balls tumble out of the mouth into the loader.
+        for (int i = 0; i < _pouring.Length; i++)
+        {
+            _pouring[i].Visible = pouring;
+            if (pouring)
+            {
+                float t = (_time * 3.2f + i / (float)_pouring.Length) % 1f;
+                _pouring[i].Position = _mouth + _pour * (0.012f + 0.03f * t) + Vector3.Down * (0.05f * t * t) + new Vector3(0.004f * Mathf.Sin(i * 2.4f), 0f, 0.004f * Mathf.Cos(i * 2.4f));
+            }
+        }
+    }
+
+    /// <summary>The coded hands this far through a refill (0-1); true while paint is running out of the pod.</summary>
+    private bool PoseCodedHands(float f)
+    {
+        if (_support is null || _podHand is null)
+        {
+            return false;
+        }
 
         // The support hand drops off the foregrip, down and to the left out of sight, and comes back.
         float off = Smooth(0f, 0.12f, f) * (1f - Smooth(0.88f, 1f, f));
@@ -237,23 +294,7 @@ public partial class ViewModel : Node3D
         float shake = Mathf.Sin(_time * 19f) * 0.003f * Smooth(0.85f, 1f, hold);
         _podHand.Position = _podTop + new Vector3(-0.12f, -0.32f, 0.12f) * (1f - hold) + new Vector3(shake, shake * 0.5f, 0f);
         _podHand.Basis = new Basis(Vector3.Back, Mathf.DegToRad(60f) * (1f - hold));
-
-        if (Visible)
-        {
-            PushPaint();
-        }
-
-        // While it pours, balls tumble out of the mouth into the loader.
-        bool pouring = hold > 0.97f;
-        for (int i = 0; i < _pouring.Length; i++)
-        {
-            _pouring[i].Visible = pouring;
-            if (pouring)
-            {
-                float t = (_time * 3.2f + i / (float)_pouring.Length) % 1f;
-                _pouring[i].Position = Mouth + Pour * (0.012f + 0.03f * t) + Vector3.Down * (0.05f * t * t) + new Vector3(0.004f * Mathf.Sin(i * 2.4f), 0f, 0.004f * Mathf.Cos(i * 2.4f));
-            }
-        }
+        return hold > 0.97f;
     }
 
     /// <summary>
@@ -321,7 +362,7 @@ public partial class ViewModel : Node3D
     /// </summary>
     public Vector3 ApparentMuzzle(Camera3D camera)
     {
-        Vector3 tipInCamera = Rest + Tilt * _muzzleTip;
+        Vector3 tipInCamera = Transform * _muzzleTip;
         float scale = Mathf.Tan(Mathf.DegToRad(camera.Fov) * 0.5f) / Mathf.Tan(Mathf.DegToRad(_viewFov) * 0.5f);
         var apparent = new Vector3(tipInCamera.X * scale, tipInCamera.Y * scale, tipInCamera.Z);
         return camera.GlobalTransform * apparent;
@@ -329,12 +370,14 @@ public partial class ViewModel : Node3D
 
     private static Vector3 FromRightUpForward(System.Numerics.Vector3 v) => new(v.X, v.Y, -v.Z);
 
-    /// <summary>Gives every surface of the generated model the view-model shader, with the model's own textures.</summary>
-    private void ToViewModel(Node root)
+    /// <summary>
+    /// Gives every surface of a model the view-model shader, with the model's own textures, and <paramref name="more"/> the
+    /// say on the rest of each material.
+    /// </summary>
+    private void ToViewModel(Node3D root, System.Action<MeshInstance3D, ShaderMaterial> more)
     {
-        foreach (Node node in root.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+        foreach (MeshInstance3D mesh in MarkerModel.Meshes(root))
         {
-            var mesh = (MeshInstance3D)node;
             mesh.Layers = RenderLayer;
             mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
             for (int i = 0; i < mesh.GetSurfaceOverrideMaterialCount(); i++)
@@ -360,10 +403,14 @@ public partial class ViewModel : Node3D
                 material.SetShaderParameter("metallic_channel", Channel(source.MetallicTextureChannel));
                 material.SetShaderParameter("use_normal_tex", source.NormalEnabled && source.NormalTexture is not null);
                 Texture("normal_tex", source.NormalTexture);
+                more(mesh, material);
                 mesh.SetSurfaceOverrideMaterial(i, material);
             }
         }
     }
+
+    /// <summary>One of your arms: its own pictures, your side's colour where the red of the second one says (as the players' are).</summary>
+    private void ToArms(Node3D arm) => ToViewModel(arm, (_, material) => material.SetShaderParameter("side_color", new Color(_side, 1f)));
 
     private static Vector4 Channel(BaseMaterial3D.TextureChannel channel) => channel switch
     {

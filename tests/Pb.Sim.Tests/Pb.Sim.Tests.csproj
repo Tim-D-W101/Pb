@@ -24,6 +24,8 @@
     <Compile Include="..\..\game\net\ServerDef.cs" Link="Game\ServerDef.cs" />
     <!-- The third-person view's sums (Phase 7): the aim through the crosshair and the stick by the camera. -->
     <Compile Include="..\..\game\player\ThirdPersonAim.cs" Link="Game\ThirdPersonAim.cs" />
+    <!-- How your marker moves in your hands in first person (Phase 8). -->
+    <Compile Include="..\..\game\player\MarkerMotion.cs" Link="Game\MarkerMotion.cs" />
     <Compile Include="..\..\game\core\RenderScaleGovernor.cs" Link="Game\RenderScaleGovernor.cs" />
     <!-- The speed test (Phase 8): its data, its way round, its fight's aims and its verdicts. -->
     <Compile Include="..\..\game\core\SpeedTestDef.cs" Link="Game\SpeedTestDef.cs" />

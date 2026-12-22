@@ -15,8 +15,8 @@ namespace Pb.Game.Player;
 /// </summary>
 public static partial class MoveClipBaker
 {
-    /// <summary>The clips that play once (a refill, a flinch); every other clip in the set loops.</summary>
-    private static readonly HashSet<string> OneShots = new(StringComparer.Ordinal) { "refill", "hit" };
+    /// <summary>The clips that play once (a refill, a flinch, a jump and its landing); every other clip in the set loops.</summary>
+    private static readonly HashSet<string> OneShots = new(StringComparer.Ordinal) { "refill", "hit", "air", "land" };
 
     private static readonly Dictionary<(string Set, string Model), AnimSet?> BakedSets = new();
 

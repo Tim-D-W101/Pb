@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buyuwds0jd5h6"
-path.s3tc="res://.godot/imported/opponent_b_Image_1.jpg-b603a4cb7f1c40b5f85655ccb38a51ea.s3tc.ctex"
-path.etc2="res://.godot/imported/opponent_b_Image_1.jpg-b603a4cb7f1c40b5f85655ccb38a51ea.etc2.ctex"
+uid="uid://b7k77827ow4yy"
+path.s3tc="res://.godot/imported/arms_normal.jpg-49d9207e9063483e58095596c36a5359.s3tc.ctex"
+path.etc2="res://.godot/imported/arms_normal.jpg-49d9207e9063483e58095596c36a5359.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "6327b5df1b131104a8189970294c581f"
-}
 
 [deps]
 
-source_file="res://art/models/opponent_b_Image_1.jpg"
-dest_files=["res://.godot/imported/opponent_b_Image_1.jpg-b603a4cb7f1c40b5f85655ccb38a51ea.s3tc.ctex", "res://.godot/imported/opponent_b_Image_1.jpg-b603a4cb7f1c40b5f85655ccb38a51ea.etc2.ctex"]
+source_file="res://art/models/arms_normal.jpg"
+dest_files=["res://.godot/imported/arms_normal.jpg-49d9207e9063483e58095596c36a5359.s3tc.ctex", "res://.godot/imported/arms_normal.jpg-49d9207e9063483e58095596c36a5359.etc2.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=2
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

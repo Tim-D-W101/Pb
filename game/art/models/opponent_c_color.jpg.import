@@ -2,26 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://s31qn86k5f8d"
-path.s3tc="res://.godot/imported/opponent_b_Image_0.jpg-06e44e46e65578a414315fa2c4891024.s3tc.ctex"
-path.etc2="res://.godot/imported/opponent_b_Image_0.jpg-06e44e46e65578a414315fa2c4891024.etc2.ctex"
+uid="uid://bhtntrt07sv04"
+path.bptc="res://.godot/imported/opponent_c_color.jpg-e2cd3493f9a3e34fc9cab57bddcfd956.bptc.ctex"
+path.astc="res://.godot/imported/opponent_c_color.jpg-e2cd3493f9a3e34fc9cab57bddcfd956.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "f3a19146666f921d3d31fb0ef9690be1"
-}
 
 [deps]
 
-source_file="res://art/models/opponent_b_Image_0.jpg"
-dest_files=["res://.godot/imported/opponent_b_Image_0.jpg-06e44e46e65578a414315fa2c4891024.s3tc.ctex", "res://.godot/imported/opponent_b_Image_0.jpg-06e44e46e65578a414315fa2c4891024.etc2.ctex"]
+source_file="res://art/models/opponent_c_color.jpg"
+dest_files=["res://.godot/imported/opponent_c_color.jpg-e2cd3493f9a3e34fc9cab57bddcfd956.bptc.ctex", "res://.godot/imported/opponent_c_color.jpg-e2cd3493f9a3e34fc9cab57bddcfd956.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

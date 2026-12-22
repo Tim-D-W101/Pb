@@ -169,10 +169,10 @@ column, and Start beside your record.*
 
 ## The voices (2026-10-07 and 08)
 
-All seven voice takes are in: Knox and Reid for the first character model, Brooks and Gideon for the stocky one, Petra
-and Maeve for the third, and Alistair as the referee (Higgsfield's Seed Audio, one take of each whole script; 25.7
+All seven voice takes are in: Knox and Reid for the first character model, Brooks and Gideon for the stocky one, two
+for the third (replaced in Phase 8 with men's, made from Brooks and Gideon), and Alistair as the referee (Higgsfield's Seed Audio, one take of each whole script; 25.7
 credits for the 250 lines). Bots call out in their own voices, from where they stand, and the referee calls the round:
-"Game on!", the time, "Hit! You're out.", the result. Five were made on 2026-10-07 and Gideon's and Maeve's on
+"Game on!", the time, "Hit! You're out.", the result. Five were made on 2026-10-07 and the other two on
 2026-10-08, as a day allows five generations.
 
 - **Every line listened to.** Each take was cut into its lines (the 39 callouts, or the referee's 16), and all 250 files

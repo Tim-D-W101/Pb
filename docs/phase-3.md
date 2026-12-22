@@ -235,8 +235,8 @@ cobwebs, run-off, birds, sunbeams through holes in the roof), which work on any 
   rings, wood knocks, gravel crunches as many small grains) with several variations so nothing repeats exactly.
 - **Positional 3D audio** with air absorption over distance (distant shots lose their crack), muffling through walls,
   and a reverb that follows where you are (dry outside, a long ring in the engine shed, close and boxy in a ward).
-- **Voices** from Higgsfield's text-to-speech: six voices (two per character model: two male voices for each of the
-  first two models, two female for the third), about 35 lines each, plus a referee for "Game on!", the time
+- **Voices** from Higgsfield's text-to-speech: six voices (two per character model, all men: the third model's
+  pair was made from the second's in Phase 8), about 35 lines each, plus a referee for "Game on!", the time
   warnings and "Game over!". Each line is imported with its provenance like the art, and a missing line falls back
   to its subtitle.
 
@@ -480,7 +480,7 @@ wing's through a passage on every floor. The lift shaft is open down through eve
 reaches the ground floor). The north wing's east end has fallen in: the ground floor there is a ruin open to the sky,
 entered through a breach in its end wall; the first floor breaks off at x 46, the top floor at x 42.5 and the roof at
 x 40. The wards over the courtyard keep their beds against the corridor walls, so the windows are clear for the two
-Marksmen (the women's ward and the sun ward, both on the top floor); Flankers start in the three stairwells. Curtains
+Marksmen (the upper ward and the sun ward, both on the top floor); Flankers start in the three stairwells. Curtains
 round the beds hide you and stop a ball, but you walk straight through them (and your legs show under them); paint
 flies under the beds and benches. In the courtyard, wild hedges are walls 1.1 m high. Tiers: Easy 12 min, 2 pods;
 Normal 11 min, 1 pod; Hard 9 min, 1 pod (bots carry 2, 2 and 3). `HospitalTests` checks the floors and stairs, the
@@ -505,13 +505,13 @@ boxes until M3.10 gave them a clipped hedge's photo (2026-10-08).
   `assets.jsonc` (provenance, like the art); each bot gets a voice of its model; callouts play from the caller with
   the subtitle; new callouts for flanking, pushing, a teammate out, the case and the room; the referee's lines.
   *Five of the seven takes were recorded on 2026-10-07 (Knox and Reid for the first model, Brooks for the second,
-  Petra for the third, and Alistair as the referee: 17.9 credits), and Gideon's and Maeve's on 2026-10-08 (7.8), as the
+  one for the third, and Alistair as the referee: 17.9 credits), and Gideon's and another for the third on 2026-10-08 (7.8), as the
   first day's five were used (the sixth was refused for the limit, which the refusal says belongs to the account's
   grace period): 250 lines in all, 25.7 credits. Higgsfield had refused the first take on 2026-10-05 and 2026-10-06, the days' five having
   gone on art. Every line was listened to with a speech recogniser (`tools/art/voice-check.py`): two had more in them
   than their script (Knox says "Where'd they go?" twice, and Reid "Man down." again before "They got one of us!"),
-  imported again keeping just the one part (`--keep-first`, `--keep-last`); Gideon's and Maeve's say every line as
-  written.*
+  imported again keeping just the one part (`--keep-first`, `--keep-last`); the second day's two say every line as
+  written. (The third model's two were replaced in Phase 8 with men's, `tools/art/voice-shift.py`.)*
 - [x] Everything off with `--no-art` falls back to subtitles, and CI runs without audio as now.
 
 As built: every sound is synthesised when the game starts (`game/audio/SoundBank.cs`), 87 of them in 225 variations

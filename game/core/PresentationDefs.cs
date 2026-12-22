@@ -516,10 +516,23 @@ public sealed class MarkerModelDef : IValidatable
 
     public float[] Foregrip_m { get; set; } = System.Array.Empty<float>();
 
-    /// <summary>Where an opponent's wrists go: the trigger hand behind the pistol grip, the other under the foregrip.</summary>
-    public float[] TriggerWrist_m { get; set; } = System.Array.Empty<float>();
+    /// <summary>What an opponent's hands are closed round: the middle of the pistol grip and of the foregrip where they hold them...</summary>
+    public float[] TriggerHold_m { get; set; } = System.Array.Empty<float>();
 
-    public float[] SupportWrist_m { get; set; } = System.Array.Empty<float>();
+    public float[] SupportHold_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>... and which way each runs, towards the thumb.</summary>
+    public float[] TriggerHoldUp { get; set; } = System.Array.Empty<float>();
+
+    public float[] SupportHoldUp { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Everything on the model higher than this is the loader (m); its shell takes this much of the side's colour (0-1).</summary>
+    public float LoaderFrom_m { get; set; }
+
+    public float LoaderColor { get; set; }
+
+    /// <summary>In first person only a band round it is, from and to this far above its bottom (m).</summary>
+    public float[] ViewBand_m { get; set; } = System.Array.Empty<float>();
 
     /// <summary>On opponents the barrel runs this far above the middle of the marker's hitbox, out to its front.</summary>
     public float MuzzleAbove_m { get; set; }
@@ -532,8 +545,17 @@ public sealed class MarkerModelDef : IValidatable
         v.Vector(nameof(Muzzle_m), Muzzle_m);
         v.Vector(nameof(PistolGrip_m), PistolGrip_m);
         v.Vector(nameof(Foregrip_m), Foregrip_m);
-        v.Vector(nameof(TriggerWrist_m), TriggerWrist_m);
-        v.Vector(nameof(SupportWrist_m), SupportWrist_m);
+        v.Vector(nameof(TriggerHold_m), TriggerHold_m);
+        v.Vector(nameof(SupportHold_m), SupportHold_m);
+        v.Vector(nameof(TriggerHoldUp), TriggerHoldUp);
+        v.Vector(nameof(SupportHoldUp), SupportHoldUp);
+        v.InRange(nameof(LoaderFrom_m), LoaderFrom_m, -1, 1);
+        v.InRange(nameof(LoaderColor), LoaderColor, 0, 1);
+        if (ViewBand_m.Length != 2 || ViewBand_m[0] > ViewBand_m[1])
+        {
+            v.Error(nameof(ViewBand_m), "two heights above the loader's bottom, the lower first");
+        }
+
         v.InRange(nameof(MuzzleAbove_m), MuzzleAbove_m, -0.3, 0.3);
         v.InRange(nameof(ViewScale), ViewScale, 0.2, 3);
     }
@@ -553,11 +575,20 @@ public sealed class ViewModelDef : IValidatable
     /// <summary>Barrel tip relative to the marker root: [right, up, forward] (m).</summary>
     public float[] MuzzleTip_m { get; set; } = System.Array.Empty<float>();
 
-    public float KickBack_m { get; set; }
+    /// <summary>How it moves in your hands (<see cref="Player.MarkerMotion"/>), and how a refill goes.</summary>
+    public ViewModelMotionDef Motion { get; set; } = new();
 
-    public float KickRecover_s { get; set; }
+    public ViewModelRefillDef Refill { get; set; } = new();
 
-    /// <summary>The colours of your gloves and sleeves.</summary>
+    /// <summary>Your arms: a model with a "trigger" and a "support" arm, each closed round what it holds.</summary>
+    public string Arms { get; set; } = "";
+
+    /// <summary>Which way each hand runs from its wrist: [right, up, forward].</summary>
+    public float[] TriggerAlong { get; set; } = System.Array.Empty<float>();
+
+    public float[] SupportAlong { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>The colours of the coded gloves and sleeves, for when the arms' art is missing.</summary>
     public string GloveColor { get; set; } = "";
 
     public string SleeveColor { get; set; } = "";
@@ -576,8 +607,127 @@ public sealed class ViewModelDef : IValidatable
         v.Vector(nameof(Offset_m), Offset_m);
         v.Vector(nameof(Rotation_deg), Rotation_deg);
         v.Vector(nameof(MuzzleTip_m), MuzzleTip_m);
+        v.Vector(nameof(TriggerAlong), TriggerAlong);
+        v.Vector(nameof(SupportAlong), SupportAlong);
+        Motion.Validate(v.Scope(nameof(Motion)));
+        Refill.Validate(v.Scope(nameof(Refill)));
+    }
+}
+
+/// <summary>How your marker moves in your hands in first person; <see cref="Player.MarkerMotion.Rules"/> says what each does.</summary>
+public sealed class ViewModelMotionDef : IValidatable
+{
+    public float Trail_s { get; set; }
+
+    public float TrailMost_deg { get; set; }
+
+    public float TrailSettle_s { get; set; }
+
+    public float TrailShift_mpdeg { get; set; }
+
+    public float Step_m { get; set; }
+
+    public float StepFull_mps { get; set; }
+
+    public float BobSide_m { get; set; }
+
+    public float BobUp_m { get; set; }
+
+    public float BobRoll_deg { get; set; }
+
+    public float Float_mpmps { get; set; }
+
+    public float FloatMost_m { get; set; }
+
+    public float Dip_m { get; set; }
+
+    public float DipFull_mps { get; set; }
+
+    public float Settle_s { get; set; }
+
+    public float KickBack_m { get; set; }
+
+    public float KickUp_deg { get; set; }
+
+    public float KickRoll_deg { get; set; }
+
+    public float KickRecover_s { get; set; }
+
+    public Player.MarkerMotion.Rules Rules => new(Trail_s, TrailMost_deg, TrailSettle_s, TrailShift_mpdeg, Step_m, StepFull_mps, BobSide_m, BobUp_m,
+        BobRoll_deg, Float_mpmps, FloatMost_m, Dip_m, DipFull_mps, Settle_s, KickBack_m, KickUp_deg, KickRoll_deg, KickRecover_s);
+
+    public void Validate(Validator v)
+    {
+        // Small on purpose: it's a marker held in both hands, and it mustn't draw the eye off the crosshair.
+        v.InRange(nameof(Trail_s), Trail_s, 0, 0.2);
+        v.InRange(nameof(TrailMost_deg), TrailMost_deg, 0, 10);
+        v.InRange(nameof(TrailSettle_s), TrailSettle_s, 0.01, 1);
+        v.InRange(nameof(TrailShift_mpdeg), TrailShift_mpdeg, 0, 0.02);
+        v.InRange(nameof(Step_m), Step_m, 0.2, 5);
+        v.InRange(nameof(StepFull_mps), StepFull_mps, 0.5, 20);
+        v.InRange(nameof(BobSide_m), BobSide_m, 0, 0.05);
+        v.InRange(nameof(BobUp_m), BobUp_m, 0, 0.05);
+        v.InRange(nameof(BobRoll_deg), BobRoll_deg, 0, 10);
+        v.InRange(nameof(Float_mpmps), Float_mpmps, 0, 0.05);
+        v.InRange(nameof(FloatMost_m), FloatMost_m, 0, 0.1);
+        v.InRange(nameof(Dip_m), Dip_m, 0, 0.15);
+        v.InRange(nameof(DipFull_mps), DipFull_mps, 0.5, 20);
+        v.InRange(nameof(Settle_s), Settle_s, 0.01, 1);
         v.InRange(nameof(KickBack_m), KickBack_m, 0, 0.2);
+        v.InRange(nameof(KickUp_deg), KickUp_deg, 0, 10);
+        v.InRange(nameof(KickRoll_deg), KickRoll_deg, 0, 10);
         v.InRange(nameof(KickRecover_s), KickRecover_s, 0.01, 2);
+    }
+}
+
+/// <summary>A refill in first person: the marker comes down and rolls the loader towards you, and your support hand fetches a pod and tips it in.</summary>
+public sealed class ViewModelRefillDef : IValidatable
+{
+    /// <summary>How far the marker is turned [nose up, nose left, rolled left] (deg) and moved [right, up, forward] (m) meanwhile.</summary>
+    public float[] Cant_deg { get; set; } = System.Array.Empty<float>();
+
+    public float[] Shift_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Where the pod's mouth is as it pours (on the marker's model, as imported), and which way the pod points [right, up, forward].</summary>
+    public float[] Mouth_m { get; set; } = System.Array.Empty<float>();
+
+    public float[] Pour { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Which way the hand runs from its wrist as it pours [right, up, forward].</summary>
+    public float[] Along { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>How far the pod's mouth is past the middle of the hand (m).</summary>
+    public float PodAbove_m { get; set; }
+
+    /// <summary>Where the hand goes for a pod, from the foregrip and from the loader alike [right, up, forward] (m), turning this far on the way (deg).</summary>
+    public float[] Away_m { get; set; } = System.Array.Empty<float>();
+
+    public float AwayTurn_deg { get; set; }
+
+    /// <summary>Of the whole refill (0-1): the hand's out of view by <see cref="Gone"/>, pouring from <see cref="Pouring"/> to <see cref="Poured"/>.</summary>
+    public float Gone { get; set; }
+
+    public float Pouring { get; set; }
+
+    public float Poured { get; set; }
+
+    /// <summary>How far the pod's shaken as it pours (m).</summary>
+    public float Shake_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.Vector(nameof(Cant_deg), Cant_deg);
+        v.Vector(nameof(Shift_m), Shift_m);
+        v.Vector(nameof(Mouth_m), Mouth_m);
+        v.Vector(nameof(Pour), Pour);
+        v.Vector(nameof(Along), Along);
+        v.Vector(nameof(Away_m), Away_m);
+        v.InRange(nameof(AwayTurn_deg), AwayTurn_deg, -90, 90);
+        v.InRange(nameof(PodAbove_m), PodAbove_m, 0, 0.3);
+        v.InRange(nameof(Gone), Gone, 0.02, 0.3);
+        v.InRange(nameof(Pouring), Pouring, Gone + 0.02, 0.6);
+        v.InRange(nameof(Poured), Poured, Pouring + 0.02, 0.98 - Gone);
+        v.InRange(nameof(Shake_m), Shake_m, 0, 0.05);
     }
 }
 
@@ -2262,14 +2412,8 @@ public sealed class CharactersDef : IValidatable
 
     public float ArmbandGap_m { get; set; }
 
-    /// <summary>A dark gaiter over the generated neck, which is a thin pale strip between the mask and the collar: its radius where the neck can't be measured, the room it leaves outside the mesh, its length, and its colour.</summary>
-    public float GaiterRadius_m { get; set; }
-
-    public float GaiterGap_m { get; set; }
-
-    public float GaiterLength_m { get; set; }
-
-    public string GaiterColor { get; set; } = "#241f1c";
+    /// <summary>How much of the side's colour in the clothes is given off as light as well (0: none), so a side can be told in deep shade.</summary>
+    public float TeamGlow { get; set; }
 
     /// <summary>How far a ball hitting a body at full speed turns its upper body away (degrees; slower balls less).</summary>
     public float Flinch_deg { get; set; }
@@ -2348,6 +2492,15 @@ public sealed class CharactersDef : IValidatable
 
     public float GripDrop_m { get; set; }
 
+    /// <summary>Where what a closed hand holds lies, from the wrist: out of the palm, and along the hand (m).</summary>
+    public float[] GripInHand_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>The furthest a shoulder comes forward for a hand that can't reach its grip (degrees).</summary>
+    public float ReachOut_deg { get; set; }
+
+    /// <summary>Where the crouch takes the hips lower than the clips do, it takes over from them over this much either side (m).</summary>
+    public float CrouchEase_m { get; set; }
+
     /// <summary>
     /// How the body moves: "animated" plays the animation set (<see cref="AnimSet"/>, Phase 5), "steps" plants each foot in
     /// the world as it walks (<see cref="Steps"/>), "clips" plays the old movement clips.
@@ -2391,13 +2544,7 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(ArmbandRadius_m), ArmbandRadius_m, 0.01, 0.3);
         v.InRange(nameof(ArmbandWidth_m), ArmbandWidth_m, 0.01, 0.5);
         v.InRange(nameof(ArmbandGap_m), ArmbandGap_m, 0, 0.05);
-        v.InRange(nameof(GaiterRadius_m), GaiterRadius_m, 0.03, 0.14);
-        v.InRange(nameof(GaiterGap_m), GaiterGap_m, 0, 0.03);
-        v.InRange(nameof(GaiterLength_m), GaiterLength_m, 0.02, 0.12);
-        if (!Godot.Color.HtmlIsValid(GaiterColor))
-        {
-            v.Error(nameof(GaiterColor), $"'{GaiterColor}' is not a valid colour");
-        }
+        v.InRange(nameof(TeamGlow), TeamGlow, 0, 1);
         v.InRange(nameof(Flinch_deg), Flinch_deg, 0, 30);
         v.InRange(nameof(Breath_deg), Breath_deg, 0, 5);
         v.InRange(nameof(BreathRest_hz), BreathRest_hz, 0.05, 2);
@@ -2435,6 +2582,13 @@ public sealed class CharactersDef : IValidatable
         v.InRange(nameof(TriggerGrip), TriggerGrip, 0, 1);
         v.InRange(nameof(SupportGrip), SupportGrip, 0, 1);
         v.InRange(nameof(GripDrop_m), GripDrop_m, -0.3, 0.3);
+        if (GripInHand_m.Length != 2)
+        {
+            v.Error(nameof(GripInHand_m), "two distances: out of the palm, and along the hand");
+        }
+
+        v.InRange(nameof(ReachOut_deg), ReachOut_deg, 0, 45);
+        v.InRange(nameof(CrouchEase_m), CrouchEase_m, 0.001, 0.2);
         v.InRange(nameof(ClipBlend_s), ClipBlend_s, 0.02, 2);
         v.InRange(nameof(MaxLegYaw_deg), MaxLegYaw_deg, 0, 90);
     }
@@ -2503,8 +2657,26 @@ public sealed class AnimBlendDef : IValidatable
 
     public float Out_ps2 { get; set; } = 40f;
 
+    /// <summary>The jump's legs coming in and going out.</summary>
+    public float Air_ps2 { get; set; } = 110f;
+
+    /// <summary>Off the ground for this long (s) is a jump or a drop, not a step down...</summary>
+    public float AirAfter_s { get; set; } = 0.09f;
+
+    /// <summary>... its start and its end are the body rising and falling this fast (m/s) ...</summary>
+    public float AirFull_mps { get; set; } = 3.2f;
+
+    /// <summary>... and landing this fast (m/s) the knees give all the landing clip's way.</summary>
+    public float LandFull_mps { get; set; } = 4f;
+
+    /// <summary>Going down into a slide and out of it.</summary>
+    public float Slide_ps2 { get; set; } = 24f;
+
     public void Validate(Validator v)
     {
+        v.InRange(nameof(AirAfter_s), AirAfter_s, 0, 1);
+        v.InRange(nameof(AirFull_mps), AirFull_mps, 0.5, 20);
+        v.InRange(nameof(LandFull_mps), LandFull_mps, 0.5, 20);
         v.InRange(nameof(MovingFrom), MovingFrom, 0, 1);
         v.InRange(nameof(MovingBy), MovingBy, 0.05, 2);
         v.InRange(nameof(LastStep), LastStep, 0, 1);
@@ -2517,6 +2689,7 @@ public sealed class AnimBlendDef : IValidatable
                  {
                      (nameof(Moving_ps2), Moving_ps2), (nameof(Direction_ps2), Direction_ps2), (nameof(Crouch_ps2), Crouch_ps2),
                      (nameof(Lean_ps2), Lean_ps2), (nameof(Sprint_ps2), Sprint_ps2), (nameof(Refill_ps2), Refill_ps2), (nameof(Out_ps2), Out_ps2),
+                     (nameof(Air_ps2), Air_ps2), (nameof(Slide_ps2), Slide_ps2),
                  })
         {
             v.InRange(name, value, 1, 10000);
