@@ -138,10 +138,10 @@
     }
   ],
   "floors": [
-    { "elevation_m": 3.2, "rect_m": [0, 0, 26, 12], "holes_m": [[20.6, 0.15, 25.1, 1.55], [2.5, 8.5, 4.5, 10.5]] }
+    { "elevation_m": 3.2, "rect_m": [0, 0, 26, 12], "holes_m": [[20.6, 0.15, 25.1, 1.55], [2.5, 8.5, 4.5, 10.5]], "ceilingMaterial": "plaster_peeling" }
   ],
   "roof": {
-    "rect_m": [-0.2, -0.2, 26.2, 12.2], "material": "roof_felt", "ceilingMaterial": "concrete_floor",
+    "rect_m": [-0.2, -0.2, 26.2, 12.2], "material": "roof_felt", "ceilingMaterial": "plaster_peeling",
     "parapet_m": 0.8, "parapetMaterial": "brick_red"
   },
   "stairs": [

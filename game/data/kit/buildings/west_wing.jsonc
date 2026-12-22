@@ -51,8 +51,8 @@
     { "storey": 2, "baseElevation_m": 6.8, "height_m": 1, "style": "railing", "points_m": [[3.8, 39], [3.8, 35.35], [5.35, 35.35]], "thickness_m": 0.05, "material": "steel_painted" }
   ],
   "floors": [
-    { "elevation_m": 3.4, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino" },
-    { "elevation_m": 6.8, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39]], "material": "lino" }
+    { "elevation_m": 3.4, "rect_m": [0, 0, 14, 40], "holes_m": [[0.15, 35.4, 1.95, 39.85]], "material": "lino", "ceilingMaterial": "paint_cream" },
+    { "elevation_m": 6.8, "rect_m": [0, 0, 14, 40], "holes_m": [[3.85, 35.4, 5.35, 39]], "material": "lino", "ceilingMaterial": "paint_cream" }
   ],
   "roof": { "rect_m": [-0.2, -0.2, 14.2, 40.2], "material": "roof_felt", "ceilingMaterial": "paint_cream", "parapet_m": 0.6, "parapetMaterial": "render_cream" },
   "stairs": [
