@@ -397,7 +397,7 @@
     },
     {
       "id": "medical_trolley", "displayName": "Trolley", "shape": "medical_trolley", "cover": false,
-      "colliders": [ { "shape": "box", "center_m": [0, 0.48, 0], "size_m": [0.6, 0.96, 0.45], "material": "steel_galvanised" } ]
+      "colliders": [ { "shape": "box", "center_m": [0, 0.48, 0], "size_m": [0.6, 0.96, 0.45], "material": "steel_stainless" } ]
     },
     {
       "id": "wheelchair", "displayName": "Wheelchair", "shape": "wheelchair", "cover": false,
@@ -417,7 +417,7 @@
       "id": "operating_table", "displayName": "Operating table", "shape": "operating_table", "cover": false,
       "colliders": [
         { "shape": "box", "center_m": [0, 0.88, 0], "size_m": [0.6, 0.12, 2.0], "material": "steel_painted" },
-        { "shape": "box", "center_m": [0, 0.41, 0], "size_m": [0.35, 0.82, 0.6], "material": "steel_galvanised" },
+        { "shape": "box", "center_m": [0, 0.41, 0], "size_m": [0.35, 0.82, 0.6], "material": "steel_stainless" },
         { "shape": "cylinder", "center_m": [0, 2.3, 0], "radius_m": 0.45, "height_m": 0.2, "material": "enamel_white" }
       ]
     },

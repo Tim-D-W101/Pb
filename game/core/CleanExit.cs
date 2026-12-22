@@ -28,6 +28,11 @@ public static class CleanExit
         }
 
         _quitting = true;
+        if (RenderInfo.MemoryLine() is { } memory)
+        {
+            GD.Print(memory);
+        }
+
         if (BeforeQuit is { } before)
         {
             BeforeQuit = null;

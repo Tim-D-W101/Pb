@@ -15,7 +15,7 @@ public static partial class PropShapes
     private static void HospitalBed(Ctx c)
     {
         Vector3 mattress = c.Center(0), size = c.Size(0);
-        int cloth = c.Default, frame = c.Mat("steel_painted"), chrome = c.Mat("steel_galvanised"), rubber = c.Mat("rubber_plain");
+        int cloth = c.Default, frame = c.Mat("steel_painted"), chrome = c.Mat("steel_stainless"), rubber = c.Mat("rubber_plain");
         int sheet = c.Mat("nylon"), panel = c.Mat("wood_laminate");
         float bottom = mattress.Y - size.Y * 0.5f, hx = size.X * 0.5f, hz = size.Z * 0.5f;
         c.M.Pillow(cloth, mattress, size, Basis.Identity, 8f, 6, 14);
@@ -64,7 +64,7 @@ public static partial class PropShapes
     private static void CurtainScreen(Ctx c)
     {
         Vector3 center = c.Center(), size = c.Size();
-        int cloth = c.Default, rail = c.Mat("steel_galvanised");
+        int cloth = c.Default, rail = c.Mat("steel_stainless");
         float top = center.Y + size.Y * 0.5f, bottom = center.Y - size.Y * 0.5f, half = size.X * 0.5f;
         c.M.Rod(rail, new Vector3(center.X - half - 0.1f, top + 0.08f, center.Z), new Vector3(center.X + half + 0.1f, top + 0.08f, center.Z), 0.015f, 6);
         c.M.Draped(cloth, new Vector3(center.X - half, top + 0.02f, center.Z), Vector3.Right, Vector3.Back, size.X, size.Y + 0.02f, 0.17f, 0.034f, c.Rng);
@@ -79,7 +79,7 @@ public static partial class PropShapes
     private static void LockerBank(Ctx c)
     {
         Vector3 center = c.Center(), size = c.Size();
-        int steel = c.Default, dark = c.Mat("plastic_black"), chrome = c.Mat("steel_galvanised"), white = c.Mat("enamel_white"), door = c.Mat("steel_blue");
+        int steel = c.Default, dark = c.Mat("plastic_black"), chrome = c.Mat("steel_stainless"), white = c.Mat("enamel_white"), door = c.Mat("steel_blue");
         float bottom = center.Y - size.Y * 0.5f, front = center.Z - size.Z * 0.5f;
         c.M.Bevelled(steel, center + new Vector3(0f, 0.05f, 0.02f), size - new Vector3(0f, 0.1f, 0.04f), 0.008f, 0.7f);
         const int doors = 4;
@@ -153,7 +153,7 @@ public static partial class PropShapes
     private static void Wheelchair(Ctx c)
     {
         Vector3 center = c.Center(), size = c.Size();
-        int frame = c.Default, rubber = c.Mat("tyre_rubber"), chrome = c.Mat("steel_galvanised"), cloth = c.Mat("plastic_black");
+        int frame = c.Default, rubber = c.Mat("tyre_rubber"), chrome = c.Mat("steel_stainless"), cloth = c.Mat("plastic_black");
         float hx = size.X * 0.5f, hz = size.Z * 0.5f;
         Basis axle = new Basis(Vector3.Back, -Mathf.Pi / 2f);
         foreach (float sx in new[] { -1f, 1f })
@@ -219,7 +219,7 @@ public static partial class PropShapes
     /// <summary>The operating table: a padded top on its pedestal and base, and the round theatre lamp on its arm above.</summary>
     private static void OperatingTable(Ctx c)
     {
-        int steel = c.Default, chrome = c.Mat("steel_galvanised"), pad = c.Mat("plastic_black"), enamel = c.Mat("enamel_white");
+        int steel = c.Default, chrome = c.Mat("steel_stainless"), pad = c.Mat("plastic_black"), enamel = c.Mat("enamel_white");
         Vector3 top = c.Center(0), topSize = c.Size(0);
         c.M.Bevelled(steel, top, topSize, 0.01f, 0.6f);
         c.M.Pillow(pad, top + new Vector3(0f, topSize.Y * 0.5f + 0.03f, 0f), new Vector3(topSize.X - 0.04f, 0.06f, topSize.Z - 0.06f), Basis.Identity, 8f, 4, 12);
