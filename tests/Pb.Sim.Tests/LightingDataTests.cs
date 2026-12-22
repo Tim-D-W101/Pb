@@ -57,6 +57,17 @@ public class LightingDataTests
     public void The_darkest_room_is_still_light_enough_to_see_across(string place) =>
         Assert.InRange(At(place, "rooms", "least").GetSingle(), 0.25f, 2f);
 
+    [Fact]
+    public void Rooms_with_extra_light_exist()
+    {
+        string[] rooms = TestData.Data.Levels.Values.SelectMany(l => l.Areas)
+            .Where(a => a.Indoor).Select(a => a.Name).Distinct().ToArray();
+        IEnumerable<string> named = Root.GetProperty("lightingByPlace").EnumerateObject().Select(p => p.Value).Append(Base)
+            .Where(l => l.TryGetProperty("rooms", out JsonElement r) && r.TryGetProperty("extra", out _))
+            .SelectMany(l => l.GetProperty("rooms").GetProperty("extra").EnumerateObject()).Select(e => e.Name);
+        Assert.Empty(named.Except(rooms));
+    }
+
     private static JsonElement Changes(string place) => Root.GetProperty("lightingByPlace").GetProperty(place);
 
     /// <summary>A value of a place's light: its own if it changes it, else the base's.</summary>
@@ -81,7 +92,8 @@ public class LightingDataTests
         {
             Assert.True(whole.TryGetProperty(change.Name, out JsonElement same), $"lighting has no '{change.Name}' ({where})");
             Assert.Equal(same.ValueKind, change.Value.ValueKind);
-            if (same.ValueKind == JsonValueKind.Object)
+            // (The rooms with more light than the rest go by their names: Rooms_with_extra_light_exist checks those.)
+            if (same.ValueKind == JsonValueKind.Object && change.Name != "extra")
             {
                 OnlyKnown(change.Value, same, $"{where}.{change.Name}");
             }

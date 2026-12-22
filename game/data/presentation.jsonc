@@ -439,10 +439,14 @@
     "ambientEnergy": 0.95,
     "ambientColor": "#fff1e0",
     "ambientSkyShare": 0.2,
+    // On a phone the Compatibility renderer adds the sun to the shade after both have been made into the picture's
+    // colours, so ground in the sun came out white: the share of each used there, which brings it back to about what a
+    // computer shows. (Rooms, with no sun to add, are the same on both.)
+    "onPhone": { "sun": 0.18, "shade": 0.75 },
     // The haze far off: nothing nearer than from_m, thickening to `most` at to_m (slower at first the higher `curve`
     // is). The ground's far edge goes into it, so the sky below the horizon is its colour too. skyShare is how much of
     // it is the sky's colour in that direction instead.
-    "haze": { "color": "#c4d6e4", "from_m": 60, "to_m": 1400, "curve": 0.7, "most": 0.95, "skyShare": 0.3 },
+    "haze": { "color": "#c4d6e4", "from_m": 100, "to_m": 1500, "curve": 1.0, "most": 0.95, "skyShare": 0.3 },
     // How the light becomes the picture's colours: the curve (linear, reinhard, filmic, aces, agx), the brightness that
     // reads as pure white, the exposure, and the strength of the colours and the contrast after it (1 = as they come).
     "tone": { "curve": "aces", "white": 6.0, "exposure": 1.05, "saturation": 1.04, "contrast": 1.0 },
@@ -451,14 +455,18 @@
     "glow": { "intensity": 0.35, "bloom": 0.02, "threshold": 1.2 },
     // Rooms (each indoor area of a building): the colour of the light in them, how bright the darkest is, and how much a
     // fully lit one has on top (the kit's area "light", which also says how well bots see in it, so it isn't changed for
-    // looks); how much their surfaces mirror them; and how far a room's light blends out through its doors.
-    "rooms": { "color": "#fff1de", "least": 0.7, "perLight": 0.45, "reflections": 0.6, "blend_m": 1.0 },
+    // looks), and what a few with dark walls have besides (extra, by the area's name); how much their surfaces mirror them;
+    // and how far outside a room its light fades out through the doors and windows.
+    "rooms": {
+      "color": "#fff1de", "least": 0.75, "perLight": 0.45, "extra": { "the boiler house": 0.6, "engine shed": 0.35, "the gantry": 0.35 },
+      "reflections": 0.6, "blend_m": 0.3
+    },
     // The clouds drifting over (looks only): the height of their undersides, the size of the noise's tile across them
     // (bigger makes bigger clouds), the wind moving them ([x, z] m/s: +x east, +z south), how opaque the thickest is,
     // their sunlit and shaded colours and how much brighter than white the sunlit is, how tall they stand, how puffy
-    // their edges are (0-1), and the seed of their shapes. Behind them a thin, still, high layer painted on the sky: how strongly it shows, how much of the sky it
-    // covers (the same everywhere: painting it takes a moment, so one is kept), and the degrees above the horizon it
-    // fades out between (overhead it pinched into streaks).
+    // their edges are (0-1), and the seed of their shapes. Behind them a thin, still, high layer painted on the sky: how
+    // strongly it shows, how much of the sky it covers (the same everywhere: painting it takes a moment, so one is kept),
+    // and the degrees above the horizon it fades out between (overhead it pinched into streaks).
     "clouds": {
       "height_m": 1100,
       "tile_m": 5600,
@@ -466,7 +474,7 @@
       "opacity": 1.0,
       "litColor": "#ffffff",
       "shadeColor": "#7f92ad",
-      "brightness": 1.7,
+      "brightness": 1.5,
       "tall_m": 420,
       "puff": 0.75,
       "seed": 31,
@@ -489,10 +497,10 @@
     },
     // Fresh morning sun through the leaves, a little mist far off, green coming back up off the grass.
     "thornwick_woods": {
-      "sunElevation_deg": 34, "sunAzimuth_deg": 118, "sunColor": "#ffeac2", "sunEnergy": 2.5,
+      "sunElevation_deg": 34, "sunAzimuth_deg": 118, "sunColor": "#ffeac2", "sunEnergy": 2.15,
       "skyHorizonColor": "#cfe4ec", "groundColor": "#667046", "cloudCover": 0.4,
-      "ambientEnergy": 1.05, "ambientColor": "#fbf5e2",
-      "haze": { "color": "#d0e0e2", "from_m": 50, "to_m": 1300 }
+      "ambientEnergy": 0.9, "ambientColor": "#fbf5e2",
+      "haze": { "color": "#d0e0e2", "from_m": 80, "to_m": 1400 }
     },
     // Bright midday, big white clouds.
     "rail_yard": {
@@ -502,7 +510,9 @@
     // Crisp and clear: a deep blue sky, few clouds, the sun nearly white.
     "cold_store": {
       "sunElevation_deg": 38, "sunAzimuth_deg": 215, "sunColor": "#fff1dc", "sunEnergy": 2.5,
-      "skyTopColor": "#2d6ab6", "skyHorizonColor": "#c2def4", "cloudCover": 0.34, "ambientColor": "#fdf6ee"
+      "skyTopColor": "#2d6ab6", "skyHorizonColor": "#c2def4", "cloudCover": 0.34, "ambientColor": "#fdf6ee",
+      // Its white rooms need less light than brick ones.
+      "rooms": { "least": 0.55 }
     },
     // Soft and golden, the sun lower.
     "hospital_wing": {
@@ -518,7 +528,9 @@
       "groundColor": "#667046"
     },
     // The sun over your shoulder, on the targets.
-    "training_ground": { "sunElevation_deg": 44, "sunAzimuth_deg": 150, "sunColor": "#fff0d4", "groundColor": "#6a6a48" },
+    "training_ground": {
+      "sunElevation_deg": 44, "sunAzimuth_deg": 150, "sunColor": "#fff0d4", "sunEnergy": 1.95, "ambientEnergy": 0.82, "groundColor": "#6a6a48"
+    },
     // Behind the menus, over the light of whichever level is shown there: nothing of its own so far.
     "menu": {}
   },
@@ -840,8 +852,10 @@
   // spread_m; seeded by the level id. A card is placed only where it lies flat on what it hit. Drawn
   // in one draw call; presentation only.
   // Behind the main menu: this level, seen from a camera drifting from one point to the other and
-  // back over period_s (vertical fov_deg), with the menu's wash darkest (shade) on the left where the
-  // panels sit. Built at the saved graphics preset; nothing moves in it but the camera and the weeds.
+  // back over period_s (vertical fov_deg), under a wash (0-1) that's darkest on the left where the panels sit
+  // (shade), and thins to shadeRight on the title screen, so the place shows as bright as it is in play, or to
+  // shadeScreens behind the others, whose words run all the way across. Built at the saved graphics preset;
+  // nothing moves in it but the camera and the weeds.
   "menuBackdrop": {
     // A drift for each area: the menu shows the area you played last, if it has one here (else the first).
     "shots": [
@@ -855,7 +869,7 @@
     ],
     "period_s": 80,
     "fov_deg": 55,
-    "shade": 0.82
+    "shade": 0.72, "shadeRight": 0.04, "shadeScreens": 0.66
   },
 
   // The training ground (the Phase 1 range, scenes/Range.tscn), dressed with the level kit

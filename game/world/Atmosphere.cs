@@ -13,13 +13,17 @@ public static class Atmosphere
     private static ImageTexture? _highLayer;
     private static (float Cover, float From, float To, int Seed) _highLayerKey;
 
+    /// <summary>Whether this is drawn as a phone draws it (Godot's Compatibility renderer).</summary>
+    private static bool OnPhone => RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+
     public static void ApplyLighting(WorldEnvironment world, DirectionalLight3D sun, LightingDef l)
     {
         Environment env = world.Environment ??= new Environment();
 
+        bool phone = OnPhone;
         sun.Basis = Basis.LookingAt(-ToSun(l), Vector3.Up);
         sun.LightColor = Color.FromHtml(l.SunColor);
-        sun.LightEnergy = l.SunEnergy;
+        sun.LightEnergy = l.SunEnergy * (phone ? l.OnPhone.Sun : 1f);
         sun.ShadowEnabled = true;
         sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits;
         sun.ShadowBlur = l.SunShadowBlur;
@@ -39,7 +43,7 @@ public static class Atmosphere
         env.AmbientLightSource = Environment.AmbientSource.Sky;
         env.AmbientLightColor = Color.FromHtml(l.AmbientColor);
         env.AmbientLightSkyContribution = l.AmbientSkyShare;
-        env.AmbientLightEnergy = l.AmbientEnergy;
+        env.AmbientLightEnergy = l.AmbientEnergy * (phone ? l.OnPhone.Shade : 1f);
         env.ReflectedLightSource = Environment.ReflectionSource.Sky;
         env.TonemapMode = l.Tone.Mapper;
         env.TonemapExposure = l.Tone.Exposure;
@@ -117,7 +121,7 @@ public static class Atmosphere
         env.SsrEnabled = p.Ssr;
         // Not under the Compatibility renderer (phones): there glow turned the ground's overlays (cracks, old paint, damp,
         // markings) black.
-        env.GlowEnabled = p.Glow && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+        env.GlowEnabled = p.Glow && !OnPhone;
         if (p.Ssao)
         {
             // The engine's own reach and blur (its project settings' defaults).

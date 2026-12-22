@@ -442,14 +442,14 @@ public partial class LevelBuilder : Node3D
             {
                 Name = "Probe_" + area.Name.Replace(' ', '_').Replace(',', '_'),
                 Position = ((b.Min + b.Max) * 0.5f).ToGodot(),
-                Size = size + new Vector3(0.6f, 0.4f, 0.6f),
+                Size = size + Vector3.One * (rooms.Blend_m * 2f),
                 Interior = true,
                 BoxProjection = true,
                 UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
                 AmbientMode = ReflectionProbe.AmbientModeEnum.Color,
                 BlendDistance = rooms.Blend_m,
                 AmbientColor = Color.FromHtml(rooms.Color),
-                AmbientColorEnergy = rooms.Least + rooms.PerLight * area.Light,
+                AmbientColorEnergy = rooms.EnergyFor(area.Name, area.Light),
                 Intensity = rooms.Reflections,
             });
         }

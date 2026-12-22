@@ -2851,6 +2851,8 @@ public sealed class LightingDef : IValidatable
 
     public float AmbientSkyShare { get; set; }
 
+    public PhoneLightDef OnPhone { get; set; } = new();
+
     public HazeDef Haze { get; set; } = new();
 
     public ToneDef Tone { get; set; } = new();
@@ -2897,6 +2899,7 @@ public sealed class LightingDef : IValidatable
     public void Validate(Validator v)
     {
         SunGlow.Validate(v.Scope(nameof(SunGlow)));
+        OnPhone.Validate(v.Scope(nameof(OnPhone)));
         Haze.Validate(v.Scope(nameof(Haze)));
         Tone.Validate(v.Scope(nameof(Tone)));
         Glow.Validate(v.Scope(nameof(Glow)));
@@ -2937,6 +2940,23 @@ public sealed class SunGlowDef : IValidatable
         v.InRange(nameof(Disc_deg), Disc_deg, 0, 10);
         v.InRange(nameof(Reach_deg), Reach_deg, 1, 90);
         v.InRange(nameof(Strength), Strength, 0, 4);
+    }
+}
+
+/// <summary>
+/// The shares of the sun's light and the shade's that the Compatibility renderer (phones) draws with: it adds the sun to
+/// the shade in the screen's colours, not in light, which would otherwise wash out everything in the sun.
+/// </summary>
+public sealed class PhoneLightDef : IValidatable
+{
+    public float Sun { get; set; }
+
+    public float Shade { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Sun), Sun, 0, 2);
+        v.InRange(nameof(Shade), Shade, 0, 2);
     }
 }
 
@@ -3043,16 +3063,30 @@ public sealed class RoomLightDef : IValidatable
 
     public float PerLight { get; set; }
 
+    /// <summary>What some rooms have on top, by area name: those whose walls are too dark for the light the rest have.</summary>
+    public Dictionary<string, float> Extra { get; set; } = new();
+
     public float Reflections { get; set; }
 
-    /// <summary>How far through a doorway a room's light blends into the next one's or the daylight.</summary>
+    /// <summary>
+    /// How far outside a room its light fades out (through a doorway, into the next room's or the daylight). The engine
+    /// fades a probe inside its box, so the box is this much bigger than the room all round: its walls, floor and ceiling
+    /// have all of its light.
+    /// </summary>
     public float Blend_m { get; set; }
+
+    public float EnergyFor(string area, float light) => Least + PerLight * light + Extra.GetValueOrDefault(area);
 
     public void Validate(Validator v)
     {
         TrainingGroundDef.Colour(v, nameof(Color), Color);
         v.InRange(nameof(Least), Least, 0, 8);
         v.InRange(nameof(PerLight), PerLight, 0, 8);
+        foreach ((string area, float extra) in Extra)
+        {
+            v.InRange($"{nameof(Extra)}.{area}", extra, -4, 8);
+        }
+
         v.InRange(nameof(Reflections), Reflections, 0, 2);
         v.InRange(nameof(Blend_m), Blend_m, 0, 10);
     }
@@ -5376,7 +5410,7 @@ public sealed class CreepersDef : IValidatable
 /// <summary>
 /// The level behind the main menu (game/ui/MenuBackdrop.cs), seen from a camera drifting from one
 /// point to the other and back over period_s, at fov_deg (vertical); shade is how dark the menu's
-/// wash gets on its left, where the panels sit (it fades to a quarter of that on the right).
+/// wash gets on its left, where the panels sit.
 /// </summary>
 public sealed class MenuBackdropDef : IValidatable
 {
@@ -5388,6 +5422,12 @@ public sealed class MenuBackdropDef : IValidatable
     public float Fov_deg { get; set; }
 
     public float Shade { get; set; }
+
+    /// <summary>What's left of the title screen's wash on the right, away from its buttons.</summary>
+    public float ShadeRight { get; set; }
+
+    /// <summary>The wash on the right behind every other screen, whose words run all the way across.</summary>
+    public float ShadeScreens { get; set; }
 
     /// <summary>The shot for <paramref name="level"/>, else the first.</summary>
     public BackdropShotDef ShotFor(string? level) => System.Array.Find(Shots, s => s.Level == level) ?? Shots[0];
@@ -5407,6 +5447,8 @@ public sealed class MenuBackdropDef : IValidatable
         v.InRange(nameof(Period_s), Period_s, 5, 600);
         v.InRange(nameof(Fov_deg), Fov_deg, 20, 120);
         v.InRange(nameof(Shade), Shade, 0, 1);
+        v.InRange(nameof(ShadeRight), ShadeRight, 0, 1);
+        v.InRange(nameof(ShadeScreens), ShadeScreens, 0, 1);
     }
 }
 
