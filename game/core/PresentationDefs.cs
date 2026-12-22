@@ -472,11 +472,20 @@ public sealed class ViewModelDef : IValidatable
     /// <summary>Barrel tip relative to the marker root: [right, up, forward] (m).</summary>
     public float[] MuzzleTip_m { get; set; } = System.Array.Empty<float>();
 
-    public float KickBack_m { get; set; }
+    /// <summary>How it moves in your hands (<see cref="Player.MarkerMotion"/>), and how a refill goes.</summary>
+    public ViewModelMotionDef Motion { get; set; } = new();
 
-    public float KickRecover_s { get; set; }
+    public ViewModelRefillDef Refill { get; set; } = new();
 
-    /// <summary>The colours of your gloves and sleeves.</summary>
+    /// <summary>Your arms: a model with a "trigger" and a "support" arm, each closed round what it holds.</summary>
+    public string Arms { get; set; } = "";
+
+    /// <summary>Which way each hand runs from its wrist: [right, up, forward].</summary>
+    public float[] TriggerAlong { get; set; } = System.Array.Empty<float>();
+
+    public float[] SupportAlong { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>The colours of the coded gloves and sleeves, for when the arms' art is missing.</summary>
     public string GloveColor { get; set; } = "";
 
     public string SleeveColor { get; set; } = "";
@@ -495,8 +504,127 @@ public sealed class ViewModelDef : IValidatable
         v.Vector(nameof(Offset_m), Offset_m);
         v.Vector(nameof(Rotation_deg), Rotation_deg);
         v.Vector(nameof(MuzzleTip_m), MuzzleTip_m);
+        v.Vector(nameof(TriggerAlong), TriggerAlong);
+        v.Vector(nameof(SupportAlong), SupportAlong);
+        Motion.Validate(v.Scope(nameof(Motion)));
+        Refill.Validate(v.Scope(nameof(Refill)));
+    }
+}
+
+/// <summary>How your marker moves in your hands in first person; <see cref="Player.MarkerMotion.Rules"/> says what each does.</summary>
+public sealed class ViewModelMotionDef : IValidatable
+{
+    public float Trail_s { get; set; }
+
+    public float TrailMost_deg { get; set; }
+
+    public float TrailSettle_s { get; set; }
+
+    public float TrailShift_mpdeg { get; set; }
+
+    public float Step_m { get; set; }
+
+    public float StepFull_mps { get; set; }
+
+    public float BobSide_m { get; set; }
+
+    public float BobUp_m { get; set; }
+
+    public float BobRoll_deg { get; set; }
+
+    public float Float_mpmps { get; set; }
+
+    public float FloatMost_m { get; set; }
+
+    public float Dip_m { get; set; }
+
+    public float DipFull_mps { get; set; }
+
+    public float Settle_s { get; set; }
+
+    public float KickBack_m { get; set; }
+
+    public float KickUp_deg { get; set; }
+
+    public float KickRoll_deg { get; set; }
+
+    public float KickRecover_s { get; set; }
+
+    public Player.MarkerMotion.Rules Rules => new(Trail_s, TrailMost_deg, TrailSettle_s, TrailShift_mpdeg, Step_m, StepFull_mps, BobSide_m, BobUp_m,
+        BobRoll_deg, Float_mpmps, FloatMost_m, Dip_m, DipFull_mps, Settle_s, KickBack_m, KickUp_deg, KickRoll_deg, KickRecover_s);
+
+    public void Validate(Validator v)
+    {
+        // Small on purpose: it's a marker held in both hands, and it mustn't draw the eye off the crosshair.
+        v.InRange(nameof(Trail_s), Trail_s, 0, 0.2);
+        v.InRange(nameof(TrailMost_deg), TrailMost_deg, 0, 10);
+        v.InRange(nameof(TrailSettle_s), TrailSettle_s, 0.01, 1);
+        v.InRange(nameof(TrailShift_mpdeg), TrailShift_mpdeg, 0, 0.02);
+        v.InRange(nameof(Step_m), Step_m, 0.2, 5);
+        v.InRange(nameof(StepFull_mps), StepFull_mps, 0.5, 20);
+        v.InRange(nameof(BobSide_m), BobSide_m, 0, 0.05);
+        v.InRange(nameof(BobUp_m), BobUp_m, 0, 0.05);
+        v.InRange(nameof(BobRoll_deg), BobRoll_deg, 0, 10);
+        v.InRange(nameof(Float_mpmps), Float_mpmps, 0, 0.05);
+        v.InRange(nameof(FloatMost_m), FloatMost_m, 0, 0.1);
+        v.InRange(nameof(Dip_m), Dip_m, 0, 0.15);
+        v.InRange(nameof(DipFull_mps), DipFull_mps, 0.5, 20);
+        v.InRange(nameof(Settle_s), Settle_s, 0.01, 1);
         v.InRange(nameof(KickBack_m), KickBack_m, 0, 0.2);
+        v.InRange(nameof(KickUp_deg), KickUp_deg, 0, 10);
+        v.InRange(nameof(KickRoll_deg), KickRoll_deg, 0, 10);
         v.InRange(nameof(KickRecover_s), KickRecover_s, 0.01, 2);
+    }
+}
+
+/// <summary>A refill in first person: the marker comes down and rolls the loader towards you, and your support hand fetches a pod and tips it in.</summary>
+public sealed class ViewModelRefillDef : IValidatable
+{
+    /// <summary>How far the marker is turned [nose up, nose left, rolled left] (deg) and moved [right, up, forward] (m) meanwhile.</summary>
+    public float[] Cant_deg { get; set; } = System.Array.Empty<float>();
+
+    public float[] Shift_m { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Where the pod's mouth is as it pours (on the marker's model, as imported), and which way the pod points [right, up, forward].</summary>
+    public float[] Mouth_m { get; set; } = System.Array.Empty<float>();
+
+    public float[] Pour { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>Which way the hand runs from its wrist as it pours [right, up, forward].</summary>
+    public float[] Along { get; set; } = System.Array.Empty<float>();
+
+    /// <summary>How far the pod's mouth is past the middle of the hand (m).</summary>
+    public float PodAbove_m { get; set; }
+
+    /// <summary>Where the hand goes for a pod, from the foregrip and from the loader alike [right, up, forward] (m), turning this far on the way (deg).</summary>
+    public float[] Away_m { get; set; } = System.Array.Empty<float>();
+
+    public float AwayTurn_deg { get; set; }
+
+    /// <summary>Of the whole refill (0-1): the hand's out of view by <see cref="Gone"/>, pouring from <see cref="Pouring"/> to <see cref="Poured"/>.</summary>
+    public float Gone { get; set; }
+
+    public float Pouring { get; set; }
+
+    public float Poured { get; set; }
+
+    /// <summary>How far the pod's shaken as it pours (m).</summary>
+    public float Shake_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.Vector(nameof(Cant_deg), Cant_deg);
+        v.Vector(nameof(Shift_m), Shift_m);
+        v.Vector(nameof(Mouth_m), Mouth_m);
+        v.Vector(nameof(Pour), Pour);
+        v.Vector(nameof(Along), Along);
+        v.Vector(nameof(Away_m), Away_m);
+        v.InRange(nameof(AwayTurn_deg), AwayTurn_deg, -90, 90);
+        v.InRange(nameof(PodAbove_m), PodAbove_m, 0, 0.3);
+        v.InRange(nameof(Gone), Gone, 0.02, 0.3);
+        v.InRange(nameof(Pouring), Pouring, Gone + 0.02, 0.6);
+        v.InRange(nameof(Poured), Poured, Pouring + 0.02, 0.98 - Gone);
+        v.InRange(nameof(Shake_m), Shake_m, 0, 0.05);
     }
 }
 

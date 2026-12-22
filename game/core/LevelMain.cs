@@ -1048,6 +1048,12 @@ public partial class LevelMain : Node3D, ISimEventListener
             _hud.ShowHelp = false;
             _hud.ShowPerf = false;
         }
+        else if (Args.Has("--hands-demo"))
+        {
+            // (With --line-up as well, the players are lined up after it, in the same run.)
+            _player.AutoPilot = new HandsDemo(this, _sim, lineUp ? () => LineUp(state) : null);
+            _hud.Visible = false;
+        }
         else if (Args.Has("--vehicle-demo"))
         {
             var demo = new VehicleDemo(this, _sim, _player, _vehicles, _hud, _audio,

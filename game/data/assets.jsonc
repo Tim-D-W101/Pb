@@ -1145,6 +1145,22 @@
         "res://art/models/sandbag_wall.glb"
       ],
       "notes": "0.72 × 1.10 × 1.90 m (x × y × z), base at y = 0.00, centre (0.00, -0.00); 18.4 MB → 1.0 MB; 3 picture(s) at 1024 px JPEG (were up to 4096 px), scaled ×1.935 to 1.1 m tall and stood on the origin"
+    },
+    {
+      "id": "arms",
+      "kind": "model",
+      "job": "tools/art/hands.sh",
+      "generator": "made for this game",
+      "prompt": "Your own arms in first person: two padded grey gloves, one closed round a pistol grip with its first finger on the trigger, one in a fist round a foregrip, each with the sleeve of a black race jersey that has a panel of the side's colour.",
+      "source": "tools/art/hands.sh",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/arms.glb",
+        "res://art/models/arms_color.jpg",
+        "res://art/models/arms_orm.jpg",
+        "res://art/models/arms_normal.jpg"
+      ],
+      "notes": "14000 triangles for the two, one material"
     }
   ]
 }

@@ -16,6 +16,14 @@ uniform sampler2D metallic_tex : filter_linear_mipmap_anisotropic, hint_default_
 uniform vec4 metallic_channel = vec4(1.0, 0.0, 0.0, 0.0);
 uniform bool use_normal_tex = false;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
+// A band round the loader in your side's colour (alpha 0: none): marker.gdshader has the whole of the others' shells in it,
+// but yours is in view all the time. How far a point is above the loader's bottom is worked out as it is there (m).
+uniform vec4 loader_from = vec4(0.0, 0.0, 0.0, -1.0);
+uniform vec4 loader_color : source_color = vec4(0.0);
+uniform vec2 loader_band = vec2(0.0);
+varying float loader_up;
+// Your side's colour on your arms (alpha 1): where the red of the roughness picture says, as character.gdshader does it.
+uniform vec4 side_color : source_color = vec4(0.0);
 uniform float viewmodel_fov_deg = 62.0;
 // Fraction of the depth range left to the world; the marker lives in the rest (nearest).
 uniform float depth_squash : hint_range(0.5, 0.999) = 0.9;
@@ -40,6 +48,7 @@ float paint_noise(vec3 p) {
 }
 
 void vertex() {
+	loader_up = dot(VERTEX, loader_from.xyz) + loader_from.w;
 	mat4 projection = PROJECTION_MATRIX;
 	float focal = 1.0 / tan(radians(viewmodel_fov_deg) * 0.5);
 	float aspect = abs(projection[1][1] / projection[0][0]);
@@ -55,6 +64,15 @@ void fragment() {
 	ALBEDO = albedo.rgb * texture(albedo_tex, UV).rgb;
 	ROUGHNESS = roughness * dot(texture(roughness_tex, UV), roughness_channel);
 	METALLIC = metallic * dot(texture(metallic_tex, UV), metallic_channel);
+	if (side_color.a > 0.5) {
+		float on = smoothstep(0.06, 0.94, texture(roughness_tex, UV).r);
+		float shade = min(dot(ALBEDO, vec3(0.3333)) / (0.6 * max(on, 0.01)), 1.6) * on;
+		ALBEDO = clamp(ALBEDO - 0.6 * shade, 0.0, 1.0) + side_color.rgb * shade;
+	}
+	float shell = smoothstep(-0.0005, 0.0005, loader_up - loader_band.x) * smoothstep(-0.0005, 0.0005, loader_band.y - loader_up) * loader_color.a;
+	ALBEDO = mix(ALBEDO, loader_color.rgb * mix(0.5, 1.05, smoothstep(0.0, 0.16, dot(ALBEDO, vec3(0.3333)))), shell);
+	ROUGHNESS = mix(ROUGHNESS, 0.34, shell);
+	METALLIC = mix(METALLIC, 0.0, shell);
 	if (use_normal_tex) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;
 	}

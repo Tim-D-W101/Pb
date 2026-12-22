@@ -36,6 +36,9 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
     private float _previousShoulder = 1f;
     private float _currentShoulder = 1f;
 
+    // Where you looked last frame, for how the marker trails a turn.
+    private float _lookedYaw, _lookedPitch;
+
     // The seat (M5.7): the head's sway against the pulls of driving (in the body's frame) and how fast it's going, the
     // seat's velocity at the last two ticks (its pulls), and the clock the shaking runs on.
     private Vector3 _seatLag, _seatLagSpeed, _seatVelocity, _seatPull;
@@ -321,6 +324,14 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         ViewModel.RefillProgress = State.Marker.Refill.Active ? State.Marker.Refill.Progress(State.Marker.Paint.Params) : -1f;
         int capacity = State.Marker.Paint.Params.Capacity;
         ViewModel.LoaderFill = capacity > 0 ? (float)State.Marker.Paint.Loader / capacity : 0f;
+        // The marker's own motion in your hands: how fast you're turning, walking and falling. A jump of the look (a respawn, a
+        // demo's cut) isn't a turn.
+        float dt = Mathf.Max((float)delta, 1e-4f);
+        var turned = new Vector2(Mathf.RadToDeg(Mathf.AngleDifference(_lookedYaw, _yaw)), Mathf.RadToDeg(_pitch - _lookedPitch));
+        (_lookedYaw, _lookedPitch) = (_yaw, _pitch);
+        bool riding = State.Vehicle >= 0;
+        ViewModel.Move((float)delta, turned.Length() > 60f ? Vector2.Zero : turned / dt, riding || State.Stance == Stance.Sliding ? 0f : speed,
+            riding ? 0f : State.Velocity.Y, riding || State.OnLadder || IsOnFloor(), !_settings.HeadBob);
         ApplyCamera((float)Engine.GetPhysicsInterpolationFraction(), Mathf.Min(1f, speed / Mathf.Max(0.1f, Move.RunSpeed)));
     }
 

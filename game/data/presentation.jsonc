@@ -126,9 +126,43 @@
     "rotation_deg": [1.5, 3.0, 0.0],
     // Barrel tip relative to the marker: [right, up, forward].
     "muzzleTip_m": [0.0, 0.02, 0.43],
-    "kickBack_m": 0.012,
-    "kickRecover_s": 0.08,
-    // Your gloved hands on the grips (coyote brown, so they read against the black marker) and your
+    // How the marker moves in your hands. It only moves what's drawn: where you look and where the ball goes don't change.
+    // The head bob's setting (Settings, Video), off, leaves only the kick.
+    "motion": {
+      // Turning, it trails the look by this long, never by more than this, and comes back in about this long; it shifts
+      // across the view a little for each degree it trails.
+      "trail_s": 0.022, "trailMost_deg": 1.6, "trailSettle_s": 0.07, "trailShift_mpdeg": 0.0026,
+      // A step is this long: it rises and falls once a step and swings from side to side over two, all of it at a run's
+      // speed (less walking, a quarter more sprinting).
+      "step_m": 1.15, "stepFull_mps": 4.2, "bobSide_m": 0.0055, "bobUp_m": 0.0035, "bobRoll_deg": 0.5,
+      // Jumping, it lags behind you by this much for each m/s, up to this; landing at this speed or faster it dips this far.
+      "float_mpmps": 0.005, "floatMost_m": 0.016, "dip_m": 0.028, "dipFull_mps": 4.0, "settle_s": 0.085,
+      // Each ball kicks it back, its nose up and a touch to one side then the other, for this long.
+      "kickBack_m": 0.012, "kickUp_deg": 0.8, "kickRoll_deg": 0.7, "kickRecover_s": 0.09
+    },
+    // Refilling from a pod: the marker comes down and rolls the loader towards you while your support hand lets go of the
+    // foregrip, goes down for a pod and tips it in. Turns are [nose up, nose left, rolled left]; places are [right, up,
+    // forward], but for the pod's mouth, which is a point on markerModel's model.
+    "refill": {
+      "cant_deg": [6.0, -4.0, -20.0],
+      "shift_m": [-0.03, -0.075, 0.02],
+      "mouth_m": [0.0, 0.405, 0.03],
+      "pour": [0.95, -0.30, 0.08],
+      "along": [0.0, 0.85, 0.53],
+      "podAbove_m": 0.105,
+      "away_m": [-0.10, -0.36, -0.10],
+      "awayTurn_deg": 28.0,
+      // Of the whole refill: the hand's gone by the first, it pours from the second to the third, and it's back in the
+      // time it took to go.
+      "gone": 0.14, "pouring": 0.34, "poured": 0.72,
+      "shake_m": 0.004
+    },
+    // Your arms (made by tools/art/hands.sh), closed on markerModel's triggerHold and supportHold; which way each hand
+    // runs from its wrist, [right, up, forward].
+    "arms": "res://art/models/arms.glb",
+    "triggerAlong": [-0.26, -0.28, 0.92],
+    "supportAlong": [0.62, 0.0, 0.79],
+    // Without that art, the hands built in code: their gloves (coyote brown, so they read against the black marker) and
     // sleeves, running back out of view.
     "gloveColor": "#5e5444",
     "sleeveColor": "#39412f"
