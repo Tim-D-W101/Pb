@@ -326,10 +326,15 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         ViewModel.Side = State.Shoulder;
         // On a ladder, and at a buggy's wheel with the marker on its sling, it's out of sight.
         ViewModel.Lowered = State.OnLadder || State.Sling > 0.5f;
+        bool drives = Sim.Vehicles.Of(State) is { } driven && State.Seat == driven.Params.DriverSeat;
+        ViewModel.OneHanded = drives;
         ViewModel.RefillProgress = State.Marker.Refill.Active ? State.Marker.Refill.Progress(State.Marker.Paint.Params) : -1f;
         int capacity = State.Marker.Paint.FullLoad;
         ViewModel.LoaderFill = capacity > 0 ? (float)State.Marker.Paint.Loader / capacity : 0f;
         ApplyCamera((float)Engine.GetPhysicsInterpolationFraction(), Mathf.Min(1f, speed / Mathf.Max(0.1f, Move.RunSpeed)));
+        // Your hands on the wheel, seen from your own eyes: both, or the left alone with the marker up in the other.
+        bool own = drives && !ViewModel.ThirdPerson && !ViewModel.Hidden && Camera.Current;
+        World.VehicleViews.Current?.ShowHands(own ? State.Vehicle : -1, own, own && ViewModel.Lowered);
     }
 
     /// <summary>

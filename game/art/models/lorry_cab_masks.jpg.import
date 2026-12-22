@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://5rx4jkf6hdsl"
-path.s3tc="res://.godot/imported/car_wreck_Color.jpg-4a984d775d1251e264a7f0be82a11426.s3tc.ctex"
-path.etc2="res://.godot/imported/car_wreck_Color.jpg-4a984d775d1251e264a7f0be82a11426.etc2.ctex"
+uid="uid://c5snhusrg13s4"
+path.s3tc="res://.godot/imported/lorry_cab_masks.jpg-22c705bf40e7a114e7935e597d25e43f.s3tc.ctex"
+path.etc2="res://.godot/imported/lorry_cab_masks.jpg-22c705bf40e7a114e7935e597d25e43f.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "3c72e2b50899ee061cbaa848d1e816c3"
-}
 
 [deps]
 
-source_file="res://art/models/car_wreck_Color.jpg"
-dest_files=["res://.godot/imported/car_wreck_Color.jpg-4a984d775d1251e264a7f0be82a11426.s3tc.ctex", "res://.godot/imported/car_wreck_Color.jpg-4a984d775d1251e264a7f0be82a11426.etc2.ctex"]
+source_file="res://art/models/lorry_cab_masks.jpg"
+dest_files=["res://.godot/imported/lorry_cab_masks.jpg-22c705bf40e7a114e7935e597d25e43f.s3tc.ctex", "res://.godot/imported/lorry_cab_masks.jpg-22c705bf40e7a114e7935e597d25e43f.etc2.ctex"]
 
 [params]
 

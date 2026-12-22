@@ -184,6 +184,9 @@ public partial class ViewModel : Node3D
     /// <summary>On a ladder: the marker goes down out of sight (it's slung) while both hands are on the rungs.</summary>
     public bool Lowered { get; set; }
 
+    /// <summary>At a buggy's wheel: the marker is held in the one hand, the other on the wheel (drawn there, VehicleViews.ShowHands).</summary>
+    public bool OneHanded { get; set; }
+
     /// <summary>Not drawn at all (you're out and the camera has left your eyes).</summary>
     public bool Hidden { get; set; }
 
@@ -226,6 +229,7 @@ public partial class ViewModel : Node3D
         float off = Smooth(0f, 0.12f, f) * (1f - Smooth(0.88f, 1f, f));
         _support.Position = _foregrip + new Vector3(-0.1f, -0.3f, 0.1f) * off;
         _support.Basis = new Basis(Vector3.Back, Mathf.DegToRad(25f) * off);
+        _support.Visible = !OneHanded;
 
         // The pod comes up lying on its side, tips over into the loader, pours, and goes back down.
         float hold = Smooth(0.12f, 0.3f, f) * (1f - Smooth(0.76f, 0.9f, f));

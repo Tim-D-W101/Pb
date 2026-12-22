@@ -2,21 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://v4xmq8v7hdrb"
-path.s3tc="res://.godot/imported/car_wreck_NormalGL.jpg-4ad4b9dc8ea6ed5cdd49c307251bfa0f.s3tc.ctex"
-path.etc2="res://.godot/imported/car_wreck_NormalGL.jpg-4ad4b9dc8ea6ed5cdd49c307251bfa0f.etc2.ctex"
+uid="uid://d1d3tqnuv80wd"
+path.s3tc="res://.godot/imported/tank_wagon_masks.jpg-e3dcb63095515bf1fae2f4a0195443f4.s3tc.ctex"
+path.etc2="res://.godot/imported/tank_wagon_masks.jpg-e3dcb63095515bf1fae2f4a0195443f4.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "515025bed2843b6105a3d8ddffe2d4bf"
-}
 
 [deps]
 
-source_file="res://art/models/car_wreck_NormalGL.jpg"
-dest_files=["res://.godot/imported/car_wreck_NormalGL.jpg-4ad4b9dc8ea6ed5cdd49c307251bfa0f.s3tc.ctex", "res://.godot/imported/car_wreck_NormalGL.jpg-4ad4b9dc8ea6ed5cdd49c307251bfa0f.etc2.ctex"]
+source_file="res://art/models/tank_wagon_masks.jpg"
+dest_files=["res://.godot/imported/tank_wagon_masks.jpg-e3dcb63095515bf1fae2f4a0195443f4.s3tc.ctex", "res://.godot/imported/tank_wagon_masks.jpg-e3dcb63095515bf1fae2f4a0195443f4.etc2.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=2
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

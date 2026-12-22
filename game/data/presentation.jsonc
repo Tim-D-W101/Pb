@@ -1063,7 +1063,20 @@
   // lasting sprayLifetime_s: dust off dry loose ground from dustFrom_mps (all of it at dustFull_mps), and whatever the
   // ground is (spray: dust, grass bits, mud, or smoke off hard ground) as the tyre scrubs (sliding or spinning) from
   // scrubFrom_mps (all of it at scrubFull_mps).
+  // The buggy itself (Phase 8) is model, made by tools/art/vehicles (without the art, a plainer one built in code), each
+  // painted the next of paintColors with the next number on its doors and bonnet. Its headlamps glow headLampGlow while
+  // there's anyone aboard and its tail lamps tailLampGlow, or brakeLampGlow braking (1 is white paper in the sun). The
+  // rest fits the model's moving parts together: its suspension arms pivot at armPivot_m (right of the middle, up) and
+  // end the third number in from the wheel's middle, the upper and lower ones armSpread_m above and below, and the
+  // model's arm is armLength_m long; the driver's elbows are elbow_m from their seat (out, up, behind), where the
+  // forearms of your hands on the wheel come from. A ball breaks on the plain box round the body (vehicles.jsonc), so its
+  // splat reaches splatReach_m further in, to the bonnet or the door it's drawn on.
   "vehicleView": {
+    "model": "res://art/models/buggy.glb",
+    "paintColors": ["#d08a12", "#9c2417", "#2a5a8a", "#4d6b2c", "#c9c5b4", "#c45a14"],
+    "headLampGlow": 2.2, "tailLampGlow": 0.6, "brakeLampGlow": 4,
+    "armPivot_m": [0.3, 0.39, 0.125], "armSpread_m": 0.07, "armLength_m": 0.36,
+    "elbow_m": [0.26, 0.24, -0.02], "splatReach_m": 0.12,
     "seatTilt": 0.85,
     "headLag_mpmps2": 0.006, "headLagMax_m": 0.07, "headLag_hz": 3.2, "headLagDamping": 0.55,
     "fovAtSpeed_deg": 6,
