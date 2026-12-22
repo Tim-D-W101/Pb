@@ -35,6 +35,9 @@ public partial class RoundTour : Node
     private Func<bool> _summaryShowing = null!;
     private PauseMenu _pause = null!;
     private Func<bool> _following = () => false;
+
+    /// <summary>A front line: hit, you're only sent back, and the round can be paused till you're in again.</summary>
+    public bool ComesBack { get; init; }
     private Action _skip = () => { };
     private int _frame;
     private int _summaryAt = -1;
@@ -258,6 +261,19 @@ public partial class RoundTour : Node
             if (!on)
             {
                 _problems.Add($"a {(TouchUi.Phone ? "tap" : "key")} didn't skip the walk-off");
+            }
+            else if (ComesBack && !_summaryShowing())
+            {
+                GetParent().Notification((int)NotificationWMGoBackRequest); // a phone's back button, as Esc is on a computer
+                GD.Print($"ROUND TOUR frame {_frame}: sent back, the round {(_pause.Open ? "paused" : "not paused")}");
+                if (!_pause.Open)
+                {
+                    _problems.Add("a front line couldn't be paused while you were sent back");
+                }
+                else
+                {
+                    _pause.Close();
+                }
             }
         }
     }

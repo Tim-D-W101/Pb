@@ -1246,7 +1246,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             ShowOverlay(RoundScreens.Briefing(_round, BeginRound, BackToLevelSelect, BriefingMap(), _match.Objective, you: state, nameOf: NameOf, front: _match.FrontLine));
             _hud.ShowPerf = false;
-            var tour = new RoundTour { Name = "RoundTour" };
+            var tour = new RoundTour { Name = "RoundTour", ComesBack = _match.FrontLine is not null };
             AddChild(tour);
             tour.Start(() =>
             {
