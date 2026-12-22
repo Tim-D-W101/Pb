@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 
@@ -24,6 +25,8 @@ public partial class MobileBench : Node
     private readonly List<int> _draws = new();
     private readonly List<int> _triangles = new();
     private readonly List<int> _objects = new();
+    private readonly List<(Vector3 At, Vector3 Turn)> _views = new();
+    private (Vector3 At, Vector3 Turn) _viewWas;
     private readonly List<float> _cpu = new();
     private int _frames;
 
@@ -86,6 +89,8 @@ public partial class MobileBench : Node
         // What the last frame drew.
         _draws.Add((int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame));
         _triangles.Add((int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame));
+        _views.Add(_viewWas);
+        _viewWas = GetViewport().GetCamera3D() is { } camera ? (camera.GlobalPosition, camera.GlobalRotationDegrees) : default;
         _objects.Add((int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame));
     }
 
@@ -121,6 +126,10 @@ public partial class MobileBench : Node
             GD.Print($"MOBILE BENCH {_draws.Count} frames ({_preset}, drawn): draw calls {Percentile(_draws, 0.5):0} median, {draws} at the 95th " +
                      $"percentile, {_draws.Max()} at most; triangles {Percentile(_triangles, 0.5):0} median, {triangles} at the 95th, " +
                      $"{_triangles.Max()} at most; objects {Percentile(_objects, 0.95):0} at the 95th");
+            // Where the heaviest were seen from, as --views takes them, to look at what's in them (--bench-hide).
+            int[] worst = Enumerable.Range(0, _triangles.Count).OrderByDescending(i => _triangles[i]).Where((_, k) => k % 6 == 0).Take(3).ToArray();
+            GD.Print("MOBILE BENCH the heaviest, from: " + string.Join("; ", worst.Select(i => string.Create(CultureInfo.InvariantCulture,
+                $"{_views[i].At.X:0.0},{_views[i].At.Y:0.0},{_views[i].At.Z:0.0},{_views[i].Turn.Y:0},{_views[i].Turn.X:0} ({_triangles[i]} triangles, {_draws[i]} draw calls)"))));
             if (draws > _budget.DrawCalls)
             {
                 over.Add($"{draws} draw calls (budget {_budget.DrawCalls})");
