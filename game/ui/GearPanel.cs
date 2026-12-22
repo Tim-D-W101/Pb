@@ -106,14 +106,14 @@ public partial class GearPanel : Control
 
         // The loader: a bowl of balls on its neck, the count beside it.
         PaintSupply paint = m.Paint;
-        float full = paint.Params.Capacity > 0 ? (float)paint.Loader / paint.Params.Capacity : 0f;
+        float full = paint.FullLoad > 0 ? (float)paint.Loader / paint.FullLoad : 0f;
         Loader(new Vector2(38f, 58f), 20f, full);
         string count = paint.Loader.ToString();
         // Running low, the count turns amber, and red once it's empty.
         Color counted = paint.Loader == 0 ? AirOut : full < _lowPaint ? AirLow : Colors.White;
         Text(new Vector2(72f, 74f), count, 34, counted);
         float countWidth = _font.GetStringSize(count, HorizontalAlignment.Left, -1, 34).X;
-        Text(new Vector2(78f + countWidth, 74f), "/ " + paint.Params.Capacity, 16, Dim);
+        Text(new Vector2(78f + countWidth, 74f), "/ " + paint.FullLoad, 16, Dim);
         if (m.Refill.Active)
         {
             Bar(new Rect2(72f, 82f, 150f, 4f), m.Refill.Progress(paint.Params), AirLow, Array.Empty<float>());
@@ -125,14 +125,15 @@ public partial class GearPanel : Control
         }
 
         // The pods, each filled to what's left in it, and the balls left in them all.
-        ReadOnlySpan<int> pods = paint.Pods;
+        // (A front line has none: it's all in the loader.)
+        ReadOnlySpan<int> pods = paint.AllInLoader ? default : paint.Pods;
         for (int i = 0; i < pods.Length; i++)
         {
             float left = paint.Params.PodCapacity > 0 ? (float)pods[i] / paint.Params.PodCapacity : 0f;
             Pod(new Rect2(14f + i * 17f, 96f, 11f, 24f), left);
         }
 
-        Text(new Vector2(22f + pods.Length * 17f, 116f), paint.PodsRemaining + " in pods", 15, Dim);
+        Text(new Vector2(paint.AllInLoader ? 14f : 22f + pods.Length * 17f, 116f), paint.AllInLoader ? "all in the loader" : paint.PodsRemaining + " in pods", 15, Dim);
 
         // The air: a little bottle, the bar marked at the regulator and the low warning, the figure.
         AirTank air = m.Air;
@@ -158,7 +159,7 @@ public partial class GearPanel : Control
         }, new Rect2(Vector2.Zero, CompactSize));
 
         PaintSupply paint = m.Paint;
-        float full = paint.Params.Capacity > 0 ? (float)paint.Loader / paint.Params.Capacity : 0f;
+        float full = paint.FullLoad > 0 ? (float)paint.Loader / paint.FullLoad : 0f;
         Loader(new Vector2(17f, 15f), 10f, full, 2.2f);
         string count = paint.Loader.ToString();
         Color counted = paint.Loader == 0 ? AirOut : full < _lowPaint ? AirLow : Colors.White;
@@ -170,7 +171,7 @@ public partial class GearPanel : Control
             Bar(new Rect2(33f, 29f, x - 40f, 3f), m.Refill.Progress(paint.Params), AirLow, Array.Empty<float>());
         }
 
-        ReadOnlySpan<int> pods = paint.Pods;
+        ReadOnlySpan<int> pods = paint.AllInLoader ? default : paint.Pods;
         for (int i = 0; i < pods.Length; i++)
         {
             float left = paint.Params.PodCapacity > 0 ? (float)pods[i] / paint.Params.PodCapacity : 0f;

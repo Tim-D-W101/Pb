@@ -243,6 +243,38 @@
       "spawnScale": 0.55
     }
   ],
+  // Where a front line can be played (rules.jsonc "frontLine"): in a place, inside rect_m of it, from two ends that face
+  // each other. Each end is a barrier's line (barrier_m, end to end) with a start area behind it, as wide as the line and
+  // depth_m deep: a side starts there, and the other scores by standing there. Which side gets which end is dealt every
+  // match. The props are the barriers' cover and what's added between them; they stand there only in a front line.
+  "frontLine": [
+    {
+      "place": "yard",
+      "rect_m": [-19.5, -10, 25.5, 39.5],
+      "ends": [
+        { "barrier_m": [[-0.5, -4], [8.1, -4]], "depth_m": 5.5 },
+        { "barrier_m": [[7.9, 33], [20.1, 33]], "depth_m": 5.5 }
+      ],
+      "props": [
+        // The north barrier: a container between the two that stand there already.
+        { "prop": "container_green", "position_m": [3.8, 0, -4] },
+        // The south one, in front of the main gate: a container with sandbags either side.
+        { "prop": "container_blue", "position_m": [14, 0, 33] },
+        { "prop": "sandbag_wall", "position_m": [8.85, 0, 33] },
+        { "prop": "sandbag_wall", "position_m": [19.15, 0, 33] },
+        // The north half of the yard has the tall cover: two containers the other way round for the south half.
+        { "prop": "container_red", "position_m": [11, 0, 22.5], "yaw_deg": 90 },
+        { "prop": "container_green", "position_m": [-3, 0, 20.5] },
+        // Up the middle and the sides, where it's open.
+        { "prop": "sandbag_wall", "position_m": [-9, 0, 27] },
+        { "prop": "cable_reel", "position_m": [-13, 0, 6] },
+        { "prop": "concrete_barrier", "position_m": [-1.5, 0, 13] },
+        { "prop": "concrete_barrier", "position_m": [9, 0, 13.5] },
+        { "prop": "sandbag_wall", "position_m": [21, 0, 8.5] },
+        { "prop": "pallet_stack_tall", "position_m": [20, 0, 26] }
+      ]
+    }
+  ],
   "pickups": [
     { "id": "pod_guardhouse", "kind": "pod", "position_m": [0.5, 0, 33] },
     { "id": "pod_office_upstairs", "kind": "pod", "position_m": [-39.5, 3.2, 19.5] },

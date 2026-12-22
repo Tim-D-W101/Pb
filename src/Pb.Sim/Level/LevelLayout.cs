@@ -292,6 +292,18 @@ public sealed class LevelLayout
     /// <summary>Where in the level you can choose to play, the menu's order (the whole level among them).</summary>
     public IReadOnlyList<PlaceSpec> Places { get; init; } = Array.Empty<PlaceSpec>();
 
+    /// <summary>Where in the level a front line can be played (none: the mode isn't offered here).</summary>
+    public IReadOnlyList<FrontLineSite> FrontLines { get; init; } = Array.Empty<FrontLineSite>();
+
+    /// <summary>Whether a front line can be played anywhere here.</summary>
+    public bool OffersFrontLine => FrontLines.Count > 0;
+
+    /// <summary>The front line this layout is for, when <see cref="ForFrontLine"/> made it; null for every other round.</summary>
+    public FrontLineSite? FrontLine { get; init; }
+
+    /// <summary>The front line in <paramref name="placeId"/>, or null when none is played there.</summary>
+    public FrontLineSite? FrontLineIn(string? placeId) => FrontLines.FirstOrDefault(f => f.Place.Id == placeId);
+
     /// <summary>The place this layout is for: the whole level, unless <see cref="ForPlace"/> made it for a part.</summary>
     public PlaceSpec? Place { get; init; }
 
@@ -308,12 +320,40 @@ public sealed class LevelLayout
     {
         if (place.Bounds is not { } b)
         {
-            return Place == place ? this : Copy(place, Primitives, Owners, PlayerSpawns, SpawnArea, DeadZone);
+            return Place == place ? this : Copy(place, null, Primitives, Owners, PlayerSpawns, SpawnArea, DeadZone);
         }
 
-        var owners = new List<string>(Owners) { $"place:{place.Id}" };
+        return WalledIn(place, b, null);
+    }
+
+    /// <summary>
+    /// The level for a front line at <paramref name="site"/>: walled in to its ground as a place is, with its barriers and
+    /// any other cover of its own standing there, and no vehicles, pickups or objectives.
+    /// </summary>
+    public LevelLayout ForFrontLine(FrontLineSite site) => WalledIn(site.Place, site.Place.Bounds!.Value, site);
+
+    /// <summary>
+    /// The level cut for a round of <paramref name="mode"/> at <paramref name="placeId"/> (null: the whole of it): a front
+    /// line is played on that place's, or on the level's first when it has none. The same on the server and every copy.
+    /// </summary>
+    public LevelLayout ForRound(Match.GameMode? mode, string? placeId) =>
+        mode is not { IsFrontLine: true } ? ForPlace(PlaceOf(placeId))
+        : FrontLines.Count > 0 ? ForFrontLine(FrontLineIn(placeId) ?? FrontLines[0])
+        : throw new InvalidOperationException($"{Id} has nowhere to play a front line (its file's \"frontLine\")");
+
+    private LevelLayout WalledIn(PlaceSpec place, Aabb b, FrontLineSite? front)
+    {
+        // The front line's own props first: they were numbered to follow the level's.
+        var owners = new List<string>(Owners);
         var sink = new PrimitiveSink();
         sink.Items.AddRange(Primitives);
+        if (front is not null)
+        {
+            owners.AddRange(front.Owners);
+            sink.Items.AddRange(front.Primitives);
+        }
+
+        owners.Add($"place:{place.Id}");
         int owner = owners.Count - 1;
         const float thickness = 0.3f;
         float height = Bounds.Max.Y - Bounds.Min.Y;
@@ -336,7 +376,7 @@ public sealed class LevelLayout
         var area = x1 - x0 > 4f && z1 - z0 > 4f
             ? new Aabb(new Vector3(x0, SpawnArea.Min.Y, z0), new Vector3(x1, SpawnArea.Max.Y, z1))
             : new Aabb(new Vector3(b.Min.X, SpawnArea.Min.Y, b.Min.Z), new Vector3(b.Max.X, SpawnArea.Max.Y, b.Max.Z));
-        return Copy(place, sink.Items, owners, entries, area, place.DeadZone ?? DeadZone);
+        return Copy(place, front, sink.Items, owners, entries, area, place.DeadZone ?? DeadZone);
     }
 
     /// <summary>
@@ -372,8 +412,8 @@ public sealed class LevelLayout
         };
     }
 
-    private LevelLayout Copy(PlaceSpec place, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners, IReadOnlyList<SpawnPoint> entries,
-        Aabb spawnArea, Vector3 deadZone)
+    private LevelLayout Copy(PlaceSpec place, FrontLineSite? front, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners,
+        IReadOnlyList<SpawnPoint> entries, Aabb spawnArea, Vector3 deadZone)
     {
         IReadOnlyList<Viewpoint> views = Viewpoints.Where(v => place.Contains(v.Position)).ToArray();
         return new LevelLayout
@@ -387,7 +427,8 @@ public sealed class LevelLayout
             Primitives = InLayout(primitives, place, Field?.BasePrimitives, l => l.Primitives),
             Apertures = Apertures,
             Doors = Doors,
-            Props = InLayout(Props, place, Field?.BaseProps, l => l.Props),
+            Props = front is null ? InLayout(Props, place, Field?.BaseProps, l => l.Props)
+                : InLayout(Props, place, Field?.BaseProps, l => l.Props).Concat(front.Props).ToArray(),
             Ladders = Ladders,
             Buildings = Buildings,
             Walls = Walls,
@@ -403,17 +444,19 @@ public sealed class LevelLayout
             Areas = Areas,
             OpponentSpawns = OpponentSpawns.Where(s => place.Contains(s.Position)).ToArray(),
             Patrols = Patrols.Where(r => r.Points.All(place.Contains)).ToArray(),
-            Pickups = Pickups.Where(p => place.Contains(p.Position)).ToArray(),
+            Pickups = front is null ? Pickups.Where(p => place.Contains(p.Position)).ToArray() : Array.Empty<PickupSpec>(),
             Viewpoints = views.Count > 0 ? views : Viewpoints,
-            Objectives = ObjectivesIn(place, entries),
+            Objectives = front is null ? ObjectivesIn(place, entries) : LevelObjectives.None,
             Tracks = Tracks,
             Trees = Trees,
             Roads = Roads,
-            VehicleSpots = VehicleSpots.Where(v => place.Contains(v.Position)).ToArray(),
+            VehicleSpots = front is null ? VehicleSpots.Where(v => place.Contains(v.Position)).ToArray() : Array.Empty<VehicleSpot>(),
             Terrain = Terrain,
             NavCellSize = NavCellSize,
             Places = Places,
             Place = place,
+            FrontLines = FrontLines,
+            FrontLine = front,
         };
     }
 

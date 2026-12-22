@@ -450,18 +450,25 @@ public partial class LobbyMain : Control
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         _choices.AddChild(UiKit.OptionRow("Area", areas.Select(a => a.DisplayName).ToArray(), Math.Max(0, Array.IndexOf(areas, round.Entry)),
             k => Set(c with { LevelId = areas[k].Id, PlaceId = _data.FirstPlace(areas[k]).Id })));
-        PlaceSpec[] places = round.Area.Places.ToArray();
+        PlaceSpec[] places = (round.Mode.IsFrontLine ? round.Area.FrontLines.Select(f => f.Place) : round.Area.Places).ToArray();
         _choices.AddChild(UiKit.OptionRow("Where in it", places.Select(p => p.DisplayName).ToArray(), Math.Max(0, Array.IndexOf(places, round.Place)),
             k => Set(c with { PlaceId = places[k].Whole ? null : places[k].Id })));
-        IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
-        _choices.AddChild(UiKit.OptionRow("Mode", modes.Select(m => m.DisplayName).ToArray(), Math.Max(0, modes.ToList().IndexOf(round.Mode)),
+        GameMode[] modes = _data.Config.Rules.Modes.Where(m => !m.IsFrontLine || round.Area.OffersFrontLine).ToArray();
+        _choices.AddChild(UiKit.OptionRow("Mode", modes.Select(m => m.DisplayName).ToArray(), Math.Max(0, Array.IndexOf(modes, round.Mode)),
             k => Set(c with { ModeId = modes[k].Id, Size = modes[k].DefaultSize })));
         int[] sizes = round.Mode.Sizes.ToArray();
         _choices.AddChild(UiKit.OptionRow(round.Mode.Kind == MatchModeKind.Solo ? "Opponents" : "Players",
             sizes.Select(n => ModeText.Size(round.Mode, n)).ToArray(), Math.Max(0, Array.IndexOf(sizes, round.Size)), k => Set(c with { Size = sizes[k] })));
+        if (round.Mode.IsFrontLine)
+        {
+            int[] balls = _data.Config.Rules.FrontLine.Balls.ToArray();
+            _choices.AddChild(UiKit.OptionRow("Paintballs", balls.Select(n => $"{n} each").ToArray(), Math.Max(0, Array.IndexOf(balls, round.Balls)),
+                k => Set(c with { Balls = balls[k] })));
+        }
+
         if (round.Mode.Kind != MatchModeKind.FreeForAll)
         {
-            ObjectiveChoice[] offered = RoundChoices.Offered(_data, round.Area, round.Place, round.Mode.Kind);
+            ObjectiveChoice[] offered = RoundChoices.Offered(_data, round.Area, round.Place, round.Mode);
             if (offered.Length > 1)
             {
                 _choices.AddChild(UiKit.OptionRow("Objective", offered.Select(o => o.DisplayName).ToArray(),

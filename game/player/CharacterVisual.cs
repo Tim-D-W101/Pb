@@ -27,6 +27,9 @@ public partial class CharacterVisual : Node3D
     private PosedBox[] _current = new PosedBox[HitboxRig.PartCount];
     private HitboxPose _poseBefore;
     private HitboxPose _poseNow;
+    /// <summary>Moved further than this in a tick (m), they were put there, not walked: drawn there at once, with nothing in between.</summary>
+    private const float JumpBeyond_m = 3f;
+
     private SimWorld _sim = null!;
     private PlayerState _state = null!;
     private CharacterModel? _model;
@@ -185,6 +188,22 @@ public partial class CharacterVisual : Node3D
     public SplatAnchor PartNode(HitboxPart part, Vector3 point) =>
         _model?.PartNode(part, point) ?? new SplatAnchor(_parts[_indexOfPart[(int)part]]);
 
+    /// <summary>
+    /// Front line: back behind their barrier, drawn there at once and as they first were: gear in the shoulder, nothing
+    /// left of the way they went out (<see cref="Pb.Game.Ballistics.SplatSystem.WipeOff"/> takes the paint off).
+    /// </summary>
+    public void StartAfresh()
+    {
+        _captured = false;
+        _eyeShown = float.NaN;
+        _outAge = -1f;
+        _flinchAge = 10f;
+        _velocityShown = Vector3.Zero;
+        _lastFeet = _state.Position.ToGodot();
+        _model?.Poser.StartAfresh();
+        Capture();
+    }
+
     /// <summary>Call once per sim tick, after the player moved: the pose to interpolate towards.</summary>
     public void Capture()
     {
@@ -192,9 +211,10 @@ public partial class CharacterVisual : Node3D
         _sim.PlayerHits.PoseNow(_state, _current);
         _poseBefore = _poseNow;
         _poseNow = HitboxPose.Of(_state);
-        if (!_captured)
+        if (!_captured || System.Numerics.Vector3.DistanceSquared(_poseBefore.Position, _poseNow.Position) > JumpBeyond_m * JumpBeyond_m)
         {
-            // The first: nothing to come from (drawn from the default, the gear came in from the world's origin).
+            // The first, or put somewhere else at once (back behind their barrier): nothing to come from (drawn from the
+            // default, the gear came in from the world's origin).
             System.Array.Copy(_current, _previous, _current.Length);
             _poseBefore = _poseNow;
             _captured = true;

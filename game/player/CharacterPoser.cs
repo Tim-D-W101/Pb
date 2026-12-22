@@ -276,6 +276,13 @@ public partial class CharacterPoser : SkeletonModifier3D
     private readonly Vector3[] _pass = new Vector3[4];
     private ulong _passFrame = ulong.MaxValue;
     private string? _passBreak;
+    private string? _afresh;
+
+    /// <summary>
+    /// The character's just been put somewhere else at once (a front line, back behind their barrier): the next frame's
+    /// pose doesn't follow on from the last, so it's no pop.
+    /// </summary>
+    public void StartAfresh() => _afresh = "after being put back";
 
     /// <summary>
     /// This pass's head, hands and hips; a new frame's first pass takes the last frame's as drawn. <paramref name="breaks"/>
@@ -299,8 +306,9 @@ public partial class CharacterPoser : SkeletonModifier3D
             }
         }
 
+        _passBreak = frame != _passFrame ? breaks ?? _afresh : breaks ?? _passBreak;
+        _afresh = null;
         _passFrame = frame;
-        _passBreak = breaks;
         float scale = 1f / Mathf.Max(unit, 1e-4f);
         _pass[0] = skeleton.GetBoneGlobalPose(_head).Origin * scale;
         _pass[1] = skeleton.GetBoneGlobalPose(_leftArm[2]).Origin * scale;

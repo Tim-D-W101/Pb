@@ -13,7 +13,7 @@ namespace Pb.Sim.AI;
 /// path searches per tick. The host feeds it each step's events (<see cref="Hear"/>) after stepping,
 /// and each bot's <see cref="BotBrain.Think"/> supplies that bot's command for the next step.
 /// </summary>
-public sealed class BotSquad
+public sealed partial class BotSquad
 {
     private readonly List<BotBrain> _bots = new();
     private readonly SimEventQueue _incoming = new();
@@ -249,6 +249,17 @@ public sealed class BotSquad
         return brain;
     }
 
+    /// <summary>
+    /// Takes a brain out again: one that only walked a person off, once they're back in the round (a front line).
+    /// </summary>
+    public void Remove(BotBrain brain)
+    {
+        if (_bots.Remove(brain))
+        {
+            Cover.Release(brain.Self.Id);
+        }
+    }
+
     /// <summary>Called by the host for each event of a step, after the step and before the events are cleared.</summary>
     public void Hear(in SimEvent e)
     {
@@ -264,6 +275,20 @@ public sealed class BotSquad
             case SimEventType.CalledOut when e.TargetId >= 0 && Sim.FindPlayer(e.PlayerId) is { } caller:
                 // A person's callout key: their side's bots take it as one of their own callouts.
                 Share(caller, e.TargetId, e.Position);
+                break;
+            case SimEventType.PlayerBackIn:
+                foreach (BotBrain bot in _bots)
+                {
+                    if (bot.Self.Id == e.PlayerId)
+                    {
+                        bot.BackIn();
+                    }
+                    else
+                    {
+                        bot.Senses.Forget(e.PlayerId);
+                    }
+                }
+
                 break;
         }
     }
@@ -414,6 +439,16 @@ public sealed class BotSquad
     /// </summary>
     private void UpdateObjective()
     {
+        if (Sim.Match?.FrontLine is { } front)
+        {
+            if (Sim.IsLive)
+            {
+                UpdateFrontLine(front);
+            }
+
+            return;
+        }
+
         ObjectiveState? objective = Sim.IsLive ? Sim.Match?.Objective : null;
         if (objective is { Done: false, Kind: ObjectiveKind.Flag })
         {

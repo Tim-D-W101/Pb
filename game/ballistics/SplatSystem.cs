@@ -127,6 +127,22 @@ public partial class SplatSystem : Node3D, ISimEventListener
         _next = 0;
     }
 
+    /// <summary>Takes every splat off <paramref name="under"/> and what's on it (front line: someone back in, clean).</summary>
+    public void WipeOff(Node under)
+    {
+        for (int i = _marks.Count - 1; i >= 0; i--)
+        {
+            if (under.IsAncestorOf(_marks[i]))
+            {
+                _marks[i].QueueFree();
+                _marks.RemoveAt(i);
+                _next = _next > i ? _next - 1 : _next;
+            }
+        }
+
+        _next %= Math.Max(1, _marks.Count);
+    }
+
     private void Spawn(Vector3 position, Vector3 normal, Vector3 velocity, Color color, SplatAnchor anchor)
     {
         Node3D parent = anchor.Node;

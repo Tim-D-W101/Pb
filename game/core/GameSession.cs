@@ -20,6 +20,9 @@ public static class GameSession
     /// <summary>The size for <see cref="ModeId"/>: opponents (solo), players (free-for-all) or players a side (teams).</summary>
     public static int? Size { get; set; }
 
+    /// <summary>Front line: how many paintballs everyone leaves their barrier with (null: the rules' first pick).</summary>
+    public static int? Balls { get; set; }
+
     /// <summary>"eliminate", "retrieve", "hold", "flag" or "escort" (solo and teams; free-for-all is always eliminate).</summary>
     public static string? ObjectiveId { get; set; }
 

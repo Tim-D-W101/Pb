@@ -46,6 +46,9 @@ public partial class ServerMain : Node3D, ISimEventListener
     private readonly List<ClientLink> _people = new();
     private readonly List<int> _members = new();
     private readonly List<BotBrain> _bots = new();
+
+    /// <summary>Who's walking each person who's out off the field, by player.</summary>
+    private readonly Dictionary<int, BotBrain> _guides = new();
     private readonly List<ServerPawn> _pawns = new();
     private readonly Dictionary<ClientLink, long> _bytesAtLive = new();
     private GameData _data = null!;
@@ -222,7 +225,7 @@ public partial class ServerMain : Node3D, ISimEventListener
         }
 
         ulong seed = ulong.TryParse(Args.Value("--seed"), out ulong given) ? given : (ulong)System.Random.Shared.NextInt64();
-        LevelLayout level = chosen.Area.ForPlace(chosen.Place);
+        LevelLayout level = chosen.Area.ForRound(chosen.Mode, chosen.Place.Id);
         var sim = new SimWorld(_data.Config, seed);
         sim.LoadLevel(level);
         sim.Collision.SkipDynamic = true;
@@ -235,7 +238,7 @@ public partial class ServerMain : Node3D, ISimEventListener
         float? limit = float.TryParse(Args.Value("--time-limit"), NumberStyles.Float, CultureInfo.InvariantCulture, out float seconds) ? seconds : null;
         CastRound cast = RoundCasting.Cast(level, squad.Cover, sim.Collision, _data.Config, _data.Bots, chosen.Mode, size, chosen.Objective, chosen.Tier,
             people, seed, _session.RoundsPlayed + 1, _view.Hud.Callsigns, chosen.Entry.Id, chosen.Place.Whole ? null : chosen.Place.Id, limit,
-            fillWithBots: _config.Bots, last: SpawnHistory.For(level.Id, chosen.Place.Id));
+            fillWithBots: _config.Bots, last: SpawnHistory.For(level.Id, chosen.Place.Id), balls: chosen.Balls);
         // The next round here starts somewhere else.
         SpawnHistory.Remember(level.Id, chosen.Place.Id, cast.Memory);
         RoundSetupMessage setup = cast.Setup;
@@ -312,7 +315,7 @@ public partial class ServerMain : Node3D, ISimEventListener
         });
         _session.Round = setup;
         _lobby.RoundStarted();
-        ServerLog.Line($"round {setup.Round}: {chosen.Where} · {new Pb.Game.Ui.RoundInfo(level, chosen.Tier, chosen.Mode, size, chosen.Objective).Line} " +
+        ServerLog.Line($"round {setup.Round}: {chosen.Where} · {new Pb.Game.Ui.RoundInfo(level, chosen.Tier, chosen.Mode, size, chosen.Objective, chosen.Balls).Line} " +
                        $"with {string.Join(", ", setup.Roster.Where(e => e.Person).Select(e => e.Name))} and {setup.Roster.Count(e => !e.Person)} bots (seed {seed})");
     }
 
@@ -356,11 +359,31 @@ public partial class ServerMain : Node3D, ISimEventListener
         {
             // A person who's out walks off the field the way the bots go.
             var spot = new OpponentSpawn { Id = $"out_{victim.Id}", Position = victim.Position, Yaw = victim.Yaw, Roles = new[] { "sentry" } };
-            person.WalkOff = new BotPilot(_squad!.Add(victim, _data.Bots.ArchetypeFor(spot.Roles)!, _data.Bots.Difficulty[_botTier], spot));
+            BotBrain guide = _squad!.Add(victim, _data.Bots.ArchetypeFor(spot.Roles)!, _data.Bots.Difficulty[_botTier], spot);
+            person.WalkOff = new BotPilot(guide);
+            _guides[victim.Id] = guide;
         }
-        else if (e.Type == SimEventType.MatchPhaseChanged && e.Extra == (int)MatchPhase.Live)
+        else if (e.Type == SimEventType.PlayerBackIn && _sim?.FindPlayer(e.PlayerId) is { } back)
         {
-            ServerLog.Line($"round {_session.Round?.Round} live");
+            // Front line: behind their barrier again, and theirs to steer.
+            ServerPawn? pawn = _pawns.FirstOrDefault(p => p.State == back);
+            pawn?.PutBack(e.Value);
+            if (_guides.Remove(e.PlayerId, out BotBrain? guide))
+            {
+                _squad!.Remove(guide);
+                if (pawn?.Pilot is NetCommandSource steering)
+                {
+                    steering.WalkOff = null;
+                }
+            }
+        }
+        else if (e.Type == SimEventType.PointScored && _sim?.Match?.FrontLine is { } front)
+        {
+            ServerLog.Line($"round {_session.Round?.Round}: a point to side {e.Team}, {front.Sides[0].Points}-{front.Sides[1].Points} after {_sim.Match.Elapsed:0} s");
+        }
+        else if (e.Type == SimEventType.MatchPhaseChanged && e.Extra == (int)MatchPhase.Live && _sim?.Match?.FrontLine is not { LastScorer: >= 0 })
+        {
+            ServerLog.Line($"round {_session.Round?.Round} live"); // (a front line goes live again after each point)
         }
         else if (e.Type == SimEventType.RoundEnded)
         {
@@ -384,14 +407,13 @@ public partial class ServerMain : Node3D, ISimEventListener
             people.Add(new PersonInRound(_members[i], playerId, _sim.FindPlayer(playerId)?.Team ?? -1));
         }
 
-        var stats = _match.Stats.Select(p => new StatsEntry(p.PlayerId, p.Shots, p.Hits, p.Eliminations, p.Pickups, p.TimeIn, p.OutTick)).ToList();
+        var stats = _match.Stats.Select(p => new StatsEntry(p.PlayerId, p.Shots, p.Hits, p.Eliminations, p.Pickups, p.TimeIn, p.OutTick, p.TimesOut)).ToList();
         _lobby.RoundOver(_match.Result, people, stats);
         string winner = _match.Result.Winner < 0 ? "nobody" : $"side {_match.Result.Winner}";
         ServerLog.Line($"round {_session.Round?.Round} over: {_match.Result.Reason}, won by {winner} after {_match.Elapsed:0} s; " +
                        string.Join(", ", _sim.Players.Select(p => $"{p.Name} {p.Eliminations} out/{p.Hits} hits")));
         // Every copy prints the round as it ended there; CI compares these lines with the joiners'.
-        GD.Print($"NET RESULT round {_session.Round?.Round}: {_match.Result.Reason} won by {_match.Result.Winner} at tick {_match.EndTick}; " +
-                 string.Join(" ", _match.Stats.Select(p => $"{p.PlayerId}:{p.Shots}/{p.Hits}/{p.Eliminations}/{p.Pickups}/{p.OutTick}")));
+        GD.Print(NetSession.ResultLine(_session.Round?.Round ?? 0, _match));
         // Each player's connection: what they were sent while the round was live (KB/s, a KB being 1,000 bytes), how their
         // commands came, and how fast they fired against the cap (CI checks both).
         double live = Math.Max(1.0, _session.Now - _liveAt);

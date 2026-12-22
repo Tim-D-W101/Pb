@@ -147,7 +147,7 @@ public class PlaceTests
         NavGrid grid = NavGrid.Build(level, Data.Bots.Navigation);
         CoverSet cover = CoverSet.Build(level, grid, TestData.Config.Movement.StandEyeHeight, TestData.Config.Movement.CrouchEyeHeight);
         ObjectiveRules objectives = TestData.Config.Rules.Objectives;
-        foreach (GameMode mode in TestData.Config.Rules.Modes)
+        foreach (GameMode mode in TestData.Config.Rules.Modes.Where(m => !m.IsFrontLine)) // (a front line has starts of its own: FrontLineLevelTests)
         {
             IEnumerable<ObjectiveKind> kinds = mode.Kind == MatchModeKind.FreeForAll
                 ? new[] { ObjectiveKind.Eliminate }

@@ -74,6 +74,12 @@ public static class EventCodec
         SimEventType.FlagTaken or SimEventType.FlagCaptured or SimEventType.VipEscaped => Field.Player | Field.Team | Field.Position | Field.Extra,
         SimEventType.FlagDropped or SimEventType.FlagReturned => Field.Player | Field.Team | Field.Position,
         SimEventType.VehicleEntered or SimEventType.VehicleLeft => Field.Player | Field.Target | Field.Team | Field.Position | Field.Extra,
+        SimEventType.CountdownTick => Field.Extra,
+        SimEventType.SentBack => Field.Player | Field.Target | Field.Team | Field.Position | Field.Value,
+        SimEventType.PlayerBackIn => Field.Player | Field.Team | Field.Position | Field.Value | Field.Extra,
+        SimEventType.Refilled or SimEventType.PaintLow => Field.Player | Field.Team | Field.Position | Field.Extra,
+        SimEventType.HoldStarted or SimEventType.HoldStopped => Field.Player | Field.Team | Field.Position | Field.Value,
+        SimEventType.PointScored => Field.Player | Field.Team | Field.Position | Field.Value | Field.Extra,
         _ => Field.None,
     };
 

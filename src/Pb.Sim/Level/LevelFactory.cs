@@ -570,6 +570,41 @@ public static class LevelFactory
             places.Add(ToPlace(def.Places[i], errors.Item(nameof(LevelDef.Places), i), bounds, playerSpawns, deadZone, viewpoints, Lift));
         }
 
+        // Where a front line can be played: each one's own cover is built as if it came last, then lifted out again, so it
+        // stands there only while one is played (LevelLayout.ForFrontLine puts it back).
+        var fronts = new List<FrontLineSite>();
+        for (int i = 0; def.FrontLine is not null && i < def.FrontLine.Length; i++)
+        {
+            Validator item = errors.Item(nameof(LevelDef.FrontLine), i);
+            FrontLineSiteDef site = def.FrontLine[i];
+            int firstProp = props.Count, firstPrimitive = sink.Items.Count, firstOwner = owners.Count, firstLadder = ladders.Count;
+            for (int k = 0; site.Props is not null && k < site.Props.Length; k++)
+            {
+                PlaceProp(item.Item(nameof(FrontLineSiteDef.Props), k), site.Props[k], PlanFrame.Identity, string.Empty);
+            }
+
+            if (ladders.Count > firstLadder)
+            {
+                item.Error(nameof(FrontLineSiteDef.Props), "nothing with a ladder: a front line's cover is put in after the ladders are");
+                ladders.RemoveRange(firstLadder, ladders.Count - firstLadder);
+            }
+
+            if (ToFrontLine(site, item, places, bounds, Lift, props.GetRange(firstProp, props.Count - firstProp),
+                    sink.Items.GetRange(firstPrimitive, sink.Items.Count - firstPrimitive), owners.GetRange(firstOwner, owners.Count - firstOwner)) is { } front)
+            {
+                if (fronts.Any(f => f.Place.Id == front.Place.Id))
+                {
+                    item.Error(nameof(FrontLineSiteDef.Place), $"'{front.Place.Id}' already has one");
+                }
+
+                fronts.Add(front);
+            }
+
+            props.RemoveRange(firstProp, props.Count - firstProp);
+            sink.Items.RemoveRange(firstPrimitive, sink.Items.Count - firstPrimitive);
+            owners.RemoveRange(firstOwner, owners.Count - firstOwner);
+        }
+
         errors.ThrowIfErrors();
 
         return new LevelLayout
@@ -610,6 +645,97 @@ public static class LevelFactory
             NavCellSize = def.NavCellSize_m,
             Places = places,
             Place = places.FirstOrDefault(p => p.Whole),
+            FrontLines = fronts,
+        };
+    }
+
+    /// <summary>
+    /// A front line from its definition: the ground it's kept inside (its own rect, else its place's, else the level's) and
+    /// each side's end facing the other's. Null when it's too wrong to build (the errors say why).
+    /// </summary>
+    private static FrontLineSite? ToFrontLine(FrontLineSiteDef d, Validator item, IReadOnlyList<PlaceSpec> places, Aabb bounds, Func<Vector3, Vector3> lift,
+        IReadOnlyList<PropInstance> props, IReadOnlyList<LevelPrimitive> primitives, IReadOnlyList<string> owners)
+    {
+        PlaceSpec? place = places.FirstOrDefault(p => p.Id == d.Place);
+        if (place is null)
+        {
+            item.Error(nameof(FrontLineSiteDef.Place), $"'{d.Place}' is none of this level's places");
+            return null;
+        }
+
+        if (d.Ends.Length != 2 || d.Ends.Any(e => e.Barrier_m.Length != 2 || e.Barrier_m.Any(p => p is not { Length: 2 })))
+        {
+            return null; // the definition's own checks said so
+        }
+
+        Aabb rect = place.Bounds ?? bounds;
+        if (d.Rect_m is { Length: 4 } r)
+        {
+            var own = new Aabb(new Vector3(r[0], rect.Min.Y, r[1]), new Vector3(r[2], rect.Max.Y, r[3]));
+            if (own.Min.X < rect.Min.X || own.Min.Z < rect.Min.Z || own.Max.X > rect.Max.X || own.Max.Z > rect.Max.Z)
+            {
+                item.Error(nameof(FrontLineSiteDef.Rect_m), $"reaches outside '{place.Id}'");
+            }
+
+            rect = own;
+        }
+
+        var line = new (Vector3 A, Vector3 B, Vector3 Middle)[2];
+        for (int e = 0; e < 2; e++)
+        {
+            float[][] b = d.Ends[e].Barrier_m;
+            Vector3 a = new(b[0][0], 0f, b[0][1]), z = new(b[1][0], 0f, b[1][1]);
+            line[e] = (a, z, (a + z) * 0.5f);
+        }
+
+        var ends = new FrontLineEnd[2];
+        for (int e = 0; e < 2; e++)
+        {
+            Vector3 along = line[e].B - line[e].A;
+            Vector3 forward = Vector3.Normalize(new Vector3(-along.Z, 0f, along.X));
+            if (Vector3.Dot(forward, line[1 - e].Middle - line[e].Middle) < 0f)
+            {
+                forward = -forward;
+            }
+
+            ends[e] = new FrontLineEnd(lift(line[e].Middle), forward, along.Length() * 0.5f, d.Ends[e].Depth_m);
+            foreach (Vector3 corner in new[] { line[e].A, line[e].B, line[e].A - forward * d.Ends[e].Depth_m, line[e].B - forward * d.Ends[e].Depth_m })
+            {
+                if (corner.X < rect.Min.X || corner.X > rect.Max.X || corner.Z < rect.Min.Z || corner.Z > rect.Max.Z)
+                {
+                    item.Item(nameof(FrontLineSiteDef.Ends), e).Error(nameof(FrontLineEndDef.Barrier_m),
+                        $"its start area reaches outside the ground it's played on (at [{corner.X:0.#}, {corner.Z:0.#}])");
+                    break;
+                }
+            }
+        }
+
+        for (int e = 0; e < 2; e++)
+        {
+            if (ends[e].Contains(ends[1 - e].Middle) || ends[e].Ahead(ends[1 - e].Middle) < 10f)
+            {
+                item.Error(nameof(FrontLineSiteDef.Ends), "the two barriers must face each other, at least 10 m apart");
+                break;
+            }
+        }
+
+        return new FrontLineSite
+        {
+            Place = new PlaceSpec
+            {
+                Id = place.Id,
+                DisplayName = place.DisplayName,
+                Description = place.Description,
+                Bounds = rect,
+                PlayerSpawns = ends.Select(e => new SpawnPoint(lift(e.AreaMiddle), e.Yaw)).ToArray(),
+                DeadZone = lift(ends[0].AreaMiddle),
+                SpawnScale = place.SpawnScale,
+                Still = place.Still,
+            },
+            Ends = ends,
+            Props = props,
+            Primitives = primitives,
+            Owners = owners,
         };
     }
 

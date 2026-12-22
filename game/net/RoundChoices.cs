@@ -10,18 +10,19 @@ using Pb.Sim.Match;
 namespace Pb.Game.Net;
 
 /// <summary>A lobby's choices as the data has them: the area, the place in it, the mode, size, objective and difficulty.</summary>
-public sealed record ChosenRound(AreaEntryDef Entry, LevelLayout Area, PlaceSpec Place, GameMode Mode, int Size, ObjectiveChoice Objective, TierDef Tier)
+public sealed record ChosenRound(AreaEntryDef Entry, LevelLayout Area, PlaceSpec Place, GameMode Mode, int Size, ObjectiveChoice Objective, TierDef Tier,
+    int Balls = 0)
 {
     /// <summary>"Oxbarrow Works" or "Oxbarrow Works: the warehouse".</summary>
     public string Where => Place.Whole ? Entry.DisplayName : $"{Entry.DisplayName}: {Place.DisplayName}";
 
     /// <summary>"Teams · 3 v 3 · Retrieve · Normal".</summary>
-    public string How => new RoundInfo(Area, Tier, Mode, Size, Objective).Line;
+    public string How => new RoundInfo(Area, Tier, Mode, Size, Objective, Balls).Line;
 }
 
 /// <summary>
 /// The host's choices for a game with others: where they start (the menus' last round, or the command line's --level,
-/// --place, --mode, --size, --objective and --tier), what they name once checked against the data (anything that
+/// --place, --mode, --size, --balls, --objective and --tier), what they name once checked against the data (anything that
 /// doesn't fit falls back: the whole area, the mode's default size, eliminate, Normal), and the places a vote offers.
 /// </summary>
 public static class RoundChoices
@@ -39,9 +40,10 @@ public static class RoundChoices
 
         string mode = GameSession.ModeId ?? Args.Value("--mode") ?? "";
         int size = GameSession.ModeId is not null && GameSession.Size is { } chosen ? chosen : int.TryParse(Args.Value("--size"), out int given) ? given : 0;
+        int balls = GameSession.Balls ?? (int.TryParse(Args.Value("--balls"), out int asked) ? asked : 0);
         string objective = (menu ? GameSession.ObjectiveId : null) ?? Args.Value("--objective") ?? RecordBook.Eliminate;
         string tier = GameSession.TierId ?? Args.Value("--tier") ?? "normal";
-        return Fit(data, new LobbyChoices { LevelId = level, PlaceId = place, ModeId = mode, Size = size, ObjectiveId = objective, TierId = tier });
+        return Fit(data, new LobbyChoices { LevelId = level, PlaceId = place, ModeId = mode, Size = size, Balls = balls, ObjectiveId = objective, TierId = tier });
     }
 
     /// <summary>The choices made to fit the data.</summary>
@@ -50,7 +52,7 @@ public static class RoundChoices
         ChosenRound r = Resolve(data, choices);
         return choices with
         {
-            LevelId = r.Entry.Id, PlaceId = r.Place.Whole ? null : r.Place.Id, ModeId = r.Mode.Id, Size = r.Size,
+            LevelId = r.Entry.Id, PlaceId = r.Place.Whole ? null : r.Place.Id, ModeId = r.Mode.Id, Size = r.Size, Balls = r.Balls,
             ObjectiveId = RecordBook.IdOf(r.Objective.Kind), TierId = r.Tier.Id,
         };
     }
@@ -63,25 +65,42 @@ public static class RoundChoices
         PlaceSpec place = area.Places.FirstOrDefault(p => p.Id == c.PlaceId) ?? area.Places[0];
         MatchRules rules = data.Config.Rules;
         GameMode mode = rules.FindMode(c.ModeId) ?? rules.Modes[0];
-        int smallest = mode.Kind == MatchModeKind.FreeForAll ? 2 : 1;
-        int size = c.Size >= smallest && mode.PlayersFor(c.Size) <= rules.MaxPlayers ? c.Size : mode.DefaultSize;
+        if (mode.IsFrontLine && !area.OffersFrontLine)
+        {
+            // Nowhere here is set out for it: the same two sides in a plain round of teams.
+            mode = rules.Modes.First(m => m.Kind == MatchModeKind.Teams && !m.IsFrontLine);
+        }
+
+        if (mode.IsFrontLine)
+        {
+            // It's played where the level has barriers for it: at the place asked for if it's one of those, else the first.
+            place = (area.FrontLineIn(place.Id) ?? area.FrontLines[0]).Place;
+        }
+
+        int size = mode.Allows(c.Size, rules.MaxPlayers) ? c.Size : mode.DefaultSize;
+        int balls = mode.IsFrontLine ? rules.FrontLine.BallsFor(c.Balls) : 0;
         ObjectiveChoice eliminate = rules.Objectives.Find(ObjectiveKind.Eliminate)!;
         ObjectiveChoice objective = rules.Objectives.Kinds.FirstOrDefault(k => RecordBook.IdOf(k.Kind) == c.ObjectiveId) ?? eliminate;
-        if (!objective.PlayableIn(mode.Kind) || (objective.Kind != ObjectiveKind.Eliminate && !area.ForPlace(place).Objectives.Offers(objective.Kind)))
+        if (mode.IsFrontLine || !objective.PlayableIn(mode.Kind) || (objective.Kind != ObjectiveKind.Eliminate && !area.ForPlace(place).Objectives.Offers(objective.Kind)))
         {
             objective = eliminate;
         }
 
         TierDef tier = entry.Tiers.FirstOrDefault(t => t.Id == c.TierId) ?? entry.Tiers.FirstOrDefault(t => t.Id == "normal") ?? entry.Tiers[0];
-        return new ChosenRound(entry, area, place, mode, size, objective, tier);
+        return new ChosenRound(entry, area, place, mode, size, objective, tier, balls);
     }
 
     /// <summary>The objectives a place has room for and <paramref name="mode"/> plays (eliminate always).</summary>
-    public static ObjectiveChoice[] Offered(GameData data, LevelLayout area, PlaceSpec place, MatchModeKind mode)
+    public static ObjectiveChoice[] Offered(GameData data, LevelLayout area, PlaceSpec place, GameMode mode)
     {
+        if (mode.IsFrontLine)
+        {
+            return new[] { data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)! }; // a front line has its own way to win
+        }
+
         LevelLayout layout = area.ForPlace(place);
         return data.Config.Rules.Objectives.Kinds
-            .Where(k => k.Kind == ObjectiveKind.Eliminate || (layout.Objectives.Offers(k.Kind) && k.PlayableIn(mode))).ToArray();
+            .Where(k => k.Kind == ObjectiveKind.Eliminate || (layout.Objectives.Offers(k.Kind) && k.PlayableIn(mode.Kind))).ToArray();
     }
 
     /// <summary>
@@ -98,6 +117,11 @@ public static class RoundChoices
             foreach (PlaceSpec place in area.Places)
             {
                 if (entry.Id == now.Entry.Id && place.Id == now.Place.Id)
+                {
+                    continue;
+                }
+
+                if (now.Mode.IsFrontLine && area.FrontLineIn(place.Id) is null)
                 {
                     continue;
                 }

@@ -14,6 +14,10 @@ public sealed class RotationDef : IValidatable
 
     public int Size { get; set; }
 
+    /// <summary>Front line: the paintballs everyone leaves their barrier with (left out: the rules' first pick).</summary>
+    [Optional]
+    public int Balls { get; set; }
+
     public string Objective { get; set; } = "eliminate";
 
     public string Tier { get; set; } = "normal";

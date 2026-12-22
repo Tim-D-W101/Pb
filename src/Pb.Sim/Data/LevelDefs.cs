@@ -1257,10 +1257,15 @@ public sealed class LevelDef : IValidatable
     /// </summary>
     public PlaceDef[] Places { get; set; } = Array.Empty<PlaceDef>();
 
+    /// <summary>Where the front line mode can be played, at most once in a place; the mode isn't offered on a level without any.</summary>
+    [Optional]
+    public FrontLineSiteDef[]? FrontLine { get; set; }
+
     public void Validate(Validator v)
     {
         v.NotEmpty(nameof(Id), Id);
         v.NotEmpty(nameof(DisplayName), DisplayName);
+        LevelDefChecks.Items(v, nameof(FrontLine), FrontLine);
         Objectives?.Validate(v.Scope(nameof(Objectives)));
         LevelDefChecks.Items(v, nameof(Tracks), Tracks);
         LevelDefChecks.Items(v, nameof(Woods), Woods);

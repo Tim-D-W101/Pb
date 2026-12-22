@@ -268,6 +268,44 @@
       "spawnScale": 0.6
     }
   ],
+  // Where a front line can be played (rules.jsonc "frontLine"): in a place, inside rect_m of it, from two ends that face
+  // each other. Each end is a barrier's line (barrier_m, end to end) with a start area behind it, as wide as the line and
+  // depth_m deep: a side starts there, and the other scores by standing there. Which side gets which end is dealt every
+  // match. The props are the barriers' cover and what's added between them; they stand there only in a front line.
+  "frontLine": [
+    {
+      "place": "wagons",
+      "rect_m": [-12, -39.5, 62, -3],
+      "ends": [
+        { "barrier_m": [[-5, -32.6], [-5, -20.4]], "depth_m": 5.5 },
+        { "barrier_m": [[55.5, -31.6], [55.5, -19.4]], "depth_m": 5.5 }
+      ],
+      "props": [
+        // The west barrier: a container across track 1 with sandbags either side.
+        { "prop": "container_blue", "position_m": [-5, 0, -26.5], "yaw_deg": 90 },
+        { "prop": "sandbag_wall", "position_m": [-5, 0, -31.65], "yaw_deg": 90 },
+        { "prop": "sandbag_wall", "position_m": [-5, 0, -21.35], "yaw_deg": 90 },
+        // The east one, by the van on track 2.
+        { "prop": "container_red", "position_m": [55.5, 0, -25.5], "yaw_deg": 90 },
+        { "prop": "sandbag_wall", "position_m": [55.5, 0, -30.65], "yaw_deg": 90 },
+        { "prop": "sandbag_wall", "position_m": [55.5, 0, -20.35], "yaw_deg": 90 },
+        // Between them, where the lanes are long and bare.
+        { "prop": "sandbag_wall", "position_m": [10, 0, -30.5], "yaw_deg": 90 },
+        { "prop": "pallet_stack_tall", "position_m": [17.5, 0, -33] },
+        { "prop": "concrete_barrier", "position_m": [24.5, 0, -29.5], "yaw_deg": 90 },
+        { "prop": "crate_large", "position_m": [30.5, 0, -33.5] },
+        { "prop": "sandbag_wall", "position_m": [38, 0, -29.5], "yaw_deg": 90 },
+        { "prop": "pallet_stack", "position_m": [5, 0, -19] },
+        { "prop": "sandbag_wall", "position_m": [12, 0, -18.5], "yaw_deg": 90 },
+        { "prop": "crate_large", "position_m": [38.5, 0, -18.5] },
+        { "prop": "sandbag_wall", "position_m": [45.5, 0, -18], "yaw_deg": 90 },
+        { "prop": "pallet_stack_tall", "position_m": [6, 0, -11.5] },
+        { "prop": "sandbag_wall", "position_m": [16, 0, -11], "yaw_deg": 90 },
+        { "prop": "sandbag_wall", "position_m": [36, 0, -12.5], "yaw_deg": 90 },
+        { "prop": "pallet_stack", "position_m": [53, 0, -11.5] }
+      ]
+    }
+  ],
   "pickups": [
     { "id": "pod_gantry", "kind": "pod", "position_m": [-31, 4.5, -29.0] },
     { "id": "pod_signal_box", "kind": "pod", "position_m": [-46.5, 3.2, 15.2] },

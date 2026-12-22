@@ -210,6 +210,14 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         Body?.Capture();
     }
 
+    /// <summary>Front line: back behind your barrier, looking out over it, your marker and gloves wiped clean.</summary>
+    public override void PutBack(float yaw)
+    {
+        base.PutBack(yaw);
+        _currentRoll = _previousRoll = State.LeanRoll;
+        Body?.StartAfresh();
+    }
+
     /// <summary>Typing in the chat: your keys don't move you (the mouse still looks round).</summary>
     public bool Muted { get; set; }
 
@@ -319,7 +327,7 @@ public partial class PlayerController : PawnBody, IPlayerDriver, IPredictedBody
         // On a ladder, and at a buggy's wheel with the marker on its sling, it's out of sight.
         ViewModel.Lowered = State.OnLadder || State.Sling > 0.5f;
         ViewModel.RefillProgress = State.Marker.Refill.Active ? State.Marker.Refill.Progress(State.Marker.Paint.Params) : -1f;
-        int capacity = State.Marker.Paint.Params.Capacity;
+        int capacity = State.Marker.Paint.FullLoad;
         ViewModel.LoaderFill = capacity > 0 ? (float)State.Marker.Paint.Loader / capacity : 0f;
         ApplyCamera((float)Engine.GetPhysicsInterpolationFraction(), Mathf.Min(1f, speed / Mathf.Max(0.1f, Move.RunSpeed)));
     }

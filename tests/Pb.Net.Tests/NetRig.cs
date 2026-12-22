@@ -112,6 +112,12 @@ internal sealed class NetRig
             TestData.Config.Surfaces.Get("concrete"), "north wall");
     }
 
+    /// <summary>The level this rig's rounds are on (null: open ground, <see cref="GroundFor"/>); set before the round starts.</summary>
+    public Pb.Sim.Level.LevelLayout? Level { get; set; }
+
+    /// <summary>Front line: how many balls everyone has (0: the rules' first pick).</summary>
+    public int Balls { get; set; }
+
     /// <summary>A buggy stands at the origin facing north in this rig's rounds (on every copy).</summary>
     public bool Buggy { get; set; }
 
@@ -154,7 +160,7 @@ internal sealed class NetRig
         var setup = new RoundSetupMessage
         {
             Round = Server.Round + 1, LevelId = "", ModeId = mode, Size = roster.Length, TierId = "normal", Seed = 7, TimeLimit = timeLimit,
-            StartPods = 3, BotPods = 2, Pickups = false, Attackers = 0, Objective = objective,
+            StartPods = 3, BotPods = 2, Pickups = false, Attackers = 0, Objective = objective, Balls = Balls,
         };
         foreach ((int id, byte team, bool person, float x, float z) in roster)
         {
@@ -164,7 +170,7 @@ internal sealed class NetRig
             });
         }
 
-        Sim = RoundWorld.Build(TestData.Config, setup, null, GroundFor);
+        Sim = RoundWorld.Build(TestData.Config, setup, Level, Level is null ? GroundFor : null);
         _commands = new InputCommand[Sim.Players.Count];
         _overSent = false;
         int[] people = roster.Where(r => r.Person).Select(r => r.Id).ToArray();
@@ -353,7 +359,7 @@ internal sealed class RigClient
 
     private void Build(RoundSetupMessage setup)
     {
-        Sim = RoundWorld.Build(TestData.Config, setup, null, _rig.GroundFor);
+        Sim = RoundWorld.Build(TestData.Config, setup, _rig.Level, _rig.Level is null ? _rig.GroundFor : null);
         _commands = new InputCommand[Sim.Players.Count];
         PlayerState? me = Sim.FindPlayer(setup.YourPlayerId);
         _localIndex = me is null ? -1 : Sim.Players.ToList().IndexOf(me);

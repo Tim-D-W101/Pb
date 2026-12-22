@@ -974,6 +974,19 @@ public enum MatchModeKind
     Teams,
 }
 
+/// <summary>How a match goes, whoever plays it.</summary>
+public enum MatchFormat
+{
+    /// <summary>One round: hit, you're out of it, and the last side standing wins (or the objective does it).</summary>
+    Round,
+
+    /// <summary>
+    /// Front line: two sides, each behind its own barrier with a set number of paintballs. Hit, you go back behind yours;
+    /// a side that stands behind the other's, with none of them there, scores.
+    /// </summary>
+    FrontLine,
+}
+
 /// <summary>How a round is won besides being the last team standing (solo and teams; free-for-all is always eliminate).</summary>
 public enum ObjectiveKind
 {
@@ -1018,9 +1031,13 @@ public sealed class RulesDef : IValidatable
 
     public CalloutDef Callout { get; set; } = new();
 
+    /// <summary>The front line mode's rules (the modes whose format is frontLine).</summary>
+    public FrontLineDef FrontLine { get; set; } = new();
+
     public void Validate(Validator v)
     {
         v.InRange(nameof(MaxPlayers), MaxPlayers, 2, 32);
+        FrontLine.Validate(v.Scope(nameof(FrontLine)));
         Callout.Validate(v.Scope(nameof(Callout)));
         Objectives.Validate(v.Scope(nameof(Objectives)));
         v.InRange(nameof(SettleTime_s), SettleTime_s, 0, 10);
@@ -1381,6 +1398,10 @@ public sealed class ModeDef : IValidatable
 
     public MatchModeKind Kind { get; set; }
 
+    /// <summary>How a match of it goes: a round won by the last side standing, or a front line (rules.jsonc "frontLine").</summary>
+    [Optional]
+    public MatchFormat Format { get; set; }
+
     /// <summary>The sizes offered: opponents (solo), players including you (free-for-all) or players a side (teams).</summary>
     public int[] Sizes { get; set; } = Array.Empty<int>();
 
@@ -1422,6 +1443,11 @@ public sealed class ModeDef : IValidatable
         if (!Sizes.Contains(DefaultSize))
         {
             v.Error(nameof(DefaultSize), $"{DefaultSize} isn't one of the sizes");
+        }
+
+        if (Format == MatchFormat.FrontLine && Kind != MatchModeKind.Teams)
+        {
+            v.Error(nameof(Format), "a front line is played by two sides: its kind must be teams");
         }
 
         if (Kind != MatchModeKind.Solo && Roles.Length == 0)

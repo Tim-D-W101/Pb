@@ -38,6 +38,9 @@ public sealed record LobbyChoices
     /// <summary>Opponents (co-op), players (free-for-all) or players a side (teams), as the menus have it.</summary>
     public int Size { get; init; }
 
+    /// <summary>Front line: how many paintballs everyone leaves their barrier with (0: the rules' first pick).</summary>
+    public int Balls { get; init; }
+
     /// <summary>"eliminate", "retrieve" or "hold".</summary>
     public string ObjectiveId { get; init; } = "eliminate";
 
@@ -138,6 +141,7 @@ public sealed class LobbyState
         w.WriteString(c.PlaceId ?? "", 64);
         w.WriteString(c.ModeId, 32);
         w.WriteVarUInt((uint)Math.Max(0, c.Size));
+        w.WriteVarUInt((uint)Math.Max(0, c.Balls));
         w.WriteString(c.ObjectiveId, 32);
         w.WriteString(c.TierId, 32);
         w.WriteBool(c.Balance);
@@ -183,12 +187,12 @@ public sealed class LobbyState
 
         var s = new LobbyState { ServerName = r.ReadString(64), Phase = (LobbyPhase)r.ReadByte() };
         string level = r.ReadString(64), place = r.ReadString(64), mode = r.ReadString(32);
-        int size = (int)r.ReadVarUInt();
+        int size = (int)r.ReadVarUInt(), balls = (int)r.ReadVarUInt();
         string objective = r.ReadString(32), tier = r.ReadString(32);
         bool balance = r.ReadBool(), vote = r.ReadBool();
         s.Choices = new LobbyChoices
         {
-            LevelId = level, PlaceId = place.Length == 0 ? null : place, ModeId = mode, Size = size, ObjectiveId = objective, TierId = tier,
+            LevelId = level, PlaceId = place.Length == 0 ? null : place, ModeId = mode, Size = size, Balls = balls, ObjectiveId = objective, TierId = tier,
             Balance = balance, Vote = vote,
         };
         s.TimeLeft = r.ReadFloat();

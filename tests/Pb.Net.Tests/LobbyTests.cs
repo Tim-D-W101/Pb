@@ -295,7 +295,7 @@ public class LobbyTests
             Choices = new LobbyChoices
             {
                 LevelId = "rail_yard", PlaceId = "engine_shed", ModeId = "teams", Size = 4, ObjectiveId = "hold", TierId = "hard", Balance = false,
-                Vote = true,
+                Vote = true, Balls = 50,
             },
         };
         state.SideWins[0] = 3;

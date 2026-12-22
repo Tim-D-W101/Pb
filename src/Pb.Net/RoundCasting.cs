@@ -44,16 +44,18 @@ public static class RoundCasting
     /// Bots take the places nobody does (the usual). Off (a dedicated server can say so), teams and free-for-all are
     /// played by the people alone; co-op still has the squad.
     /// </param>
+    /// <param name="balls">Front line: the number of paintballs asked for (0: the rules' first pick).</param>
     public static CastRound Cast(LevelLayout level, CoverSet cover, CollisionWorld world, SimConfig config, BotConfig bots, GameMode mode, int size,
         ObjectiveChoice objective, TierDef tier, IReadOnlyList<Person> people, ulong seed, int round, IReadOnlyList<string> callsigns,
-        string levelId, string? placeId, float? timeLimit = null, bool fillWithBots = true, SpawnMemory? last = null)
+        string levelId, string? placeId, float? timeLimit = null, bool fillWithBots = true, SpawnMemory? last = null,
+        int balls = 0)
     {
         if (people.Count == 0)
         {
             throw new ArgumentException("a round needs someone in it", nameof(people));
         }
 
-        ObjectiveKind kind = mode.Kind == MatchModeKind.FreeForAll ? ObjectiveKind.Eliminate : objective.Kind;
+        ObjectiveKind kind = mode.Kind == MatchModeKind.FreeForAll || mode.IsFrontLine ? ObjectiveKind.Eliminate : objective.Kind;
         int[] sides = Sides(mode.Kind, people);
         if (mode.Kind == MatchModeKind.Teams && (sides.Count(s => s == 0) > size || sides.Count(s => s == 1) > size))
         {
@@ -67,7 +69,8 @@ public static class RoundCasting
             : (byte)0;
 
         ObjectiveFocus? focus = ObjectiveFocus.For(kind, level.Objectives, config.Rules.Objectives, seed);
-        RoundShape shape = mode.Kind == MatchModeKind.Solo ? RoundShape.Of(mode, size, people.Count, focus) : RoundShape.Of(mode, size, focus);
+        RoundShape shape = mode.Kind == MatchModeKind.Solo ? RoundShape.Of(mode, size, people.Count, focus)
+            : RoundShape.Of(mode, size, focus) with { Team = entering };
         SpawnPlan plan = SpawnPlanner.Plan(level, cover, world, config.Rules.Spawning, bots, shape, config.Movement.StandEyeHeight, seed, last);
 
         // Where each person starts: the entering side's first at your start, the rest of it among the teammates; the
@@ -110,6 +113,16 @@ public static class RoundCasting
             TimeLimit = timeLimit ?? tier.TimeLimit_s, StartPods = tier.StartPods, BotPods = tier.BotPods, Pickups = tier.Pickups,
             Attackers = entering, EndWhenPeopleOut = true,
         };
+        if (mode.IsFrontLine)
+        {
+            // Its own clock and paint: a set number of balls each and no pods, whatever the tier says.
+            FrontLineRules rules = config.Rules.FrontLine;
+            setup.TimeLimit = timeLimit ?? rules.MatchTime;
+            setup.StartPods = setup.BotPods = 0;
+            setup.Pickups = false;
+            setup.Balls = rules.BallsFor(balls);
+        }
+
         var starts = new List<OpponentSpawn?>();
         var ids = new List<int>();
         for (int i = 0; i < people.Count; i++)

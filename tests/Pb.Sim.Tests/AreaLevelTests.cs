@@ -68,7 +68,7 @@ public class AreaLevelTests
         Assert.True(field || level.Objectives.Offers(ObjectiveKind.Retrieve), "no case spots or ways out");
         Assert.True(field || level.Objectives.Offers(ObjectiveKind.Hold), "no rooms to hold");
         ObjectiveRules rules = TestData.Config.Rules.Objectives;
-        foreach (GameMode mode in TestData.Config.Rules.Modes)
+        foreach (GameMode mode in TestData.Config.Rules.Modes.Where(m => !m.IsFrontLine)) // (a front line has starts of its own: FrontLineLevelTests)
         {
             foreach (ObjectiveKind kind in mode.Kind == MatchModeKind.FreeForAll || field
                          ? new[] { ObjectiveKind.Eliminate }

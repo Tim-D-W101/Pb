@@ -639,7 +639,7 @@ public partial class AudioDirector : Node, ISimEventListener
     /// </summary>
     private void Rattle(FootstepKind kind)
     {
-        int capacity = _player.Marker.Paint.Params.Capacity;
+        int capacity = _player.Marker.Paint.FullLoad;
         float fill = capacity > 0 ? (float)_player.Marker.Paint.Loader / capacity : 0f;
         bool jolt = kind is FootstepKind.Land or FootstepKind.Jump || _player.HorizontalSpeed > 4.2f;
         if (!jolt || fill <= 0f || _rattleWait > 0f)

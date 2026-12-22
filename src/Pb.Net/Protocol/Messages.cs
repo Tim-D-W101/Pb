@@ -51,9 +51,11 @@ public static class NetProtocol
     /// <summary>
     /// Bumped whenever a message changes: copies on different versions refuse each other (2: the callout key; 3: who you
     /// are, in the hello; 4: capture the flag's flags and the VIP; 5: vehicles; 6: vehicles leaning and pitching, their
-    /// engines, and the driver's own vehicle for them to predict).
+    /// engines, and the driver's own vehicle for them to predict; 7 was an arcade mode's builds; 8: the front line, its
+    /// countdown, points and holds, and who's been sent back, in the snapshot, the events, the round's setup and its
+    /// numbers).
     /// </summary>
-    public const int Version = 6;
+    public const int Version = 8;
 
     public static MessageType TypeOf(ReadOnlySpan<byte> packet) => packet.Length > 0 ? (MessageType)packet[0] : MessageType.None;
 }
@@ -243,6 +245,9 @@ public sealed class RoundSetupMessage
 
     public bool EndWhenPeopleOut { get; set; }
 
+    /// <summary>Front line: how many paintballs everyone leaves their barrier with (0 in any other mode).</summary>
+    public int Balls { get; set; }
+
     public List<RosterEntry> Roster { get; } = new();
 
     /// <summary>The player this copy plays (−1: watching).</summary>
@@ -266,6 +271,7 @@ public sealed class RoundSetupMessage
         w.WriteBool(Pickups);
         w.WriteByte(Attackers);
         w.WriteBool(EndWhenPeopleOut);
+        w.WriteVarUInt((uint)Balls);
         w.WriteVarInt(YourPlayerId);
         w.WriteVarUInt((uint)Roster.Count);
         foreach (RosterEntry e in Roster)
@@ -304,6 +310,7 @@ public sealed class RoundSetupMessage
         m.Pickups = r.ReadBool();
         m.Attackers = r.ReadByte();
         m.EndWhenPeopleOut = r.ReadBool();
+        m.Balls = (int)r.ReadVarUInt();
         m.YourPlayerId = r.ReadVarInt();
         if (m.PlaceId.Length == 0)
         {
@@ -325,7 +332,7 @@ public sealed class RoundSetupMessage
 }
 
 /// <summary>One player's numbers for the round, as the server kept them.</summary>
-public readonly record struct StatsEntry(int PlayerId, int Shots, int Hits, int Eliminations, int Pickups, float TimeIn, int OutTick);
+public readonly record struct StatsEntry(int PlayerId, int Shots, int Hits, int Eliminations, int Pickups, float TimeIn, int OutTick, int TimesOut = 0);
 
 /// <summary>A round over: why, who won, how long it took and everyone's numbers.</summary>
 public sealed class RoundOverMessage
@@ -358,6 +365,7 @@ public sealed class RoundOverMessage
             w.WriteVarUInt((uint)s.Pickups);
             w.WriteFloat(s.TimeIn);
             w.WriteVarInt(s.OutTick);
+            w.WriteVarUInt((uint)s.TimesOut);
         }
     }
 
@@ -366,7 +374,7 @@ public sealed class RoundOverMessage
     {
         foreach (StatsEntry s in Stats)
         {
-            match.StatsFor(s.PlayerId)?.ApplyServer(s.Shots, s.Hits, s.Eliminations, s.Pickups, s.TimeIn, s.OutTick);
+            match.StatsFor(s.PlayerId)?.ApplyServer(s.Shots, s.Hits, s.Eliminations, s.Pickups, s.TimeIn, s.OutTick, s.TimesOut);
         }
     }
 
@@ -387,7 +395,7 @@ public sealed class RoundOverMessage
         for (uint i = 0; i < count && i < 64 && !r.Overflowed; i++)
         {
             m.Stats.Add(new StatsEntry((int)r.ReadVarUInt(), (int)r.ReadVarUInt(), (int)r.ReadVarUInt(), (int)r.ReadVarUInt(),
-                (int)r.ReadVarUInt(), r.ReadFloat(), r.ReadVarInt()));
+                (int)r.ReadVarUInt(), r.ReadFloat(), r.ReadVarInt(), (int)r.ReadVarUInt()));
         }
 
         return r.Overflowed || count > 64 ? null : m;

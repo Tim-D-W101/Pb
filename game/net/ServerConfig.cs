@@ -51,7 +51,7 @@ public sealed class ServerConfig
             RotationDef r = def.Rotation[i];
             rotation[i] = RoundChoices.Fit(data, new LobbyChoices
             {
-                LevelId = r.Level, PlaceId = r.Place, ModeId = r.Mode, Size = r.Size, ObjectiveId = r.Objective, TierId = r.Tier, Vote = def.Vote,
+                LevelId = r.Level, PlaceId = r.Place, ModeId = r.Mode, Size = r.Size, Balls = r.Balls, ObjectiveId = r.Objective, TierId = r.Tier, Vote = def.Vote,
             });
             warnings.AddRange(Unfitted(i + 1, r, rotation[i]));
         }
@@ -77,7 +77,7 @@ public sealed class ServerConfig
 
         if (asked.Mode != played.ModeId)
         {
-            yield return $"round {n}: there's no mode \"{asked.Mode}\", so it's {played.ModeId}";
+            yield return $"round {n}: \"{asked.Mode}\" isn't a mode, or can't be played there, so it's {played.ModeId}";
         }
         else if (asked.Size != played.Size)
         {

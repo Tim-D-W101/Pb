@@ -86,7 +86,9 @@ public partial class Scoreboard : PanelContainer
             child.QueueFree();
         }
 
-        _rows.AddChild(Row("", "Put out", "Hits", "", "Ping", UiKit.Dim, header: true));
+        // A front line counts points for a side, and for each player the trips back too (a phone's column takes one short word).
+        Pb.Sim.Match.FrontLineState? front = _sim.Match?.FrontLine;
+        _rows.AddChild(Row("", "Put out", "Hits", front is null ? "" : _phone ? "Trips" : "Trips back", "Ping", UiKit.Dim, header: true));
         IEnumerable<IGrouping<int, PlayerState>> sides = _mode == MatchModeKind.FreeForAll
             ? new[] { _sim.Players.GroupBy(_ => 0).First() }
             : _sim.Players.GroupBy(p => (int)p.Team).OrderBy(g => g.Key);
@@ -96,7 +98,9 @@ public partial class Scoreboard : PanelContainer
             if (_mode != MatchModeKind.FreeForAll)
             {
                 string name = me is not null && side.Key == me.Team ? "Your side" : "Their side";
-                Label sideName = UiKit.Body($"{name}  ·  {side.Count(p => p.Alive)} of {side.Count()} still in", _phone ? 16 : 20, _teamColor(side.Key), wrap: _phone);
+                string stands = front is null ? $"{side.Count(p => p.Alive)} of {side.Count()} still in"
+                    : $"{front.SideOf(side.Key).Points} point{(front.SideOf(side.Key).Points == 1 ? "" : "s")}, {front.SideOf(side.Key).Hits} hits";
+                Label sideName = UiKit.Body($"{name}  ·  {stands}", _phone ? 16 : 20, _teamColor(side.Key), wrap: _phone);
                 if (_phone)
                 {
                     sideName.CustomMinimumSize = new Vector2(_inner, 0);
@@ -108,7 +112,7 @@ public partial class Scoreboard : PanelContainer
             foreach (PlayerState p in side.OrderByDescending(p => p.Eliminations).ThenByDescending(p => p.Hits).ThenBy(p => p.Id))
             {
                 string ping = _person(p) ? _ping(p) is { } ms ? $"{ms} ms" : "" : "bot";
-                string status = p.Left ? "left" : p.Alive ? "in" : "out";
+                string status = p.Left ? "left" : front is not null ? p.TimesOut.ToString() : p.Alive ? "in" : "out";
                 Color colour = p.Id == _you ? UiKit.Accent : p.Alive ? _teamColor(p.Team) : UiKit.Dim;
                 string name = p.Id == _you && p.Name != "You" ? p.Name + " (you)" : p.Name;
                 _rows.AddChild(Row(name, p.Eliminations.ToString(), p.Hits.ToString(), status, ping, colour, header: false));
