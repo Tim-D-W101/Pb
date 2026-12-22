@@ -18,6 +18,10 @@
 #   modes  (Phase 5): 4 v 4 capture the flag and VIP escort rounds on Oxbarrow Works, capture the flag on the Rail Yard
 #          and VIP escort in the Hospital Wing, bots in every slot; each must end with a winner or the clock. (Every bot
 #          match also builds its briefing card, unseen: a mode whose card can't be built can't be started by a person.)
+#   match-frontline (Phase 8): the front line mode at each place it's played: 4 v 4 in Oxbarrow Works' yard on fixed
+#          starts, 3 v 3 with fifty balls each on the Rail Yard, and 5 v 5 with the art, in third person, on Thornwick Woods' farm;
+#          then in the yard on a phone's screen. Each fails if anyone hit doesn't come back in, anyone's filled up with more
+#          than the round's number of balls, or your camera isn't where the sim put you
 #   woods  (Phase 5): Thornwick Woods, the big woodsball site: the level walk-through, a 4 v 4 round, a 4 v 4 capture
 #          the flag on a fixed seed that must see bots take the wheel of the buggies (--min-drives), and --vehicle-demo
 #          (you get in a buggy, drive the tracks and get out; fails if your body, the drawn buggy or the HUD go astray)
@@ -135,6 +139,10 @@ run match-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art 
 run match-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort
 run match-rail-yard-flag res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=flag --level=rail_yard
 run match-hospital-wing-escort res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=teams --size=4 --objective=escort --level=hospital_wing
+run match-frontline res://scenes/Level.tscn -- --bot-match --time-limit=240 --no-art --mode=frontline --size=4 --place=yard --seed=5 --record
+run match-frontline-rail-yard res://scenes/Level.tscn -- --bot-match --time-limit=150 --no-art --mode=frontline --size=3 --balls=50 --level=rail_yard
+run match-frontline-thornwick-woods res://scenes/Level.tscn -- --bot-match --time-limit=90 --mode=frontline --size=5 --level=thornwick_woods --seed=5 --max-pop=15 --third-person
+run match-frontline-touch res://scenes/Level.tscn -- --bot-match --time-limit=60 --no-art --mode=frontline --size=2 --balls=200 --touch --dpi=400 --safe-area=110,0,110,50
 run objective-flag res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=flag --level=rail_yard
 run objective-escort res://scenes/Level.tscn -- --objective-demo --no-art --mode=teams --size=3 --objective=escort --level=hospital_wing
 run level-thornwick-woods res://scenes/Level.tscn -- "--smoke-test=$level_ticks" --level=thornwick_woods

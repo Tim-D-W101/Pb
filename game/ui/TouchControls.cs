@@ -1143,7 +1143,7 @@ public partial class TouchControls : CanvasLayer
     {
         Marker marker = you.Marker;
         PaintSupply paint = marker.Paint;
-        return you.Alive && !marker.Refill.Active && paint.PodsRemaining > 0 && paint.Loader < _lowPaint * paint.Params.Capacity;
+        return you.Alive && !marker.Refill.Active && paint.PodsRemaining > 0 && paint.Loader < _lowPaint * paint.FullLoad;
     }
 
     private void PlaceBottom(Spot spot, float scale, bool left)

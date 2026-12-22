@@ -24,6 +24,18 @@ public partial class NetSession : Node
     private int _hostVersion;
     private LanAnnouncer? _announcer;
 
+    /// <summary>
+    /// A finished round in one line, the same on every copy that has the server's numbers (CI compares them): how it ended,
+    /// each player's shots, hits, eliminations, pickups and the tick they went out on, and a front line's score.
+    /// </summary>
+    public static string ResultLine(int round, MatchState match)
+    {
+        string line = $"NET RESULT round {round}: {match.Result.Reason} won by {match.Result.Winner} at tick {match.EndTick}; " +
+                      string.Join(" ", match.Stats.Select(p => $"{p.PlayerId}:{p.Shots}/{p.Hits}/{p.Eliminations}/{p.Pickups}/{p.OutTick}"));
+        return match.FrontLine is not { } front ? line
+            : line + $"; points {front.Sides[0].Points}-{front.Sides[1].Points}, sent back {string.Join("/", match.Stats.Select(p => p.TimesOut))}";
+    }
+
     /// <summary>The session under way, if any.</summary>
     public static NetSession? Current { get; private set; }
 

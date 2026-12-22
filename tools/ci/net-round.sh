@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CI's networked rounds (architecture §16.14): a headless dedicated server and five headless players on this machine, over
-# real UDP, playing a round on every area in all three modes (tools/ci/net-round.jsonc), with bots filling to ten. Each
+# real UDP, playing a round on every area in every mode (tools/ci/net-round.jsonc), with bots filling to ten. Each
 # player has a bot at its controls, sending its commands through the network as a person's would:
 #   Ada, Bo and Cy  play fairly at 100 ms round trip, with jitter and 1% loss;
 #   Trigger         flips its trigger on every tick (--net-cheat=fire): the server must hold it to the fire rate;

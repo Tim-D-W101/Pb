@@ -115,6 +115,7 @@ public partial class MainMenu : Control
             GameSession.Size = last.Size;
             GameSession.TierId = last.Tier;
             GameSession.ObjectiveId = last.Objective.Length > 0 ? last.Objective : null;
+            GameSession.Balls = last.Balls > 0 ? last.Balls : null;
         }
 
         Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -586,7 +587,9 @@ public partial class MainMenu : Control
     private void AddRoundChoices(VBoxContainer card, AreaEntryDef entry, LevelLayout level)
     {
         TierDef[] tiers = entry.Tiers;
-        IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
+        IReadOnlyList<GameMode> modes = ModesFor(level);
+        FrontLineRules front = _data.Config.Rules.FrontLine;
+        int balls = front.BallsFor(GameSession.Balls ?? 0);
         bool again = GameSession.LevelId == entry.Id;
         IReadOnlyList<PlaceSpec> places = level.Places;
         int placeIndex = Math.Max(0, again ? places.ToList().FindIndex(p => p.Id == GameSession.PlaceId) : 0);
@@ -596,7 +599,8 @@ public partial class MainMenu : Control
         int size = again && GameSession.Size is { } last && mode.Sizes.Contains(last) ? last : mode.DefaultSize;
         // The objectives the place has room for and the mode plays (capture the flag and the VIP: two teams).
         ObjectiveChoice[] Offered(PlaceSpec p) =>
-            _data.Config.Rules.Objectives.Kinds.Where(k => level.ForPlace(p).Objectives.Offers(k.Kind) && k.PlayableIn(mode.Kind)).ToArray();
+            mode.IsFrontLine ? new[] { _data.Config.Rules.Objectives.Find(ObjectiveKind.Eliminate)! }
+                : _data.Config.Rules.Objectives.Kinds.Where(k => level.ForPlace(p).Objectives.Offers(k.Kind) && k.PlayableIn(mode.Kind)).ToArray();
         ObjectiveChoice[] objectives = Offered(place);
         ObjectiveChoice objective = objectives.FirstOrDefault(o => again && RecordBook.IdOf(o.Kind) == GameSession.ObjectiveId) ?? objectives[0];
         int tierIndex = Array.FindIndex(tiers, t => again && t.Id == GameSession.TierId);
@@ -675,6 +679,21 @@ public partial class MainMenu : Control
             int selected = Math.Max(0, mode.Sizes.ToList().IndexOf(size));
             sizes.AddChild(UiKit.ChoiceRow(mode.Kind == MatchModeKind.Solo ? "Opponents" : "Players", labels, selected,
                 k => size = mode.Sizes[k], $"Size_{entry.Id}_", buttonWidth: 140));
+            if (mode.IsFrontLine)
+            {
+                sizes.AddChild(UiKit.ChoiceRow("Paintballs", front.Balls.Select(n => $"{n} each").ToArray(), Math.Max(0, front.Balls.ToList().IndexOf(balls)),
+                    k => balls = front.Balls[k], $"Balls_{entry.Id}_", buttonWidth: 140));
+            }
+        }
+
+        // A front line is played where the level has barriers for it: picking the mode goes there, and picking anywhere
+        // else goes back to a plain round of teams.
+        void Press(string button)
+        {
+            if (columns.FindChild(button, recursive: true, owned: false) is Button b)
+            {
+                b.ButtonPressed = true;
+            }
         }
 
         where.AddChild(UiKit.ChoiceColumn("WHERE", places.Select(p => p.DisplayName).ToArray(), placeIndex, k =>
@@ -682,6 +701,11 @@ public partial class MainMenu : Control
             place = places[k];
             placeBlurb.Text = place.Description;
             still.Texture = PlaceStills.For(entry.Id, place.Id);
+            if (mode.IsFrontLine && level.FrontLineIn(place.Id) is null)
+            {
+                Press($"Mode_{entry.Id}_{Math.Max(0, modes.ToList().FindIndex(m => m.Kind == MatchModeKind.Teams && !m.IsFrontLine))}");
+            }
+
             ShowObjectives();
             ShowRecord();
         }, $"Place_{entry.Id}_", buttonWidth: 360));
@@ -693,6 +717,11 @@ public partial class MainMenu : Control
             mode = modes[k];
             size = mode.DefaultSize;
             modeBlurb.Text = mode.Description;
+            if (mode.IsFrontLine && level.FrontLineIn(place.Id) is null)
+            {
+                Press($"Place_{entry.Id}_{places.ToList().FindIndex(p => p.Id == level.FrontLines[0].Place.Id)}");
+            }
+
             ShowSizes();
             ShowObjectives();
             ShowRecord();
@@ -715,12 +744,15 @@ public partial class MainMenu : Control
         record.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         record.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         finish.AddChild(record);
-        Button start = UiKit.Button("Start", () => Play(entry, place, mode, size, mode.Kind == MatchModeKind.FreeForAll ? objectives[0] : objective, tier), 260);
+        Button start = UiKit.Button("Start", () => Play(entry, place, mode, size, mode.Kind == MatchModeKind.FreeForAll ? objectives[0] : objective, tier, balls), 260);
         start.Name = $"Start_{entry.Id}";
         start.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         finish.AddChild(start);
         how.AddChild(finish);
     }
+
+    /// <summary>The modes an area offers: a front line only where it has one.</summary>
+    private GameMode[] ModesFor(LevelLayout level) => _data.Config.Rules.Modes.Where(m => !m.IsFrontLine || level.OffersFrontLine).ToArray();
 
     private static string TierDetails(TierDef tier) =>
         $"{tier.DisplayName}: {RoundScreens.Clock(tier.TimeLimit_s)} on the clock · you start with {tier.StartPods} spare " +
@@ -812,7 +844,7 @@ public partial class MainMenu : Control
         Load(GameSession.LevelScene, LoadingCard.What.Of(round.Entry, round.Place, CircuitLaunch.Line(round)));
     }
 
-    private void Play(AreaEntryDef entry, PlaceSpec place, GameMode mode, int size, ObjectiveChoice objective, TierDef tier)
+    private void Play(AreaEntryDef entry, PlaceSpec place, GameMode mode, int size, ObjectiveChoice objective, TierDef tier, int balls)
     {
         // Free play is not a circuit round, even if the last one was.
         GameSession.StopId = null;
@@ -823,9 +855,11 @@ public partial class MainMenu : Control
         GameSession.Size = size;
         GameSession.TierId = tier.Id;
         GameSession.ObjectiveId = objectiveId;
-        _records.Remember(entry.Id, place.Id, mode.Id, size, tier.Id, objectiveId);
+        GameSession.Balls = balls;
+        _records.Remember(entry.Id, place.Id, mode.Id, size, tier.Id, objectiveId, balls);
         Profile.Save(_records);
-        string what = objective.Kind == ObjectiveKind.Eliminate || mode.Kind == MatchModeKind.FreeForAll ? "" : $" · {objective.DisplayName}";
+        string what = mode.IsFrontLine ? $" · {balls} paintballs each"
+            : objective.Kind == ObjectiveKind.Eliminate || mode.Kind == MatchModeKind.FreeForAll ? "" : $" · {objective.DisplayName}";
         Load(GameSession.LevelScene, LoadingCard.What.Of(entry, place, $"{mode.DisplayName} · {ModeText.Size(mode, size)}{what} · {tier.DisplayName}"));
     }
 
@@ -928,7 +962,6 @@ public partial class MainMenu : Control
 
         await CheckCircuit(problems);
 
-        IReadOnlyList<GameMode> modes = _data.Config.Rules.Modes;
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         if (areas.Length != _data.Areas.Areas.Length)
         {
@@ -941,6 +974,7 @@ public partial class MainMenu : Control
             // Every area is open: picking it shows its card, with all its places and the round choices.
             AreaEntryDef entry = areas[a];
             LevelLayout level = _data.Levels[entry.Id];
+            IReadOnlyList<GameMode> modes = ModesFor(level);
             if (_levels.FindChild($"Area_{a}", recursive: true, owned: false) is not Button areaButton)
             {
                 problems.Add($"{entry.Id}: no button to pick it");
@@ -979,8 +1013,8 @@ public partial class MainMenu : Control
 
                 for (int m = 0; m < modes.Count; m++)
                 {
-                    int objectives = _data.Config.Rules.Objectives.Kinds.Count(k => level.ForPlace(level.Places[p]).Objectives.Offers(k.Kind) &&
-                                                                                    k.PlayableIn(modes[m].Kind));
+                    int objectives = modes[m].IsFrontLine ? 0
+                        : _data.Config.Rules.Objectives.Kinds.Count(k => level.ForPlace(level.Places[p]).Objectives.Offers(k.Kind) && k.PlayableIn(modes[m].Kind));
                     buttons.First(b => b.Name == $"Mode_{entry.Id}_{m}").ButtonPressed = true;
                     int offered = _levels.FindChildren($"Size_{entry.Id}_*", nameof(Button), owned: false).Count(b => !b.IsQueuedForDeletion());
                     if (offered != modes[m].Sizes.Count)
@@ -1068,7 +1102,7 @@ public partial class MainMenu : Control
 
         bool ok = areas.Length >= 1 && problems.Count == 0;
         GD.Print($"SMOKE {(ok ? "PASS" : "FAIL")}: menu shows {areas.Length} area{(areas.Length == 1 ? "" : "s")} with {places} places to play, all open, each card on one screen, " +
-                 $"{modes.Count} modes with their sizes, objectives and the difficulty tiers, {settingsNote}, Play with others, " +
+                 $"{_data.Config.Rules.Modes.Count} modes with their sizes, objectives and the difficulty tiers, {settingsNote}, Play with others, " +
                  $"and the circuit's {_data.Journey.Stops.Count} stops" +
                  $"{(problems.Count > 0 ? ": " + string.Join("; ", problems) : "")}");
         GetTree().QuitCleanly(ok ? 0 : 1);

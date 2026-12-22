@@ -10,11 +10,16 @@ using Pb.Sim.Players;
 
 namespace Pb.Game.Ui;
 
-/// <summary>What a round is: the level (for the place in it), its difficulty tier, the mode, the size and the objective.</summary>
-public sealed record RoundInfo(LevelLayout Level, TierDef Tier, GameMode Mode, int Size, ObjectiveChoice Objective)
+/// <summary>
+/// What a round is: the level (for the place in it), its difficulty tier, the mode, the size and the objective; for a front
+/// line, how many paintballs each (<paramref name="Balls"/>).
+/// </summary>
+public sealed record RoundInfo(LevelLayout Level, TierDef Tier, GameMode Mode, int Size, ObjectiveChoice Objective, int Balls = 0)
 {
     /// <summary>"Free-for-all · 8 players · Normal", "Teams · 3 v 3 · Retrieve · Hard".</summary>
-    public string Line => Objective.Kind == ObjectiveKind.Eliminate
+    public string Line => Mode.IsFrontLine
+        ? $"{Mode.DisplayName} · {ModeText.Size(Mode, Size)} · {Balls} paintballs each · {Tier.DisplayName}"
+        : Objective.Kind == ObjectiveKind.Eliminate
         ? $"{Mode.DisplayName} · {ModeText.Size(Mode, Size)} · {Tier.DisplayName}"
         : $"{Mode.DisplayName} · {ModeText.Size(Mode, Size)} · {Objective.DisplayName} · {Tier.DisplayName}";
 
@@ -60,11 +65,17 @@ public sealed record SummaryFacts
     /// <summary>The objective's row in the numbers: "Case" or "Held", and how it ended.</summary>
     public (string Name, string Value)? ObjectiveRow { get; init; }
 
+    /// <summary>A front line's score, from your side (null in every other round).</summary>
+    public FrontLineFacts? FrontLine { get; init; }
+
     /// <summary>
     /// The circuit run has no stop left to open: this win was the last one. The headline says the circuit is complete.
     /// </summary>
     public bool CircuitComplete { get; init; }
 }
+
+/// <summary>A front line's score for the summary: each side's points, and the opponents each sent back.</summary>
+public sealed record FrontLineFacts(int Points, int TheirPoints, int Hits, int TheirHits);
 
 /// <summary>Builds the round's overlays: the briefing card before it starts and the summary after it ends.</summary>
 public static class RoundScreens
@@ -79,8 +90,9 @@ public static class RoundScreens
     /// waiting for, the countdown), and Back becomes Leave.
     /// </param>
     /// <param name="you">Your player (for an objective that depends on your side: whose VIP it is, or that it's you).</param>
+    /// <param name="front">The front line, when that's what is being played: its rules in place of a round's.</param>
     public static Control Briefing(RoundInfo round, Action start, Action back, Control? map = null, ObjectiveState? objective = null,
-        string? waiting = null, PlayerState? you = null, Func<int, string?>? nameOf = null)
+        string? waiting = null, PlayerState? you = null, Func<int, string?>? nameOf = null, FrontLineState? front = null)
     {
         TierDef tier = round.Tier;
         bool phone = TouchUi.Phone;
@@ -95,7 +107,7 @@ public static class RoundScreens
             column.AddChild(partName);
         }
 
-        Label clock = UiKit.Body($"{round.Line} · {Clock(tier.TimeLimit_s)} on the clock", phone ? 18 : 22, UiKit.Dim, wrap: phone);
+        Label clock = UiKit.Body($"{round.Line} · {Clock(front?.Rules.MatchTime ?? tier.TimeLimit_s)} on the clock", phone ? 18 : 22, UiKit.Dim, wrap: phone);
         column.AddChild(clock);
         int buttonsAt = column.GetChildCount();
         // On a phone the text is as wide as a card that clears a notch, with the plan below.
@@ -118,13 +130,15 @@ public static class RoundScreens
         description.CustomMinimumSize = new Vector2(text, 0);
         column.AddChild(description);
         column.AddChild(new HSeparator());
-        var lines = new List<string>(objective is null ? Goal(round) : Goal(round.Mode, objective, you, nameOf))
-        {
-            "One hit and you're out, them too. A bounce doesn't count.",
-            $"You start with a full loader and {tier.StartPods} pod{(tier.StartPods == 1 ? "" : "s")}. " + Pickups(round),
-            TouchUi.Phone ? "Crouch to move quietly, and AIM for a careful shot: the view narrows and the look slows."
-                : "Crouch to move quietly, lean (Q/E) round corners, and swap shoulders (X) for left-hand edges.",
-        };
+        string moving = TouchUi.Phone ? "Crouch to move quietly, and AIM for a careful shot: the view narrows and the look slows."
+            : "Crouch to move quietly, lean (Q/E) round corners, and swap shoulders (X) for left-hand edges.";
+        List<string> lines = front is not null ? new List<string>(FrontLineGoal(front)) { moving }
+            : new List<string>(objective is null ? Goal(round) : Goal(round.Mode, objective, you, nameOf))
+            {
+                "One hit and you're out, them too. A bounce doesn't count.",
+                $"You start with a full loader and {tier.StartPods} pod{(tier.StartPods == 1 ? "" : "s")}. " + Pickups(round),
+                moving,
+            };
         if (round.Place is not null)
         {
             lines.Insert(lines.Count - 1, "The round stays inside the boundary tape: you can't walk out, but paint flies over it.");
@@ -197,6 +211,21 @@ public static class RoundScreens
         // Waiting for others, nothing has the focus: a press of Space or Enter mustn't leave the game.
         go?.CallDeferred(Control.MethodName.GrabFocus);
         return overlay;
+    }
+
+    /// <summary>How a front line's played, with its own numbers.</summary>
+    private static string[] FrontLineGoal(FrontLineState front)
+    {
+        FrontLineRules r = front.Rules;
+        static string Secs(float s) => $"{s:0.#} second{(s == 1f ? "" : "s")}";
+        return new[]
+        {
+            $"Both sides start behind their own barrier. Get someone behind theirs and hold it for {Secs(r.Hold)} with none of them there for a point: " +
+            $"first to {r.PointsToWin} wins.",
+            $"Hit, you're sent back: after {Secs(r.SendBack)} you're behind your own barrier with a full load, and paint can't touch you for {Secs(r.Shield)}, " +
+            $"till you fire or cross it.{(r.TeammateHitsCount ? "" : " A teammate's paint doesn't count.")}",
+            $"You have {front.Balls} paintballs, all in the loader, and no pods. Run low and you're filled up after {Secs(r.Refill)} back behind your barrier.",
+        };
     }
 
     /// <summary>What's lying around to pick up where the round is.</summary>
@@ -367,11 +396,26 @@ public static class RoundScreens
             rows.Add(objectiveRow);
         }
 
-        rows.Add(("Eliminations", $"{you.Eliminations} of {facts.Opponents}"));
+        if (facts.FrontLine is { } front)
+        {
+            rows.Add(("Points", $"{front.Points} : {front.TheirPoints}"));
+            rows.Add(("Sides' hits", $"{front.Hits} : {front.TheirHits}"));
+            rows.Add(("You sent back", you.Eliminations.ToString()));
+            rows.Add(("Times you were", you.TimesOut.ToString()));
+        }
+        else
+        {
+            rows.Add(("Eliminations", $"{you.Eliminations} of {facts.Opponents}"));
+        }
+
         rows.Add(("Shots", you.Shots.ToString()));
         rows.Add(("Hits", you.Hits.ToString()));
         rows.Add(("Accuracy", you.Shots > 0 ? $"{you.Accuracy * 100:0}%" : "–"));
-        rows.Add(("Pickups", you.Pickups.ToString()));
+        if (facts.FrontLine is null)
+        {
+            rows.Add(("Pickups", you.Pickups.ToString()));
+        }
+
         column.AddChild(phone ? PhoneStats(rows, textWidth) : DesktopStats(rows));
         if (note is not null)
         {
@@ -458,6 +502,16 @@ public static class RoundScreens
             return mode.Kind == MatchModeKind.FreeForAll
                 ? ("ELIMINATED", UiKit.Bad, $"You placed {ModeText.Ordinal(f.Placing)} of {f.Players}; {f.OthersLeft} still in.{hit}")
                 : ("YOU'RE OUT", UiKit.Bad, $"Your team fights on: {f.OursLeft} of yours against {f.OthersLeft}.{hit}");
+        }
+
+        switch (outcome)
+        {
+            case RoundOutcome.FrontLineWon:
+                return ("YOUR SIDE WINS", UiKit.Good, f.ObjectiveLine ?? "");
+            case RoundOutcome.FrontLineLost:
+                return ("THEIR SIDE WINS", UiKit.Bad, f.ObjectiveLine ?? "");
+            case RoundOutcome.FrontLineDrawn:
+                return ("A DRAW", UiKit.Accent, f.ObjectiveLine ?? "");
         }
 
         if (outcome == RoundOutcome.Extracted)

@@ -15,7 +15,6 @@ public partial class OpponentPawn : PawnBody, IPlayerDriver
     private ICommandSource _pilot = null!;
     private Label3D _callout = null!;
     private float _calloutLeft;
-    private bool _removed;
     private Label3D? _name;
     private float _nameAbove;
     private float _nameRange;
@@ -78,6 +77,15 @@ public partial class OpponentPawn : PawnBody, IPlayerDriver
         }
     }
 
+    /// <summary>Front line: back behind their barrier, clean: no paint on them and nothing called over their head.</summary>
+    public override void PutBack(float yaw)
+    {
+        base.PutBack(yaw);
+        Visual.StartAfresh();
+        _calloutLeft = 0f;
+        _callout.Visible = false;
+    }
+
     /// <summary>Hands the opponent to another pilot (a scripted scene's).</summary>
     public void Steer(ICommandSource pilot) => _pilot = pilot;
 
@@ -109,11 +117,9 @@ public partial class OpponentPawn : PawnBody, IPlayerDriver
             {
                 FollowState();
             }
-            else if (!_removed)
+            else
             {
-                _removed = true;
-                CollisionLayer = 0;
-                CollisionMask = 0;
+                TakeOff();
             }
 
             Visual.Capture();
@@ -127,14 +133,8 @@ public partial class OpponentPawn : PawnBody, IPlayerDriver
         }
         else
         {
-            if (!_removed)
-            {
-                // Walked off: out of everyone's way.
-                _removed = true;
-                CollisionLayer = 0;
-                CollisionMask = 0;
-            }
-
+            // Walked off: out of everyone's way.
+            TakeOff();
             if (_pilot.EveryTick)
             {
                 _pilot.Next(tick, State);

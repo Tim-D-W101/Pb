@@ -16,6 +16,8 @@ public partial class PawnBody : CharacterBody3D
     private CollisionShape3D _collider = null!;
     private CapsuleShape3D _capsule = null!;
     private bool _seated;
+    private uint _layer;
+    private uint _mask;
 
     public PlayerState State { get; private set; } = null!;
 
@@ -24,6 +26,9 @@ public partial class PawnBody : CharacterBody3D
     /// copy puts the server's state back before replaying, and the body hasn't moved since.
     /// </summary>
     protected bool? GroundedOverride { get; set; }
+
+    /// <summary>Walked off the field: out of everyone's way.</summary>
+    protected bool Removed { get; private set; }
 
     protected SimWorld Sim { get; private set; } = null!;
 
@@ -38,6 +43,36 @@ public partial class PawnBody : CharacterBody3D
         State.Position = position;
         State.Velocity = System.Numerics.Vector3.Zero;
         State.Yaw = yaw;
+    }
+
+    /// <summary>
+    /// Front line: back behind their barrier, where the sim has just put them. The body jumps there, still and facing
+    /// <paramref name="yaw"/>, and is in everyone's way again if it had walked off.
+    /// </summary>
+    public virtual void PutBack(float yaw)
+    {
+        Teleport(State.Position, yaw);
+        FollowState(grounded: true);
+        if (Removed)
+        {
+            Removed = false;
+            CollisionLayer = _layer;
+            CollisionMask = _mask;
+        }
+    }
+
+    /// <summary>Takes the body out of everyone's way, once, when they've walked off.</summary>
+    protected void TakeOff()
+    {
+        if (Removed)
+        {
+            return;
+        }
+
+        Removed = true;
+        (_layer, _mask) = (CollisionLayer, CollisionMask);
+        CollisionLayer = 0;
+        CollisionMask = 0;
     }
 
     protected void InitializeBody(SimWorld sim, PlayerState state)

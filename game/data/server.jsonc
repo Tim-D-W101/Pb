@@ -13,10 +13,13 @@
 
   // The rounds it plays in turn, starting again from the first after the last. level and place are ids from
   // levels/areas.jsonc and each level's "places" (place null: the whole area); mode solo (co-op against the squad),
-  // teams or ffa; size as the menus have it (opponents, players a side, or players); objective eliminate, retrieve
-  // or hold (free-for-all is always eliminate); tier the difficulty.
+  // teams, ffa or frontline; size as the menus have it (opponents, players a side, or players); objective eliminate,
+  // retrieve or hold (free-for-all is always eliminate, and so is a front line); tier the difficulty. A front line (only on
+  // areas set out for it) also takes "balls", how many paintballs everyone leaves their barrier with (50, 100 or 200;
+  // left out, 100).
   "rotation": [
     { "level": "oxbarrow_works", "place": null, "mode": "teams", "size": 4, "objective": "eliminate", "tier": "normal" },
+    { "level": "rail_yard", "place": "wagons", "mode": "frontline", "size": 4, "balls": 100, "objective": "eliminate", "tier": "normal" },
     { "level": "rail_yard", "place": null, "mode": "teams", "size": 4, "objective": "retrieve", "tier": "normal" },
     { "level": "cold_store", "place": null, "mode": "solo", "size": 6, "objective": "eliminate", "tier": "normal" },
     { "level": "hospital_wing", "place": "wings", "mode": "ffa", "size": 8, "objective": "eliminate", "tier": "normal" }
