@@ -79,9 +79,9 @@ public partial class LevelBuilder : Node3D
     /// templates (<see cref="LevelLayout.Buildings"/>).
     /// </summary>
     public void Build(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null, WoodsDef? woods = null,
-        TerrainViewDef? terrainView = null)
+        TerrainViewDef? terrainView = null, RoomLightDef? rooms = null)
     {
-        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView))
+        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView, rooms))
         {
         }
     }
@@ -105,7 +105,7 @@ public partial class LevelBuilder : Node3D
     /// been run to its end.
     /// </summary>
     public IEnumerable<Part> BuildInParts(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null,
-        WoodsDef? woods = null, TerrainViewDef? terrainView = null)
+        WoodsDef? woods = null, TerrainViewDef? terrainView = null, RoomLightDef? rooms = null)
     {
         _terrainView = terrainView;
         var clock = new Pb.Game.Core.LoadClock();
@@ -228,9 +228,9 @@ public partial class LevelBuilder : Node3D
         clock.Lap("meshes");
         BuildCollision(level);
         BuildOccluders(level);
-        if (ambientProbes)
+        if (ambientProbes && rooms is not null)
         {
-            BuildAmbientProbes(level);
+            BuildAmbientProbes(level, rooms);
         }
 
         clock.Lap("colliders");
@@ -424,9 +424,10 @@ public partial class LevelBuilder : Node3D
 
     /// <summary>
     /// Indoor areas get an interior reflection probe whose ambient light follows the area's light
-    /// level, so rooms are dim and shafts of sun through windows stand out even without GI.
+    /// level (presentation.jsonc lighting "rooms"), so rooms are dimmer than the yard and the sun through their windows
+    /// stands out even without GI, and nobody across one is ever lost in the dark.
     /// </summary>
-    private void BuildAmbientProbes(LevelLayout level)
+    private void BuildAmbientProbes(LevelLayout level, RoomLightDef rooms)
     {
         foreach (AreaSpec area in level.Areas)
         {
@@ -441,14 +442,15 @@ public partial class LevelBuilder : Node3D
             {
                 Name = "Probe_" + area.Name.Replace(' ', '_').Replace(',', '_'),
                 Position = ((b.Min + b.Max) * 0.5f).ToGodot(),
-                Size = size + new Vector3(0.6f, 0.4f, 0.6f),
+                Size = size + Vector3.One * (rooms.Blend_m * 2f),
                 Interior = true,
                 BoxProjection = true,
                 UpdateMode = ReflectionProbe.UpdateModeEnum.Once,
                 AmbientMode = ReflectionProbe.AmbientModeEnum.Color,
-                AmbientColor = new Color(0.62f, 0.6f, 0.57f),
-                AmbientColorEnergy = 0.18f + 0.55f * area.Light,
-                Intensity = 0.6f,
+                BlendDistance = rooms.Blend_m,
+                AmbientColor = Color.FromHtml(rooms.Color),
+                AmbientColorEnergy = rooms.EnergyFor(area.Name, area.Light),
+                Intensity = rooms.Reflections,
             });
         }
     }

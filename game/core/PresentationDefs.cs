@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Pb.Sim.Data;
 
 namespace Pb.Game.Core;
@@ -57,6 +59,41 @@ public sealed class PresentationDef : IValidatable
     public GraphicsDef Graphics { get; set; } = new();
 
     public LightingDef Lighting { get; set; } = new();
+
+    /// <summary>
+    /// What differs from <see cref="Lighting"/> at each place, by level id (<see cref="TrainingGroundPlace"/> for the
+    /// training ground, <see cref="MenuPlace"/> for the picture behind the menus, over its level's own light): only the
+    /// keys that change. Read it through <see cref="LightingAt"/>.
+    /// </summary>
+    public Dictionary<string, JsonElement> LightingByPlace { get; set; } = new();
+
+    public const string TrainingGroundPlace = "training_ground";
+
+    public const string MenuPlace = "menu";
+
+    private readonly Dictionary<string, LightingDef> _lightingAt = new();
+
+    /// <summary>
+    /// The light at a place: <see cref="Lighting"/> with that place's changes laid over it, and those of the places named
+    /// after it over those (the menu's over its level's). A place with none of its own has the base light. The one place
+    /// this is worked out; the levels, the training ground and the menu all ask here.
+    /// </summary>
+    public LightingDef LightingAt(params string[] places)
+    {
+        string key = string.Join('+', places);
+        if (!_lightingAt.TryGetValue(key, out LightingDef? light))
+        {
+            light = Lighting;
+            foreach (string place in places)
+            {
+                light = LightingByPlace.TryGetValue(place, out JsonElement changes) ? light.With(changes) : light;
+            }
+
+            _lightingAt[key] = light;
+        }
+
+        return light;
+    }
 
     public HorizonDef Horizon { get; set; } = new();
 
@@ -194,6 +231,19 @@ public sealed class PresentationDef : IValidatable
         Audio.Validate(v.Scope(nameof(Audio)));
         Graphics.Validate(v.Scope(nameof(Graphics)));
         Lighting.Validate(v.Scope(nameof(Lighting)));
+        foreach (string place in LightingByPlace.Keys)
+        {
+            Validator scope = v.Scope($"{nameof(LightingByPlace)}.{place}");
+            try
+            {
+                LightingAt(place).Validate(scope);
+            }
+            catch (JsonException ex)
+            {
+                scope.Error("", ex.Message);
+            }
+        }
+
         Horizon.Validate(v.Scope(nameof(Horizon)));
         Weeds.Validate(v.Scope(nameof(Weeds)));
         Cracks.Validate(v.Scope(nameof(Cracks)));
@@ -1505,6 +1555,9 @@ public sealed class GraphicsDef : IValidatable
 
     public float FsrSharpness { get; set; }
 
+    /// <summary>The corner shading of the presets that turn it on.</summary>
+    public CornerShadingDef CornerShading { get; set; } = new();
+
     public GraphicsPresetDef[] Presets { get; set; } = System.Array.Empty<GraphicsPresetDef>();
 
     public GraphicsPresetDef Find(string name)
@@ -1542,6 +1595,7 @@ public sealed class GraphicsDef : IValidatable
             {
                 p.ShadowSize = quality.ShadowSize;
                 p.ShadowDistance_m = quality.ShadowDistance_m;
+                p.ShadowFilter = quality.ShadowFilter;
             }
         }
 
@@ -1624,6 +1678,7 @@ public sealed class GraphicsDef : IValidatable
             v.Error(nameof(FrameCapMobile), $"{FrameCapMobile} isn't one of the frame caps offered ({string.Join(", ", GameSettings.FrameCaps)})");
         }
 
+        CornerShading.Validate(v.Scope(nameof(CornerShading)));
         MobileBudget.Validate(v.Scope(nameof(MobileBudget)));
         AutoScale.Validate(v.Scope(nameof(AutoScale)));
     }
@@ -1716,6 +1771,36 @@ public sealed class MobileBudgetDef : IValidatable
     }
 }
 
+/// <summary>
+/// The shading in corners and under things (screen-space ambient occlusion, a preset's <c>ssao</c>), and the light
+/// bounced off what's near (<c>ssil</c>): how far they look round each point, how strong, and how much of the corner
+/// shading shows in full sun too (0-1), which keeps things sitting on the ground at midday.
+/// </summary>
+public sealed class CornerShadingDef : IValidatable
+{
+    public float Radius_m { get; set; }
+
+    public float Intensity { get; set; }
+
+    public float Power { get; set; }
+
+    public float InSun { get; set; }
+
+    public float BounceRadius_m { get; set; }
+
+    public float BounceIntensity { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Radius_m), Radius_m, 0.05, 16);
+        v.InRange(nameof(Intensity), Intensity, 0, 16);
+        v.InRange(nameof(Power), Power, 0.1, 8);
+        v.InRange(nameof(InSun), InSun, 0, 1);
+        v.InRange(nameof(BounceRadius_m), BounceRadius_m, 0.05, 16);
+        v.InRange(nameof(BounceIntensity), BounceIntensity, 0, 16);
+    }
+}
+
 public sealed class GraphicsPresetDef : IValidatable
 {
     public string Name { get; set; } = "";
@@ -1781,6 +1866,42 @@ public sealed class GraphicsPresetDef : IValidatable
     [Optional]
     public int ShadowSplits { get; set; } = 4;
 
+    /// <summary>
+    /// How finely the sun's shadow edges are smoothed: 0 (hard) to 5, as Godot's soft shadow filter quality. Each step
+    /// takes more samples of the shadow map a pixel.
+    /// </summary>
+    [Optional]
+    public int ShadowFilter { get; set; } = 2;
+
+    /// <summary>Whether one shadow split fades into the next, instead of a line on the ground where the shadows coarsen.</summary>
+    [Optional]
+    public bool ShadowBlend { get; set; }
+
+    /// <summary>How finely the corner shading is worked out: 0 to 4 (Godot's SSAO quality), and at half the picture's size or all of it.</summary>
+    [Optional]
+    public int SsaoQuality { get; set; } = 2;
+
+    [Optional]
+    public bool SsaoHalf { get; set; } = true;
+
+    /// <summary>
+    /// How sharp the surfaces' textures stay where they're seen at a glance (the ground ahead of you): up to this many
+    /// samples, as a power of two (0 = off, 2 = 4, 4 = 16).
+    /// </summary>
+    [Optional]
+    public int Anisotropy { get; set; } = 2;
+
+    /// <summary>
+    /// The clouds' steps: the drifting clouds are marched through this many times a pixel of sky, which gives them
+    /// height; 0 draws them flat (phones and Low).
+    /// </summary>
+    [Optional]
+    public int CloudSteps { get; set; }
+
+    /// <summary>Temporal antialiasing (each frame blended with the last ones): the smoothest edges, a little softer in motion.</summary>
+    [Optional]
+    public bool Taa { get; set; }
+
     /// <summary>How far the level's trees are drawn, as a share of presentation.jsonc <c>woods</c>'s ranges.</summary>
     [Optional]
     public float ViewScale { get; set; } = 1f;
@@ -1817,6 +1938,10 @@ public sealed class GraphicsPresetDef : IValidatable
             v.Error(nameof(ShadowSplits), $"{ShadowSplits} is not 1, 2 or 4");
         }
 
+        v.InRange(nameof(ShadowFilter), ShadowFilter, 0, 5);
+        v.InRange(nameof(SsaoQuality), SsaoQuality, 0, 4);
+        v.InRange(nameof(Anisotropy), Anisotropy, 0, 4);
+        v.InRange(nameof(CloudSteps), CloudSteps, 0, 64);
         v.InRange(nameof(ViewScale), ViewScale, 0.2, 2);
         v.InRange(nameof(LodThreshold_px), LodThreshold_px, 0, 32);
     }
@@ -2678,7 +2803,11 @@ public sealed class CharacterClipsDef
     public string? CrouchWalk { get; set; }
 }
 
-/// <summary>Sun, sky and atmosphere (spec mood: overcast late afternoon).</summary>
+/// <summary>
+/// The light at a place: the sun, the sky, the shade, the haze far off, how rooms are lit and how the picture is toned.
+/// presentation.jsonc <c>lighting</c> is the base, and <c>lightingByPlace</c> what each place changes
+/// (<see cref="PresentationDef.LightingAt"/>).
+/// </summary>
 public sealed class LightingDef : IValidatable
 {
     /// <summary>Sun height above the horizon.</summary>
@@ -2697,46 +2826,269 @@ public sealed class LightingDef : IValidatable
 
     public string SkyHorizonColor { get; set; } = "";
 
+    /// <summary>How quickly the sky goes from its horizon colour to its top colour: lower keeps the pale band low.</summary>
+    public float SkyCurve { get; set; }
+
+    /// <summary>How bright the sky itself is drawn (and so how much light it sheds).</summary>
+    public float SkyEnergy { get; set; }
+
+    public SunGlowDef SunGlow { get; set; } = new();
+
+    /// <summary>What the sky's light bounces up off (the underside of the sky, below the haze).</summary>
     public string GroundColor { get; set; } = "";
 
     /// <summary>0 = clear sky, 1 = fully overcast.</summary>
     public float CloudCover { get; set; }
 
+    /// <summary>How bright the shade is: the light that comes from everywhere but the sun.</summary>
     public float AmbientEnergy { get; set; }
 
-    public string FogColor { get; set; } = "";
+    /// <summary>
+    /// The shade's own colour, and the share of its light that's the sky's instead (0-1): all sky turns the shade blue
+    /// under a blue sky, none lights every side of a thing alike.
+    /// </summary>
+    public string AmbientColor { get; set; } = "";
 
-    public float FogDensity { get; set; }
+    public float AmbientSkyShare { get; set; }
 
-    public float Exposure { get; set; }
+    public PhoneLightDef OnPhone { get; set; } = new();
+
+    public HazeDef Haze { get; set; } = new();
+
+    public ToneDef Tone { get; set; } = new();
+
+    public GlowDef Glow { get; set; } = new();
+
+    public RoomLightDef Rooms { get; set; } = new();
 
     public CloudsDef Clouds { get; set; } = new();
 
     public VolumetricFogDef VolumetricFog { get; set; } = new();
 
+    /// <summary>
+    /// This light with <paramref name="changes"/> laid over it: the same keys, only those that differ, and inside a block
+    /// only that block's keys that differ. A key the light hasn't got is an error, as it is anywhere in the data.
+    /// </summary>
+    public LightingDef With(JsonElement changes)
+    {
+        JsonObject whole = JsonSerializer.SerializeToNode(this, Jsonc.Options)!.AsObject();
+        Lay(changes, whole);
+        return whole.Deserialize<LightingDef>(Jsonc.Options)!;
+    }
+
+    private static void Lay(JsonElement changes, JsonObject over)
+    {
+        if (changes.ValueKind != JsonValueKind.Object)
+        {
+            throw new JsonException("each place takes the lighting keys it changes, in { }");
+        }
+
+        foreach (JsonProperty change in changes.EnumerateObject())
+        {
+            if (change.Value.ValueKind == JsonValueKind.Object && over[change.Name] is JsonObject block)
+            {
+                Lay(change.Value, block);
+            }
+            else
+            {
+                over[change.Name] = JsonNode.Parse(change.Value.GetRawText());
+            }
+        }
+    }
+
     public void Validate(Validator v)
     {
+        SunGlow.Validate(v.Scope(nameof(SunGlow)));
+        OnPhone.Validate(v.Scope(nameof(OnPhone)));
+        Haze.Validate(v.Scope(nameof(Haze)));
+        Tone.Validate(v.Scope(nameof(Tone)));
+        Glow.Validate(v.Scope(nameof(Glow)));
+        Rooms.Validate(v.Scope(nameof(Rooms)));
         Clouds.Validate(v.Scope(nameof(Clouds)));
         VolumetricFog.Validate(v.Scope(nameof(VolumetricFog)));
         v.InRange(nameof(SunElevation_deg), SunElevation_deg, 1, 89);
         v.InRange(nameof(SunAzimuth_deg), SunAzimuth_deg, 0, 360);
         v.InRange(nameof(SunEnergy), SunEnergy, 0, 16);
         v.InRange(nameof(SunShadowBlur), SunShadowBlur, 0, 8);
+        v.InRange(nameof(SkyCurve), SkyCurve, 0.01, 1);
+        v.InRange(nameof(SkyEnergy), SkyEnergy, 0, 8);
         v.InRange(nameof(CloudCover), CloudCover, 0, 1);
         v.InRange(nameof(AmbientEnergy), AmbientEnergy, 0, 16);
-        v.InRange(nameof(FogDensity), FogDensity, 0, 0.1);
-        v.InRange(nameof(Exposure), Exposure, 0.05, 16);
+        v.InRange(nameof(AmbientSkyShare), AmbientSkyShare, 0, 1);
         foreach ((string key, string value) in new[]
                  {
                      (nameof(SunColor), SunColor), (nameof(SkyTopColor), SkyTopColor), (nameof(SkyHorizonColor), SkyHorizonColor),
-                     (nameof(GroundColor), GroundColor), (nameof(FogColor), FogColor),
+                     (nameof(GroundColor), GroundColor), (nameof(AmbientColor), AmbientColor),
                  })
         {
-            if (!Godot.Color.HtmlIsValid(value))
-            {
-                v.Error(key, $"'{value}' is not a valid colour");
-            }
+            TrainingGroundDef.Colour(v, key, value);
         }
+    }
+}
+
+/// <summary>The sun as the sky draws it: its disc's width, and the glow round it (how far it reaches, how strong).</summary>
+public sealed class SunGlowDef : IValidatable
+{
+    public float Disc_deg { get; set; }
+
+    public float Reach_deg { get; set; }
+
+    public float Strength { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Disc_deg), Disc_deg, 0, 10);
+        v.InRange(nameof(Reach_deg), Reach_deg, 1, 90);
+        v.InRange(nameof(Strength), Strength, 0, 4);
+    }
+}
+
+/// <summary>
+/// The shares of the sun's light and the shade's that the Compatibility renderer (phones) draws with: it adds the sun to
+/// the shade in the screen's colours, not in light, which would otherwise wash out everything in the sun.
+/// </summary>
+public sealed class PhoneLightDef : IValidatable
+{
+    public float Sun { get; set; }
+
+    public float Shade { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Sun), Sun, 0, 2);
+        v.InRange(nameof(Shade), Shade, 0, 2);
+    }
+}
+
+/// <summary>
+/// The haze far off: nothing nearer than <see cref="From_m"/>, thickening to <see cref="Most"/> (0-1) at
+/// <see cref="To_m"/>, slower at first the higher <see cref="Curve"/> is. The edge of the world goes into it, so the sky
+/// below the horizon is its colour too; <see cref="SkyShare"/> is how much of it is the sky's colour that way instead.
+/// </summary>
+public sealed class HazeDef : IValidatable
+{
+    public string Color { get; set; } = "";
+
+    public float From_m { get; set; }
+
+    public float To_m { get; set; }
+
+    public float Curve { get; set; }
+
+    public float Most { get; set; }
+
+    public float SkyShare { get; set; }
+
+    public void Validate(Validator v)
+    {
+        TrainingGroundDef.Colour(v, nameof(Color), Color);
+        v.InRange(nameof(From_m), From_m, 0, 5000);
+        v.InRange(nameof(To_m), To_m, From_m + 1f, 10000);
+        v.InRange(nameof(Curve), Curve, 0.1, 8);
+        v.InRange(nameof(Most), Most, 0, 1);
+        v.InRange(nameof(SkyShare), SkyShare, 0, 1);
+    }
+}
+
+/// <summary>
+/// How the light is turned into the picture's colours: the curve it's fitted to the screen with, the brightness that
+/// reads as pure white, the exposure, and the colours' strength and contrast after it (1 = as they come).
+/// </summary>
+public sealed class ToneDef : IValidatable
+{
+    public string Curve { get; set; } = "";
+
+    public float White { get; set; }
+
+    public float Exposure { get; set; }
+
+    public float Saturation { get; set; }
+
+    public float Contrast { get; set; }
+
+    public Godot.Environment.ToneMapper Mapper => Curve switch
+    {
+        "linear" => Godot.Environment.ToneMapper.Linear,
+        "reinhard" => Godot.Environment.ToneMapper.Reinhardt,
+        "filmic" => Godot.Environment.ToneMapper.Filmic,
+        "agx" => Godot.Environment.ToneMapper.Agx,
+        _ => Godot.Environment.ToneMapper.Aces,
+    };
+
+    public void Validate(Validator v)
+    {
+        if (Curve is not ("linear" or "reinhard" or "filmic" or "aces" or "agx"))
+        {
+            v.Error(nameof(Curve), $"'{Curve}' is not one of linear, reinhard, filmic, aces, agx");
+        }
+
+        v.InRange(nameof(White), White, 1, 32);
+        v.InRange(nameof(Exposure), Exposure, 0.05, 16);
+        v.InRange(nameof(Saturation), Saturation, 0, 3);
+        v.InRange(nameof(Contrast), Contrast, 0.2, 3);
+    }
+}
+
+/// <summary>
+/// The glow round what's brighter than the screen can show, on the presets that turn it on: how strong, how much
+/// everything glows a little (bloom), and how bright a thing has to be (1 = white in full light).
+/// </summary>
+public sealed class GlowDef : IValidatable
+{
+    public float Intensity { get; set; }
+
+    public float Bloom { get; set; }
+
+    public float Threshold { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Intensity), Intensity, 0, 4);
+        v.InRange(nameof(Bloom), Bloom, 0, 1);
+        v.InRange(nameof(Threshold), Threshold, 0, 8);
+    }
+}
+
+/// <summary>
+/// How rooms are lit where no light of their own reaches (LevelBuilder's probe for each indoor area): the colour, how
+/// bright the darkest is and how much a fully lit one (a kit building's area "light" of 1) has on top, and how much a
+/// room's surfaces mirror it. The rooms' "light" in the kit is gameplay (bots see worse in the dark), so brightening
+/// the look is done here.
+/// </summary>
+public sealed class RoomLightDef : IValidatable
+{
+    public string Color { get; set; } = "";
+
+    public float Least { get; set; }
+
+    public float PerLight { get; set; }
+
+    /// <summary>What some rooms have on top, by area name: those whose walls are too dark for the light the rest have.</summary>
+    public Dictionary<string, float> Extra { get; set; } = new();
+
+    public float Reflections { get; set; }
+
+    /// <summary>
+    /// How far outside a room its light fades out (through a doorway, into the next room's or the daylight). The engine
+    /// fades a probe inside its box, so the box is this much bigger than the room all round: its walls, floor and ceiling
+    /// have all of its light.
+    /// </summary>
+    public float Blend_m { get; set; }
+
+    public float EnergyFor(string area, float light) => Least + PerLight * light + Extra.GetValueOrDefault(area);
+
+    public void Validate(Validator v)
+    {
+        TrainingGroundDef.Colour(v, nameof(Color), Color);
+        v.InRange(nameof(Least), Least, 0, 8);
+        v.InRange(nameof(PerLight), PerLight, 0, 8);
+        foreach ((string area, float extra) in Extra)
+        {
+            v.InRange($"{nameof(Extra)}.{area}", extra, -4, 8);
+        }
+
+        v.InRange(nameof(Reflections), Reflections, 0, 2);
+        v.InRange(nameof(Blend_m), Blend_m, 0, 10);
     }
 }
 
@@ -2767,10 +3119,10 @@ public sealed class VolumetricFogDef : IValidatable
 /// <summary>
 /// The deck of cloud drifting over the sky (game/world/CloudDeck.cs): its height, the size of its noise's
 /// tile on it (bigger makes bigger clouds), the wind moving it ([x, z] m/s: +x east, +z south), how
-/// opaque the thickest cloud is, its lit and shaded colours (sRGB), how much of the sky's own still
-/// cloud cover stays showing behind it as a higher layer (0-1), and the heights in the sky (degrees above
-/// the horizon) that layer fades out between, before it pinches to a smear overhead. How much sky it
-/// covers is the lighting's cloudCover.
+/// opaque the thickest cloud is, its lit and shaded colours (sRGB), how tall the clouds stand and how puffy their edges
+/// are (0-1), the noise's seed, and the thin, still, high cloud painted on the sky behind them: how strongly it shows
+/// (0-1), how much of the sky it covers, and the heights in the sky (degrees above the horizon) it fades out between,
+/// before it pinches to a smear overhead. How much sky the deck covers is the lighting's cloudCover.
 /// </summary>
 public sealed class CloudsDef : IValidatable
 {
@@ -2786,7 +3138,18 @@ public sealed class CloudsDef : IValidatable
 
     public string ShadeColor { get; set; } = "";
 
+    /// <summary>How much brighter than white the sunlit cloud is drawn, before the tone curve.</summary>
+    public float Brightness { get; set; }
+
+    public float Tall_m { get; set; }
+
+    public float Puff { get; set; }
+
+    public int Seed { get; set; }
+
     public float HighLayer { get; set; }
+
+    public float HighLayerCover { get; set; }
 
     public float[] HighLayerFade_deg { get; set; } = System.Array.Empty<float>();
 
@@ -2802,7 +3165,12 @@ public sealed class CloudsDef : IValidatable
         v.InRange(nameof(Opacity), Opacity, 0, 1);
         TrainingGroundDef.Colour(v, nameof(LitColor), LitColor);
         TrainingGroundDef.Colour(v, nameof(ShadeColor), ShadeColor);
+        v.InRange(nameof(Brightness), Brightness, 0.1, 8);
+        v.InRange(nameof(Tall_m), Tall_m, 10, 3000);
+        v.InRange(nameof(Puff), Puff, 0, 1);
+        v.InRange(nameof(Seed), Seed, 0, 1000000);
         v.InRange(nameof(HighLayer), HighLayer, 0, 1);
+        v.InRange(nameof(HighLayerCover), HighLayerCover, 0, 1);
         FlockDef.Pair(v, nameof(HighLayerFade_deg), HighLayerFade_deg, 0f, 90f);
     }
 }
@@ -5050,7 +5418,7 @@ public sealed class CreepersDef : IValidatable
 /// <summary>
 /// The level behind the main menu (game/ui/MenuBackdrop.cs), seen from a camera drifting from one
 /// point to the other and back over period_s, at fov_deg (vertical); shade is how dark the menu's
-/// wash gets on its left, where the panels sit (it fades to a quarter of that on the right).
+/// wash gets on its left, where the panels sit.
 /// </summary>
 public sealed class MenuBackdropDef : IValidatable
 {
@@ -5062,6 +5430,12 @@ public sealed class MenuBackdropDef : IValidatable
     public float Fov_deg { get; set; }
 
     public float Shade { get; set; }
+
+    /// <summary>What's left of the title screen's wash on the right, away from its buttons.</summary>
+    public float ShadeRight { get; set; }
+
+    /// <summary>The wash on the right behind every other screen, whose words run all the way across.</summary>
+    public float ShadeScreens { get; set; }
 
     /// <summary>The shot for <paramref name="level"/>, else the first.</summary>
     public BackdropShotDef ShotFor(string? level) => System.Array.Find(Shots, s => s.Level == level) ?? Shots[0];
@@ -5081,6 +5455,8 @@ public sealed class MenuBackdropDef : IValidatable
         v.InRange(nameof(Period_s), Period_s, 5, 600);
         v.InRange(nameof(Fov_deg), Fov_deg, 20, 120);
         v.InRange(nameof(Shade), Shade, 0, 1);
+        v.InRange(nameof(ShadeRight), ShadeRight, 0, 1);
+        v.InRange(nameof(ShadeScreens), ShadeScreens, 0, 1);
     }
 }
 

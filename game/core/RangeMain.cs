@@ -90,7 +90,7 @@ public partial class RangeMain : Node3D, ISimEventListener
 
         _world.Build(_data.Range, _data.Kit.Materials, _view);
         _world.Weeds?.Follow(_sim);
-        Atmosphere.ApplyLighting(GetNode<WorldEnvironment>("WorldEnvironment"), GetNode<DirectionalLight3D>("Sun"), _view.Lighting);
+        Atmosphere.ApplyLighting(GetNode<WorldEnvironment>("WorldEnvironment"), GetNode<DirectionalLight3D>("Sun"), _view.LightingAt(PresentationDef.TrainingGroundPlace));
         ApplyGraphics(_view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics));
         GD.Print(RenderInfo.Line(GetViewport()) + $"; preset {_settings.GraphicsPreset}");
         _player.Initialize(_sim, state, _view, _settings, teamColor);
@@ -340,7 +340,7 @@ public partial class RangeMain : Node3D, ISimEventListener
             _sim.ApplyConfig(data.Config);
             _sim.LoadRange(data.Range, data.Stress);
             _world.Build(data.Range, data.Kit.Materials, view);
-            Atmosphere.ApplyLighting(GetNode<WorldEnvironment>("WorldEnvironment"), GetNode<DirectionalLight3D>("Sun"), view.Lighting);
+            Atmosphere.ApplyLighting(GetNode<WorldEnvironment>("WorldEnvironment"), GetNode<DirectionalLight3D>("Sun"), view.LightingAt(PresentationDef.TrainingGroundPlace));
             ApplyGraphics(view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics));
             _splats.ClearAll();
             _drips.ClearAll();
@@ -361,7 +361,7 @@ public partial class RangeMain : Node3D, ISimEventListener
     /// <summary>A graphics preset: environment, shadows, anti-aliasing and render scale, whether the old paint shows, and the weeds.</summary>
     private void ApplyGraphics(GraphicsPresetDef preset)
     {
-        Atmosphere.ApplyPreset(GetNode<WorldEnvironment>("WorldEnvironment"), GetNode<DirectionalLight3D>("Sun"), GetViewport(), preset);
+        Atmosphere.ApplyPreset(GetNode<WorldEnvironment>("WorldEnvironment"), GetNode<DirectionalLight3D>("Sun"), GetViewport(), preset, _view.Graphics.CornerShading);
         Atmosphere.ApplyRenderScale(GetViewport(), _settings.RenderScale, _view.Graphics);
         foreach (OldPaint paint in _world.OldPaint)
         {

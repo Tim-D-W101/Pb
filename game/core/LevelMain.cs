@@ -657,7 +657,7 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         clock.Lap("starts");
         foreach (LevelBuilder.Part next in _world.BuildInParts(_level, new MaterialLibrary(_level.Materials), preset.AmbientProbes, _view.Horizon, _view.Woods,
-                     _view.TerrainView))
+                     _view.TerrainView, _view.LightingAt(_level.Id).Rooms))
         {
             LoadPart part = next switch
             {
@@ -823,7 +823,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         Lap("birds");
         _shafts = new LightShafts { Name = "LightShafts" };
         AddChild(_shafts);
-        _shafts.Build(_level, _sim.Collision, _view.Lighting, _view.Shafts, _view.Dust, _view.WindowLight);
+        _shafts.Build(_level, _sim.Collision, _view.LightingAt(_level.Id), _view.Shafts, _view.Dust, _view.WindowLight);
         Lap("light");
         GD.Print($"Level dressing: {_weeds.TuftCount} weed tufts, {paths.Count} worn paths ({paths.Length_m:0} m), {cracks.Count} cracks ({cracks.Length_m:0} m), {_groundDetail.CardCount} things on the ground, {_floorDebris.Count} on the floors indoors, {fittings.Count} manholes and drains, {_oldPaint.SplatCount} old paint splats, {_creepers.PatchCount} creepers, {runOff.Count} run-off streaks, {markings.CardCount} marking cards, {_contact.Count} contact shadows, {cobwebs.Count} cobwebs, {hangings.Count} things on the walls, {damp.Count} damp patches, {graffiti.Count} graffiti, {bags.Count} bags on the wire, {boundary.Length_m:0} m of tape on {boundary.PostCount} posts round the place, {litter.Count} bits of litter blowing about, {tatters.Count} tatters under the roof holes, {_birds.Count} birds, {_shafts.BeamCount} sunbeams, {_shafts.LightCount} window and bounce lights " +
                  $"in {dressWatch.Elapsed.TotalMilliseconds - dressWaited:0} ms ({laps}); {PaintAhead.Finish()}");
@@ -858,7 +858,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         // made while the tree is paused is posed once before its hands know where the marker is, and though nobody sees
         // that frame, its hands then jump to the marker in its first frames as far as anything measuring them can tell.)
         EndBuilding();
-        Atmosphere.ApplyLighting(_environment, _sun, _view.Lighting);
+        Atmosphere.ApplyLighting(_environment, _sun, _view.LightingAt(_level.Id));
         ApplyGraphics(preset);
 
         _player.Initialize(_sim, state, _view, _settings, teamColor);
@@ -1155,21 +1155,21 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             var demo = new GaitDemo { Name = "GaitDemo", Look = _view.Characters };
             AddChild(demo);
-            float azimuth = Mathf.DegToRad(_view.Lighting.SunAzimuth_deg);
+            float azimuth = Mathf.DegToRad(_view.LightingAt(_level.Id).SunAzimuth_deg);
             demo.Start(_sim, _pawns, _hud, _view.Camera.FarClip_m, new System.Numerics.Vector3(Mathf.Sin(azimuth), 0f, -Mathf.Cos(azimuth)));
         }
         else if (coverDemo)
         {
             var demo = new CoverDemo { Name = "CoverDemo" };
             AddChild(demo);
-            float azimuth = Mathf.DegToRad(_view.Lighting.SunAzimuth_deg);
+            float azimuth = Mathf.DegToRad(_view.LightingAt(_level.Id).SunAzimuth_deg);
             demo.Start(_sim, _squad, _pawns, _hud, _view.Camera.FarClip_m, new System.Numerics.Vector3(Mathf.Sin(azimuth), 0f, -Mathf.Cos(azimuth)));
         }
         else if (ladderDemo)
         {
             var demo = new LadderDemo { Name = "LadderDemo" };
             AddChild(demo);
-            float azimuth = Mathf.DegToRad(_view.Lighting.SunAzimuth_deg);
+            float azimuth = Mathf.DegToRad(_view.LightingAt(_level.Id).SunAzimuth_deg);
             demo.Start(_sim, _pawns, _hud, _view.Camera.FarClip_m, new System.Numerics.Vector3(Mathf.Sin(azimuth), 0f, -Mathf.Cos(azimuth)));
         }
         else if (botDemo)
@@ -3165,7 +3165,7 @@ public partial class LevelMain : Node3D, ISimEventListener
     /// <summary>A graphics preset: environment, shadows and MSAA, then the weeds, sunbeams and window lights.</summary>
     private void ApplyGraphics(GraphicsPresetDef preset)
     {
-        Atmosphere.ApplyPreset(_environment, _sun, GetViewport(), preset);
+        Atmosphere.ApplyPreset(_environment, _sun, GetViewport(), preset, _view.Graphics.CornerShading);
         float scale = RenderScale();
         Atmosphere.ApplyRenderScale(GetViewport(), scale, _view.Graphics);
         // The automatic render scale (Phase 7; Settings, Video, on at first on a phone): from the scale just set, down

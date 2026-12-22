@@ -47,6 +47,7 @@ public partial class MainMenu : Control
     private int _tourFrame = -1;
     private int _circuitFrame = -1;
     private TextureRect _backdrop = null!;
+    private TextureRect? _wash;
     private static bool _skippedToLevel;
     private static bool _runtimeLogged;
 
@@ -129,14 +130,14 @@ public partial class MainMenu : Control
             !(Args.Has("--level") && !_skippedToLevel) &&
             _view.Graphics.Effective(_settings.GraphicsPreset, _settings.Graphics).MenuBackdrop)
         {
-            var shade = new TextureRect
+            _wash = new TextureRect
             {
-                Name = "Shade", Texture = Shade(_view.MenuBackdrop.Shade), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                Name = "Shade", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
             };
-            shade.SetAnchorsPreset(LayoutPreset.FullRect);
-            AddChild(shade);
-            MoveChild(shade, _backdrop.GetIndex() + 1);
+            _wash.SetAnchorsPreset(LayoutPreset.FullRect);
+            AddChild(_wash);
+            MoveChild(_wash, _backdrop.GetIndex() + 1);
             var scene = new MenuBackdrop { Name = "Backdrop3D" };
             AddChild(scene);
             scene.Shown += () => CreateTween().TweenProperty(_backdrop, "modulate:a", 0f, 1.2);
@@ -420,6 +421,12 @@ public partial class MainMenu : Control
         foreach (Control s in new[] { _title, _levels, _settingsScreen, _others, _circuit, _speed })
         {
             s.Visible = s == screen;
+        }
+
+        // The title leaves the place behind it in full light on the right; the others have words all the way across.
+        if (_wash is not null)
+        {
+            _wash.Texture = Wash(_view.MenuBackdrop.Shade, screen == _title ? _view.MenuBackdrop.ShadeRight : _view.MenuBackdrop.ShadeScreens);
         }
 
         // Keyboard and pad navigation start on the first button, not a Back up in the corner (or the one asked for).
@@ -1086,12 +1093,12 @@ public partial class MainMenu : Control
         return margin;
     }
 
-    /// <summary>A wash over the level behind the menu: darkest on the left, where the panels sit.</summary>
-    private static GradientTexture2D Shade(float shade)
+    /// <summary>A wash over the level behind the menu: as dark as <paramref name="shade"/> on the left, where the panels sit.</summary>
+    private static GradientTexture2D Wash(float shade, float right)
     {
         var gradient = new Gradient();
         gradient.SetColor(0, new Color(0.05f, 0.05f, 0.06f, shade));
-        gradient.SetColor(1, new Color(0.05f, 0.05f, 0.06f, shade * 0.25f));
+        gradient.SetColor(1, new Color(0.05f, 0.05f, 0.06f, right));
         return new GradientTexture2D
         {
             Gradient = gradient, FillFrom = new Vector2(0.15f, 0f), FillTo = new Vector2(0.85f, 0f), Width = 256, Height = 16,
