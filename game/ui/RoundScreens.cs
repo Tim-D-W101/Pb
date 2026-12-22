@@ -64,6 +64,9 @@ public sealed record SummaryFacts
     /// The circuit run has no stop left to open: this win was the last one. The headline says the circuit is complete.
     /// </summary>
     public bool CircuitComplete { get; init; }
+
+    /// <summary>Which of your bests here this round beat (none until the round is over and in your records).</summary>
+    public BeatenBests Beaten { get; init; }
 }
 
 /// <summary>Builds the round's overlays: the briefing card before it starts and the summary after it ends.</summary>
@@ -352,10 +355,17 @@ public static class RoundScreens
         said.Name = "VerdictLine";
         said.CustomMinimumSize = new Vector2(textWidth, 0);
         column.AddChild(said);
+        if (NewBest(facts.Beaten, elapsed, you) is { } best)
+        {
+            Label newBest = UiKit.Body(best, phone ? 16 : 22, UiKit.Accent, wrap: true);
+            newBest.Name = "NewBest";
+            newBest.CustomMinimumSize = new Vector2(textWidth, 0);
+            column.AddChild(newBest);
+        }
 
         column.AddChild(new HSeparator());
 
-        var rows = new List<(string, string)>();
+        var rows = new List<(string Name, string Value)>();
         if (round.Mode.Kind == MatchModeKind.FreeForAll && facts.Placing > 0)
         {
             rows.Add(("Placing", $"{ModeText.Ordinal(facts.Placing)} of {facts.Players}"));
@@ -372,7 +382,24 @@ public static class RoundScreens
         rows.Add(("Hits", you.Hits.ToString()));
         rows.Add(("Accuracy", you.Shots > 0 ? $"{you.Accuracy * 100:0}%" : "–"));
         rows.Add(("Pickups", you.Pickups.ToString()));
-        column.AddChild(phone ? PhoneStats(rows, textWidth) : DesktopStats(rows));
+        // The figures that beat your best are picked out in the line's colour.
+        var picked = new HashSet<string>();
+        if (facts.Beaten.Clear_s is not null)
+        {
+            picked.Add("Time");
+        }
+
+        if (facts.Beaten.Eliminations is not null)
+        {
+            picked.Add("Eliminations");
+        }
+
+        if (facts.Beaten.Accuracy is not null)
+        {
+            picked.Add("Accuracy");
+        }
+
+        column.AddChild(phone ? PhoneStats(rows, textWidth, picked) : DesktopStats(rows, picked));
         if (note is not null)
         {
             Label status = UiKit.Body(note, phone ? 15 : 18, UiKit.Dim, wrap: true);
@@ -411,8 +438,39 @@ public static class RoundScreens
         return overlay;
     }
 
-    /// <summary>The desktop's two columns: a name, then its figure.</summary>
-    private static GridContainer DesktopStats(List<(string Name, string Value)> rows)
+    /// <summary>
+    /// "New best: fastest win 4:12 (was 5:03), accuracy 34% (was 28%)", or null if the round beat none of yours. A best
+    /// beaten by less than its figure shows doesn't say what it was, which would read the same.
+    /// </summary>
+    private static string? NewBest(BeatenBests beaten, float elapsed, PlayerStats you)
+    {
+        if (!beaten.Any)
+        {
+            return null;
+        }
+
+        static string Said(string what, string now, string was) => now == was ? $"{what} {now}" : $"{what} {now} (was {was})";
+        var bests = new List<string>();
+        if (beaten.Clear_s is { } clear)
+        {
+            bests.Add(Said("fastest win", Clock(elapsed), Clock(clear)));
+        }
+
+        if (beaten.Accuracy is { } accuracy)
+        {
+            bests.Add(Said("accuracy", $"{you.Accuracy * 100:0}%", $"{accuracy * 100:0}%"));
+        }
+
+        if (beaten.Eliminations is { } eliminations)
+        {
+            bests.Add(Said("eliminations", you.Eliminations.ToString(), eliminations.ToString()));
+        }
+
+        return $"New best: {string.Join(", ", bests)}";
+    }
+
+    /// <summary>The desktop's two columns: a name, then its figure (those in <paramref name="picked"/> picked out).</summary>
+    private static GridContainer DesktopStats(List<(string Name, string Value)> rows, HashSet<string> picked)
     {
         var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 40);
@@ -420,14 +478,14 @@ public static class RoundScreens
         foreach ((string name, string value) in rows)
         {
             grid.AddChild(UiKit.Body(name, 22, UiKit.Dim));
-            grid.AddChild(UiKit.Body(value, 22));
+            grid.AddChild(UiKit.Body(value, 22, picked.Contains(name) ? UiKit.Accent : null));
         }
 
         return grid;
     }
 
     /// <summary>Two pairs to a row, so eight figures take four lines instead of eight.</summary>
-    private static GridContainer PhoneStats(List<(string Name, string Value)> rows, float width)
+    private static GridContainer PhoneStats(List<(string Name, string Value)> rows, float width, HashSet<string> picked)
     {
         var grid = new GridContainer { Columns = 4 };
         grid.AddThemeConstantOverride("h_separation", 10);
@@ -439,7 +497,7 @@ public static class RoundScreens
         {
             Label n = UiKit.Body(name, 16, UiKit.Dim);
             n.CustomMinimumSize = new Vector2(nameW, 0f);
-            Label v = UiKit.Body(value, 16, wrap: true);
+            Label v = UiKit.Body(value, 16, picked.Contains(name) ? UiKit.Accent : null, wrap: true);
             v.CustomMinimumSize = new Vector2(valueW, 0f);
             grid.AddChild(n);
             grid.AddChild(v);

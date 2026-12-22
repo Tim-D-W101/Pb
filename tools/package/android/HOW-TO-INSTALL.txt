@@ -6,7 +6,9 @@ later. It isn't in a store, so you install it yourself.
 
 Install it on the phone
 -----------------------
-1. Put Pb.apk on the phone (copy it to the Download folder over USB, or open this zip on the phone with the Files app).
+1. Get Pb.apk on the phone. Easiest: open the game's download page in the phone's browser and tap Pb.apk there
+   (github.com/Tim-D-W101/Pb/releases/tag/test-build, the same page the PC version comes from). Or copy it to the
+   Download folder over USB, or open this zip on the phone with the Files app.
 2. Tap Pb.apk. If Android asks, allow the app you opened it from (Files, or the browser) to install apps: tap
    Settings, turn on "Allow from this source", go back.
 3. Tap Install. If Play Protect says it doesn't know the developer, tap More details, then Install anyway: the game
@@ -21,7 +23,8 @@ Or, from a computer with Android's platform tools and USB debugging on:  adb ins
 
 Updating
 --------
-Install a newer Pb.apk the same way, over the old one; your settings stay. If Android says it conflicts with the one
-already there (a build signed with another key), uninstall Pb first.
+Install a newer Pb.apk the same way, over the old one; your settings stay. If Android won't put it over the one already
+there (that one is newer, or signed with another key), uninstall Pb first.
+To play with someone on a PC, both need the same build: the main menu shows each one's, in the bottom corner.
 
 More: docs/android.md in the repository (the controls, problems, building it yourself).

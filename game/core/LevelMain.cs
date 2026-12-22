@@ -167,6 +167,9 @@ public partial class LevelMain : Node3D, ISimEventListener
     private string? _hitBy;
     private bool _scripted;
 
+    /// <summary>The speed test (the menu's, or <c>--speed-test</c>) is what this level was loaded for: its numbers, else null.</summary>
+    private SpeedTestDef? _speed;
+
     /// <summary><c>--circuit-tour</c>: both runs, stop by stop. The rounds count for the journey file and not for the records.</summary>
     private bool _circuitTour;
 
@@ -358,6 +361,16 @@ public partial class LevelMain : Node3D, ISimEventListener
         (_hud ?? GetNode<Hud>("Hud")).Visible = true;
     }
 
+    /// <summary>
+    /// The same round again, for Retry, the pause menu's Restart and the circuit's Again: you've read its briefing, so it
+    /// starts the moment it's built, with a line saying what's being played.
+    /// </summary>
+    private void PlayAgain()
+    {
+        GameSession.StraightIn = _net is null;
+        Restart();
+    }
+
     /// <summary>The same round from its start: its loading card says what this one's did.</summary>
     private void Restart()
     {
@@ -384,6 +397,10 @@ public partial class LevelMain : Node3D, ISimEventListener
         _environment = GetNode<WorldEnvironment>("WorldEnvironment");
         _sun = GetNode<DirectionalLight3D>("Sun");
 
+        bool straightIn = GameSession.StraightIn;
+        GameSession.StraightIn = false;
+        bool speedTest = GameSession.SpeedTest;
+        GameSession.SpeedTest = false;
         _building = true;
         // (A round is drawn every frame; a phone's menus aren't: IdleDrawing.)
         IdleDrawing.Idle = false;
@@ -423,6 +440,7 @@ public partial class LevelMain : Node3D, ISimEventListener
             var source = new GodotDataSource();
             _data = GameData.Load(source);
             _view = Jsonc.Load<PresentationDef>(source, PresentationDef.File);
+            _speed = speedTest ? Jsonc.Load<SpeedTestDef>(source, SpeedTestDef.File) : null;
             // The sounds are synthesised on a worker thread: start now, so they're ready by the time the level is built and
             // the round goes live (its start cue would otherwise wait for them).
             Pb.Game.Audio.SoundBank.Warm(_view.Audio.Variations);
@@ -441,11 +459,13 @@ public partial class LevelMain : Node3D, ISimEventListener
             LobbyChoices? hostChoice = _net?.Lobby?.State.Choices;
             (_entry, _tier, _mode, _size, _objective) = _netSetup is { } sent ? JoinedRound(_data, sent)
                 : hostChoice is not null ? HostedRound(_data, hostChoice)
+                : _speed is not null ? SpeedTest.Round(_data, _speed)
                 : PickRound(_data);
             // The whole area, or the part of it chosen: walled in, with its own entries, starts, pickups and objectives.
             LevelLayout area = _data.Levels[_entry.Id];
             string? placeId = _netSetup is not null ? _netSetup.PlaceId
                 : hostChoice is not null ? RoundChoices.Resolve(_data, hostChoice).Place.Id
+                : _speed is not null ? null
                 : GameSession.LevelId is not null ? GameSession.PlaceId : Args.Value("--place");
             if (placeId is not null && area.Places.All(p => p.Id != placeId))
             {
@@ -461,7 +481,7 @@ public partial class LevelMain : Node3D, ISimEventListener
             _round = new RoundInfo(_level, _tier, _mode, _size, _objective);
             // What the card says is loading, now that the round is known: whoever started the level may not have said
             // (started from the command line, or with others), and if they did it should have been this.
-            LoadingCard.What loading = LoadingCard.What.Of(_entry, area.PlaceOf(placeId), _round.Line);
+            LoadingCard.What loading = _speed is not null ? SpeedTest.Loading(_entry) : LoadingCard.What.Of(_entry, area.PlaceOf(placeId), _round.Line);
             if (_loadingWhat is { } told && (told.Name != loading.Name || told.Line != loading.Line) && Args.Has("--menu-play"))
             {
                 GD.PushError($"The menu's loading card said \"{told.Name}: {told.Line}\", and the round is \"{loading.Name}: {loading.Line}\"");
@@ -495,6 +515,11 @@ public partial class LevelMain : Node3D, ISimEventListener
             _settings.ThirdPerson = Args.Has("--third-person");
         }
 
+        if (_speed is not null)
+        {
+            _settings.ThirdPerson = false; // one view for everyone's test (not kept)
+        }
+
         InputSetup.Apply(_settings.Bindings);
         TouchUi.ScaleInterface(GetTree().Root, _view.Touch);
         _view.UseTeamColors(_settings.TeamColors);
@@ -515,7 +540,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         // Headless bot matches with the art on measure the characters' pops (CharacterPoser), printed with the result.
         Pb.Game.Player.CharacterPoser.TrackPops = _botMatch;
         _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
-                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
+                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo || _speed is not null;
         bool roundTour = Args.Has("--round-tour");
         _circuitTour = Args.Has("--circuit-tour");
         // Rounds played with others don't go in your records: they stay your bests alone. Neither does the circuit tour,
@@ -844,7 +869,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else
         {
-            SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || (!_scripted && !roundTour && !_circuitTour));
+            SpawnBots(hostile: botDemo || roleDemo is not null || _botMatch || _speed is not null || (!_scripted && !roundTour && !_circuitTour));
         }
 
         clock.Lap("characters and bots");
@@ -911,7 +936,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         // A circuit round was started from the list, so leaving it (and the briefing's Back) returns there.
         bool circuitRound = _net is null && GameSession.StopId is not null;
         _pause.Build(_settings, _view, s => ApplyGraphics(_view.Graphics.Effective(s.GraphicsPreset, s.Graphics)),
-            restart: _net is null ? Restart : null, hudChanged: _ => _hud.ApplySettings(),
+            restart: _net is null ? PlayAgain : null, hudChanged: _ => _hud.ApplySettings(),
             quit: _net is not null ? LeaveGame : circuitRound ? BackToCircuit : null,
             quitText: circuitRound ? "Back to the circuit" : null);
         _touch = new TouchControls { Name = "Touch" };
@@ -1022,7 +1047,14 @@ public partial class LevelMain : Node3D, ISimEventListener
             };
         }
 
-        if (Args.Ticks("--smoke-test", 1800) is { } ticks)
+        if (_speed is not null)
+        {
+            var test = new SpeedTest { Name = "SpeedTest" };
+            AddChild(test);
+            test.Start(new SpeedTest.Stage(_speed, _sim, _level, _player, _pawns, _hud, _maskSpray, _view, _settings, preset.Name, RenderScale()));
+            _driver.AddListener(test);
+        }
+        else if (Args.Ticks("--smoke-test", 1800) is { } ticks)
         {
             _smoke = new LevelSmokeTest(this, _sim, _driver, _player, _world, ticks, _pawns, _bots);
             _player.AutoPilot = _smoke.Pilot;
@@ -1192,7 +1224,15 @@ public partial class LevelMain : Node3D, ISimEventListener
         else
         {
             Action leave = GameSession.StopId is null ? BackToLevelSelect : BackToCircuit;
-            ShowOverlay(RoundScreens.Briefing(_round, BeginRound, leave, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
+            if (straightIn)
+            {
+                BeginRound(straightIn: true);
+            }
+            else
+            {
+                ShowOverlay(RoundScreens.Briefing(_round, BeginRound, leave, BriefingMap(), _match.Objective, you: state, nameOf: NameOf));
+            }
+
             if (_circuitTour)
             {
                 if (GameSession.StopId is null)
@@ -2164,7 +2204,11 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         if (victim == _player.State)
         {
-            StartSpectating(victim, shooter);
+            if (_speed is null)
+            {
+                StartSpectating(victim, shooter);
+            }
+
             return;
         }
 
@@ -2266,9 +2310,12 @@ public partial class LevelMain : Node3D, ISimEventListener
             }
             else
             {
+                _hitMoment.Settle();
                 ShowSummary();
             }
-        }, _player.Camera.GlobalTransform, _player.Camera.Fov, moment.Hold_s, moment.Ease_s, LeftEyes, showBanner: false);
+        }, _player.Camera.GlobalTransform, _player.Camera.Fov, moment.Hold_s, moment.Ease_s, LeftEyes, showBanner: false,
+            // With others it plays out as it always has.
+            skippable: _net is null && !_scripted);
     }
 
     /// <summary>Who you may watch once you're out: your teammates still in, or in free-for-all anyone still in.</summary>
@@ -2279,7 +2326,10 @@ public partial class LevelMain : Node3D, ISimEventListener
     private string? NameOf(int playerId) => _sim.FindPlayer(playerId)?.Name;
 
     /// <summary>The briefing card's Start: the round goes live and the mouse is yours.</summary>
-    private void BeginRound()
+    private void BeginRound() => BeginRound(straightIn: false);
+
+    /// <param name="straightIn">Played again, with no briefing: what's being played is said for a moment at the top.</param>
+    private void BeginRound(bool straightIn)
     {
         CloseOverlay();
         _hud.Visible = true;
@@ -2287,20 +2337,23 @@ public partial class LevelMain : Node3D, ISimEventListener
         GetTree().Paused = false;
         _sim.GoLive();
         CaptureMouse();
-        TouchHint();
+        if (!TouchHint() && straightIn)
+        {
+            _hud.Hint($"{_round.Where} · {_round.Line} · {RoundScreens.Clock(_match.Setup.TimeLimit)}", _view.Hud.RulesLine_s);
+        }
     }
 
     /// <summary>
     /// Playing by touch, your first few rounds start with the layout's hint up: the gestures no button spells out
-    /// (Minimal's swipe down from JUMP, the tap on the ammo, the three dots). Not on scripted runs.
+    /// (Minimal's swipe down from JUMP, the tap on the ammo, the three dots). Not on scripted runs. True if it's up.
     /// </summary>
-    private void TouchHint()
+    private bool TouchHint()
     {
         // The touch demo plays as a new player would see it, without counting as one of their rounds.
         bool demo = Args.Has("--touch-demo");
         if (!_touch.Active || (_scripted && !demo) || _circuitTour || _touch.LayoutInUse.Hint.Length == 0 || _settings.TouchHintsSeen >= _view.Touch.HintRounds)
         {
-            return;
+            return false;
         }
 
         _hud.Hint(_touch.LayoutInUse.Hint, _view.Touch.Hint_s);
@@ -2309,6 +2362,8 @@ public partial class LevelMain : Node3D, ISimEventListener
             _settings.TouchHintsSeen++;
             _settings.Save();
         }
+
+        return true;
     }
 
     /// <summary>The mouse is the game's (held to the window), unless you play by touch: there's no pointer to hold then.</summary>
@@ -2452,12 +2507,15 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
     }
 
+    /// <summary>The bests this round beat, once it's in your records: the summary says so.</summary>
+    private BeatenBests _beaten;
+
     /// <summary>Adds the round to your records (for where in the area it was played) and saves them.</summary>
     private void RecordRound()
     {
         RecordBook records = Profile.Load(_data.Areas);
         PlayerStats you = _match.StatsFor(_player.State.Id)!;
-        records.Add(new RoundResult(_entry.Id, _mode.Id, _tier.Id, _match.Outcome, _match.Elapsed, you.Shots, you.Hits,
+        _beaten = records.Add(new RoundResult(_entry.Id, _mode.Id, _tier.Id, _match.Outcome, _match.Elapsed, you.Shots, you.Hits,
             you.Eliminations, RecordBook.IdOf(_match.Setup.Objective), _level.Place?.Id ?? RecordBook.WholeArea));
         Profile.Save(records);
         // A circuit round, at the same moment: a win of the open stop of that run, and nothing else. A game with
@@ -2680,6 +2738,8 @@ public partial class LevelMain : Node3D, ISimEventListener
             Winner = winner?.Name,
             ObjectiveLine = ObjectiveLine(),
             ObjectiveRow = ObjectiveRow(),
+            // (The round tour, which isn't in your records, shows the line all the same: the card's tallest.)
+            Beaten = Args.Has("--round-tour") ? new BeatenBests(null, 0.28f, 0) : _beaten,
         };
         // Playing with others: the host starts the next round once this one is over; everyone may leave.
         (string, Action)[]? actions = null;
@@ -2713,10 +2773,14 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         ShowOverlay(RoundScreens.Summary(_round, _match.Elapsed, _match.StatsFor(you.Id)!, facts,
-            retry: Restart,
+            retry: PlayAgain,
             levelSelect: BackToLevelSelect,
             mainMenu: () => GetTree().ChangeSceneToFile(GameSession.MainScene),
             actions, note));
+        if (facts.Beaten.Any || facts.CircuitComplete)
+        {
+            UiSounds.Reward();
+        }
     }
 
     /// <summary>How the objective went, in a sentence, for the summary's headline.</summary>
@@ -2789,7 +2853,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
         else
         {
-            actions.Add(("Again", Restart));
+            actions.Add(("Again", PlayAgain));
         }
 
         actions.Add(("Back", BackToCircuit));

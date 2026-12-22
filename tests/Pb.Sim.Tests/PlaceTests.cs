@@ -41,6 +41,19 @@ public class PlaceTests
         Assert.Equal(new[] { "whole", "warehouse", "offices", "yard", "east_field" }, Works.Places.Select(p => p.Id));
     }
 
+    [Fact]
+    public void The_menu_starts_a_new_player_in_a_part_of_each_big_area()
+    {
+        foreach (string id in new[] { "oxbarrow_works", "rail_yard", "cold_store", "hospital_wing", "thornwick_woods" })
+        {
+            PlaceSpec first = Data.FirstPlace(Data.Areas.Areas.Single(a => a.Id == id));
+            Assert.False(first.Whole, $"{id} starts you on the whole of it");
+        }
+
+        // An area whose entry names none starts on the whole of it.
+        Assert.True(Data.FirstPlace(new AreaEntryDef { Id = "oxbarrow_works" }).Whole);
+    }
+
     [Theory]
     [MemberData(nameof(Parts))]
     public void A_place_keeps_only_what_lies_inside_it(string areaId, string placeId)

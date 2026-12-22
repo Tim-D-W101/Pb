@@ -47,6 +47,12 @@ public sealed class GameData
     /// <summary>The areas to play in, every one open, in menu order.</summary>
     public AreaListDef Areas { get; }
 
+    /// <summary>
+    /// The place in <paramref name="area"/> the menus have picked before you've picked one (levels/areas.jsonc
+    /// "firstPlace"): a smaller part of a big area; the whole of it where the data names none.
+    /// </summary>
+    public PlaceSpec FirstPlace(AreaEntryDef area) => Levels[area.Id].PlaceOf(area.FirstPlace);
+
     /// <summary>Every area's level, built and validated at load (keyed by level id), the whole of it; <see cref="LevelLayout.ForPlace"/> gives a round in one of its places.</summary>
     public IReadOnlyDictionary<string, LevelLayout> Levels { get; }
 
@@ -222,6 +228,11 @@ public sealed class GameData
 
             LevelLayout built = LevelFactory.Build(level, entry.File, kit);
             CheckTiers(entry, built, files.Areas, bots);
+            if (entry.FirstPlace is { } first && built.Places.All(p => p.Id != first))
+            {
+                throw new DataException(files.Areas, $"areas: '{entry.Id}' has no place '{first}' to pick first (known: {string.Join(", ", built.Places.Select(p => p.Id))})");
+            }
+
             levels[entry.Id] = built;
         }
 

@@ -22,7 +22,12 @@ public partial class OpponentPawn : PawnBody, IPlayerDriver
 
     public CharacterVisual Visual { get; private set; } = null!;
 
-    public ICommandSource Pilot => _pilot;
+    /// <summary>Who's at their controls. (The speed test takes them for its fight, and gives them back.)</summary>
+    public ICommandSource Pilot
+    {
+        get => _pilot;
+        set => _pilot = value;
+    }
 
     /// <summary>
     /// On a joining copy: someone posed from the server's snapshots, not moved by the rules here. The body only follows

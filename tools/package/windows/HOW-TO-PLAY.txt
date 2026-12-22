@@ -9,7 +9,14 @@ Getting started
    If Windows says "Windows protected your PC", click "More info", then "Run anyway" (the game isn't
    signed, so Windows doesn't know it yet).
 3. In the menu: Play, then pick an area and where in it to play (all of it, or one part), a mode, how
-   many play, an objective, a difficulty, and Start. Everything is open from the start.
+   many play, an objective, a difficulty, and Start. Everything is open from the start. In a big area
+   the menu begins on one of its smaller parts; "the whole" of it is the first in the list.
+4. Which graphics suit your PC? "Speed test" in the menu runs for about a minute, says how fast the
+   game is here and what to change if anything would suit better, and copies the result as text.
+
+The phone version is on the same page as this download, with HOW-TO-INSTALL.txt beside it. The small
+line in the bottom corner of the main menu says which build you have: the same line on the PC and the
+phone means the same game, and only the same build can play together.
 
 The areas
   Oxbarrow Works      a derelict works yard: warehouse, offices, pump house, guardhouse
@@ -24,7 +31,8 @@ The modes
   Teams: you and bot teammates against a bot team, up to 5 v 5.
   Objectives: retrieve (carry the case out), hold (keep the marked room), and in teams capture the
   flag (bring theirs home to your base) or VIP escort (get your VIP out through a far way out).
-  One hit with a ball that breaks on you and you're out; a bounce doesn't count.
+  One hit with a ball that breaks on you and you're out; a bounce doesn't count. After that, a click
+  or any key goes straight on. Retry starts the same round again at once.
 
 Controls (keyboard and mouse; a gamepad works too)
   WASD and mouse      move and look
@@ -40,8 +48,9 @@ Controls (keyboard and mouse; a gamepad works too)
   In a buggy          W / S go and brake, A / D steer; get out with F once it's nearly stopped
                       (the HUD says what your seat lets you do)
   Esc                 pause (settings, restart, quit)
-  F4 frame rate, F12 graphics presets (Esc -> render scale if it lags), F11 fullscreen,
-  F3 what the bots are thinking. The Training ground (main menu) is the ballistics range.
+  F4 the developer's figures (Settings, Video has the frame rate alone), F12 graphics presets
+  (Esc -> render scale if it lags), F11 fullscreen, F3 what the bots are thinking.
+  The Training ground (main menu) is the ballistics range.
 
 Playing with others
   Play with others (main menu) hosts a game or joins one, on your network or over the internet: up

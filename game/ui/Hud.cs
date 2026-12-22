@@ -88,10 +88,10 @@ public partial class Hud : CanvasLayer, ISimEventListener
     private Label? _connection;
 
     /// <summary>
-    /// The developer's read-out (frame time, the sim's tick, balls, splats, draw calls), F4 on a computer. Not on a phone,
-    /// which has no key to put it away: Settings, Video has the frame rate alone there.
+    /// The developer's read-out (frame time, the sim's tick, balls, splats, draw calls): off until F4 is pressed (it used to
+    /// be up from the start on a computer, over the corner of every round). Settings, Video has the frame rate alone.
     /// </summary>
-    public bool ShowPerf { get; set; } = !TouchUi.Phone;
+    public bool ShowPerf { get; set; }
 
     /// <summary>Where you're looking (the camera's yaw, which turns between ticks), for the incoming-fire arcs.</summary>
     public Func<float>? ViewYaw { get; set; }

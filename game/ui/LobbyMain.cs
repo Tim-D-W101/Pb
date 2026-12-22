@@ -449,7 +449,7 @@ public partial class LobbyMain : Control
         void Set(LobbyChoices next) => host.SetChoices(RoundChoices.Fit(_data, next));
         AreaEntryDef[] areas = _data.Areas.Areas.Where(a => _data.Levels.ContainsKey(a.Id)).ToArray();
         _choices.AddChild(UiKit.OptionRow("Area", areas.Select(a => a.DisplayName).ToArray(), Math.Max(0, Array.IndexOf(areas, round.Entry)),
-            k => Set(c with { LevelId = areas[k].Id, PlaceId = null })));
+            k => Set(c with { LevelId = areas[k].Id, PlaceId = _data.FirstPlace(areas[k]).Id })));
         PlaceSpec[] places = round.Area.Places.ToArray();
         _choices.AddChild(UiKit.OptionRow("Where in it", places.Select(p => p.DisplayName).ToArray(), Math.Max(0, Array.IndexOf(places, round.Place)),
             k => Set(c with { PlaceId = places[k].Whole ? null : places[k].Id })));

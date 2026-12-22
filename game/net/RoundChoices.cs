@@ -31,6 +31,12 @@ public static class RoundChoices
         bool menu = GameSession.LevelId is not null;
         string level = GameSession.LevelId ?? Args.Value("--level") ?? "";
         string? place = menu ? GameSession.PlaceId : Args.Value("--place");
+        if (level.Length == 0 && place is null && data.Areas.Areas.FirstOrDefault(a => data.Levels.ContainsKey(a.Id)) is { } first)
+        {
+            // Nothing played yet and nothing named: where the level list would start you.
+            place = data.FirstPlace(first).Id;
+        }
+
         string mode = GameSession.ModeId ?? Args.Value("--mode") ?? "";
         int size = GameSession.ModeId is not null && GameSession.Size is { } chosen ? chosen : int.TryParse(Args.Value("--size"), out int given) ? given : 0;
         string objective = (menu ? GameSession.ObjectiveId : null) ?? Args.Value("--objective") ?? RecordBook.Eliminate;

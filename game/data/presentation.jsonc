@@ -1403,7 +1403,9 @@
   // After you're eliminated, a view from above and behind where you stood, facing whoever got you,
   // for duration_s. Then, while your team (or, in free-for-all, anyone) is still in, a camera follows
   // one of them from followBack_m behind and followHeight_m above their eyes; click for the next.
-  "spectator": { "duration_s": 4.0, "height_m": 1.4, "back_m": 2.5, "followBack_m": 3.2, "followHeight_m": 0.9 },
+  // From skipAfter_s after the hit, any key, click or tap goes straight on (on your own; not with others). Not sooner,
+  // or the shot you were firing as you were hit would skip it.
+  "spectator": { "duration_s": 4.0, "skipAfter_s": 0.9, "height_m": 1.4, "back_m": 2.5, "followBack_m": 3.2, "followHeight_m": 0.9 },
 
   // The match HUD (spec §6): top bar with the clock and an in/out icon per player, kill feed,
   // subtitles for what players shout, pickup prompts and a hit marker.
@@ -1429,6 +1431,9 @@
     "calloutMark_s": 4,
     "chatLines": 6,
     "chatShow_s": 10,
+    // A round played again (Retry, Restart, the circuit's Again) starts without its briefing: a line at the top says
+    // what's being played, this long.
+    "rulesLine_s": 5,
     // Opponents' callsigns, dealt in a shuffled order each round (invented names only).
     "callsigns": ["Rook", "Magpie", "Tinker", "Moth", "Ferret", "Badger", "Sparrow", "Flint", "Gannet", "Wren", "Otter", "Lark"],
     // What bots shout; one line is picked per call. Each line is also a voice file per voice in the cast ("audio" →

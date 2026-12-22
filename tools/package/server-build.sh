@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Packages the dedicated server (docs/hosting.md) for Linux and Windows. Each package is the game without its art,
 # started headless with -- --server, with server.jsonc beside it to set it up and a script that starts it after
-# bringing it up to date with the latest test build (tools/package/server/). Run tools/package/windows-build.sh first:
+# bringing it up to date with the release it belongs to (tools/package/server/; channel.txt, the Windows build's: the
+# latest test build, or a pull request's preview). Run tools/package/windows-build.sh first:
 # the Windows server is made from its export (Pb.exe, the pack, the .NET runtime), and the Linux one is exported here
 # with the same version. Needs the Linux export template and the Windows console one (tools/package/fetch-templates.py
 # 4.7.2 linux_release.x86_64 windows_release_x86_64_console.exe); the console program gives the Windows server a window
-# to log to. CI builds both with each test build and publishes them on the "test-build" release.
+# to log to. CI builds both with each Windows build and publishes them on the same release.
 #   tools/package/server-build.sh path/to/godot [windows-build] [out-dir]
 # windows-build defaults to builds/windows/Pb and out-dir to builds/server. The servers land in <out>/linux/Pb-server
 # and <out>/windows/Pb-server, and <out>/release gets Pb-server-linux.tar.gz and Pb-server-windows.zip.
@@ -15,6 +16,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 windows="$(cd "${2:-$root/builds/windows/Pb}" && pwd)"
 out="$(mkdir -p "${3:-$root/builds/server}" && cd "${3:-$root/builds/server}" && pwd)"
 version="$(sed -n 's/^version=//p' "$windows/manifest.txt")"
+channel="$(sed -n 's/^channel=//p' "$windows/manifest.txt")"
 [ -n "$version" ] || { echo "::error::$windows/manifest.txt names no version (run tools/package/windows-build.sh first)"; exit 1; }
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 templates="$data_home/godot/export_templates/$("$godot" --version | sed -E 's/^([0-9.]+\.[a-z0-9]+\.mono).*/\1/')"
@@ -26,7 +28,7 @@ linux="$out/linux/Pb-server"
 win="$out/windows/Pb-server"
 
 # Linux: its own export, stamped with the Windows build's version, so they and the players' copies play together.
-printf '%s\n' "$version" > "$root/game/build.txt"
+"$root/tools/package/build-stamp.sh" "$version" > "$root/game/build.txt"
 trap 'rm -f "$root/game/build.txt"' EXIT
 log="$(mktemp)"
 "$godot" --headless --path "$root/game" --export-release "Linux" "$linux/Pb.x86_64" 2>&1 | tee "$log"
@@ -50,6 +52,7 @@ cp "$root/tools/package/server/Server.bat" "$root/tools/package/server/update-se
 for dir in "$linux" "$win"; do
   cp "$root/game/data/server.jsonc" "$dir/"
   printf '%s\n' "$version" > "$dir/version.txt"
+  printf '%s\n' "${channel:-test-build}" > "$dir/channel.txt"
 done
 
 # The guide as it was for this build (a commit's), else as it is now.

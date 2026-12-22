@@ -8,7 +8,8 @@ namespace Pb.Game.Core;
 /// <summary>
 /// <c>-- --round-tour</c>: a round's screens in order, for checking them by eye or capturing them with
 /// <c>--write-movie</c>: the briefing card, the round going live, the pause menu and its settings, a
-/// short duel (you eliminate an opponent, then a ball from another gets you), the spectator view, and,
+/// short duel (you eliminate an opponent, then a ball from another gets you), the spectator view (left by a tap on a
+/// phone and a key on a computer once its line says so, as a player may: it fails if that doesn't go on), and,
 /// in a mode where the round goes on without you, a while watching the others before skipping to the
 /// summary. Frames are counted, so the result is the same at any rendering speed.
 /// </summary>
@@ -46,6 +47,11 @@ public partial class RoundTour : Node
     private bool _checkedFeed;
     private int _feedAt = -1;
     private bool _checkedSummary;
+    private int _skipLineAt = -1;
+    private bool _checkedSkip;
+
+    /// <summary>Frames the walk-off is watched with its line up before it's skipped, and what that may take.</summary>
+    private const int SkipFrames = 8, SkipTakes = 4;
 
     /// <param name="begin">Presses Start on the briefing card (and sets up the duel).</param>
     /// <param name="summaryShowing">Whether the summary screen is up.</param>
@@ -145,6 +151,7 @@ public partial class RoundTour : Node
             StepShots.Take(this, "--card-shots", 1, "briefing");
         }
 
+        SkipTheWalkOff();
         if (_followAt < 0 && _following())
         {
             _followAt = _frame;
@@ -188,6 +195,11 @@ public partial class RoundTour : Node
         if ((_summaryAt >= 0 && _frame >= _summaryAt + SummaryFrames) || _frame >= GiveUpAt)
         {
             bool showed = _summaryAt >= 0;
+            if (!_checkedSkip)
+            {
+                _problems.Add("the walk-off never offered to be skipped");
+            }
+
             bool ok = showed && _problems.Count == 0;
             if (!showed)
             {
@@ -202,6 +214,52 @@ public partial class RoundTour : Node
         }
 
         _frame++;
+    }
+
+    /// <summary>You're out and the line says a tap (or a key) goes on: it's given one, and what comes next has to come.</summary>
+    private void SkipTheWalkOff()
+    {
+        if (GetTree().Paused)
+        {
+            _skipLineAt = _checkedSkip ? _skipLineAt : -1; // (filmed slowly, the hit comes before the pause menu: after it, then)
+            return;
+        }
+
+        if (_skipLineAt < 0 && GetTree().Root.FindChild("SkipLine", true, false) is Label { Visible: true })
+        {
+            _skipLineAt = _frame;
+        }
+
+        if (_skipLineAt < 0 || _checkedSkip)
+        {
+            return;
+        }
+
+        if (_frame == _skipLineAt + SkipFrames)
+        {
+            StepShots.Take(this, "--card-shots", 5, "walking off");
+            if (_summaryShowing() || _following())
+            {
+                _problems.Add("the walk-off ended before it was skipped");
+            }
+
+            foreach (bool down in new[] { true, false })
+            {
+                Input.ParseInputEvent(TouchUi.Phone
+                    ? new InputEventScreenTouch { Index = 0, Pressed = down, Position = GetTree().Root.Size / 2 }
+                    : new InputEventKey { Keycode = Key.Space, PhysicalKeycode = Key.Space, Pressed = down });
+            }
+        }
+        else if (_frame == _skipLineAt + SkipFrames + SkipTakes)
+        {
+            _checkedSkip = true;
+            bool on = _summaryShowing() || _following();
+            GD.Print($"ROUND TOUR frame {_frame}: the walk-off {(on ? "skipped" : "not skipped")}");
+            if (!on)
+            {
+                _problems.Add($"a {(TouchUi.Phone ? "tap" : "key")} didn't skip the walk-off");
+            }
+        }
     }
 
     /// <summary>A visible label, button or text box that names a keyboard key.</summary>

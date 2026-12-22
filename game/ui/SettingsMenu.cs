@@ -27,6 +27,7 @@ public partial class SettingsMenu : VBoxContainer
     private Action<GameSettings>? _graphicsChanged;
     private Action<GameSettings>? _hudChanged;
     private BindingsList? _bindings;
+    private Action? _speedTest;
 
     /// <summary>The tabs, for tests and the menu tour.</summary>
     public TabContainer Tabs { get; private set; } = null!;
@@ -36,8 +37,11 @@ public partial class SettingsMenu : VBoxContainer
 
     /// <param name="graphicsChanged">Applies a change of preset, its parts or the render scale.</param>
     /// <param name="hudChanged">Applies a change to the crosshair or the HUD's size.</param>
-    public void Build(GameSettings settings, PresentationDef view, Action<GameSettings>? graphicsChanged = null, Action<GameSettings>? hudChanged = null)
+    /// <param name="speedTest">Opens the speed test, from the Video tab (the main menu's: it can't be run from inside a round).</param>
+    public void Build(GameSettings settings, PresentationDef view, Action<GameSettings>? graphicsChanged = null, Action<GameSettings>? hudChanged = null,
+        Action? speedTest = null)
     {
+        _speedTest = speedTest;
         _settings = settings;
         _view = view;
         _graphicsChanged = graphicsChanged;
@@ -128,6 +132,19 @@ public partial class SettingsMenu : VBoxContainer
 
     private void Video(VBoxContainer page)
     {
+        if (_speedTest is { } speedTest)
+        {
+            HBoxContainer test = UiKit.Row(16);
+            Button run = UiKit.Button("Speed test", speedTest, 220);
+            run.Name = "SpeedTest";
+            test.AddChild(run);
+            Label about = UiKit.Body("About a minute: how fast the game runs here, and which graphics suit.", 16, UiKit.Dim, wrap: true);
+            about.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            about.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            test.AddChild(about);
+            page.AddChild(test);
+        }
+
         // A phone's game is always full screen.
         if (!TouchUi.Phone)
         {

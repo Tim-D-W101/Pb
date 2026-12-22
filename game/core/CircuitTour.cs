@@ -14,7 +14,7 @@ namespace Pb.Game.Core;
 /// The menu opens the circuit and presses Start. Each level checks the briefing (it fits, and it names the stop),
 /// presses Start, and ends the round at once: a loss withdraws your side, a win withdraws the opponents, which the
 /// rules already count. The summary's Next, Again and Back are pressed, and the save is read back. The first stop of
-/// each run is lost once, so Again must leave the list alone, and its briefing Back is pressed before that, so leaving
+/// each run is lost once, so Again must leave the list alone and start the round without its briefing, and its briefing Back is pressed before that, so leaving
 /// before the round starts returns to the circuit. The plan is <c>user://circuit-tour.json</c>, because a scene change
 /// can't change the arguments. <c>--circuit-shots=DIR</c> saves the list, the briefing, a loss, Next, the flag, both
 /// finishes and the finished list.
@@ -245,6 +245,23 @@ public partial class CircuitTour : Node
         }
 
         Node host = GetParent();
+        if (_phase == 0 && plan.Again)
+        {
+            // Again was pressed: the same round, straight in. Its briefing was read the first time.
+            if (host.FindChild("Briefing", true, false) is Control { Visible: true } || !sim.IsLive)
+            {
+                Fail($"Again brought the briefing back (the round is {(sim.IsLive ? "" : "not ")}live)");
+                return;
+            }
+
+            plan.Again = false;
+            Write(plan);
+            EndRound(sim, win: plan.Intent == "win");
+            _phase = 1;
+            _time = 0;
+            return;
+        }
+
         if (_phase == 0)
         {
             if (!BriefingOk(host, plan))
@@ -481,6 +498,7 @@ public partial class CircuitTour : Node
         {
             Shot(plan, "loss");
             plan.Intent = "win";
+            plan.Again = true;
             Write(plan);
             Press(card, "Again", leaves: true);
             return;
@@ -1010,9 +1028,12 @@ public partial class CircuitTour : Node
         /// <summary><c>back</c> leaves the briefing, <c>lose</c> withdraws your side, <c>win</c> withdraws the opponents.</summary>
         public string Intent { get; set; } = "back";
 
+        /// <summary>The summary's Again was pressed: the next round comes without its briefing.</summary>
+        public bool Again { get; set; }
+
         public int Shot { get; set; }
 
-        public string ToJson() => $"{{\"run\":\"{Run}\",\"stop\":\"{Stop}\",\"intent\":\"{Intent}\",\"shot\":{Shot}}}";
+        public string ToJson() => $"{{\"run\":\"{Run}\",\"stop\":\"{Stop}\",\"intent\":\"{Intent}\",\"again\":{(Again ? "true" : "false")},\"shot\":{Shot}}}";
 
         public static Plan? Parse(string json)
         {
@@ -1024,6 +1045,7 @@ public partial class CircuitTour : Node
                 {
                     Run = root.GetProperty("run").GetString() ?? "",
                     Stop = root.GetProperty("stop").GetString() ?? "",
+                    Again = root.GetProperty("again").GetBoolean(),
                     Intent = root.GetProperty("intent").GetString() ?? "",
                     Shot = root.GetProperty("shot").GetInt32(),
                 };

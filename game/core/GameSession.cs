@@ -29,8 +29,20 @@ public static class GameSession
     /// <summary>Which circuit run, when <see cref="StopId"/> is set: on your own, or with a side.</summary>
     public static bool JourneySolo { get; set; } = true;
 
-    /// <summary>The menu to open on returning to the main scene ("levels" after free play, "circuit" after a circuit round).</summary>
+    /// <summary>The menu to open on returning to the main scene ("levels" after free play, "circuit" after a circuit round, "speed" after the speed test).</summary>
     public static string? ReturnTo { get; set; }
+
+    /// <summary>
+    /// The next round starts as soon as it's built, without its briefing: you asked for the round you've just played again.
+    /// Read, and put back, as that round is set up.
+    /// </summary>
+    public static bool StraightIn { get; set; }
+
+    /// <summary>
+    /// The next level to load runs the speed test (<see cref="SpeedTest"/>) on the round speedtest.jsonc names, whatever
+    /// the menus last chose. Read, and put back, as that level is set up.
+    /// </summary>
+    public static bool SpeedTest { get; set; }
 
     /// <summary>Something to tell you back at the menu (why a game with others ended).</summary>
     public static string? Notice { get; set; }
