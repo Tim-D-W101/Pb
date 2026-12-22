@@ -81,25 +81,30 @@ public static partial class PropShapes
 
     // ---------------------------------------------------------------- wood
 
-    /// <summary>A stack of block pallets filling the collider, each a little askew; now and then a board is missing.</summary>
+    /// <summary>
+    /// A stack of block pallets filling the collider, each a little askew; now and then a board is missing. One stack in five is
+    /// a pool's painted pallets.
+    /// </summary>
     private static void Pallets(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         float baseY = center.Y - size.Y * 0.5f;
         int count = Math.Max(1, (int)MathF.Round(size.Y / 0.144f));
         float step = size.Y / count;
+        int wood = c.Pick((0.8f, c.Default), (0.12f, c.Mat("planks_green")), (0.08f, c.Mat("planks_red")));
         for (int i = 0; i < count; i++)
         {
             var offset = new Vector3(center.X + c.R(-0.025f, 0.025f), baseY + i * step, center.Z + c.R(-0.025f, 0.025f));
-            Pallet(c, c.Default, size.X - 0.05f, size.Z - 0.05f, step / 0.144f, offset, new Basis(Vector3.Up, c.R(-0.035f, 0.035f)));
+            Pallet(c, wood, size.X - 0.05f, size.Z - 0.05f, step / 0.144f, offset, new Basis(Vector3.Up, c.R(-0.035f, 0.035f)), i == count - 1);
         }
     }
 
     /// <summary>
     /// One pallet, lengthwise along X: three bottom boards, nine blocks, three stringer boards and
-    /// seven deck boards across them, 0.144 m tall times <paramref name="scale"/>.
+    /// seven deck boards across them, 0.144 m tall times <paramref name="scale"/>. Less light gets in between its decks, and
+    /// onto the deck of one with another <paramref name="top"/> of it.
     /// </summary>
-    private static void Pallet(Ctx c, int wood, float length, float width, float scale, Vector3 at, Basis turn)
+    private static void Pallet(Ctx c, int wood, float length, float width, float scale, Vector3 at, Basis turn, bool top)
     {
         float t = 0.022f * scale, block = 0.078f * scale;
         float zs = width * 0.5f - 0.05f, xs = length * 0.5f - 0.05f;
@@ -107,14 +112,17 @@ public static partial class PropShapes
 
         for (int r = -1; r <= 1; r++)
         {
-            Board(c, wood, P(0f, t * 0.5f, r * zs), new Vector3(length, t, 0.1f), turn);
-            Board(c, wood, P(0f, t * 1.5f + block, r * zs), new Vector3(length, t, 0.1f), turn);
+            c.M.Light(r == 0 ? 0.35f : 0.8f);
+            Slat(c, wood, P(0f, t * 0.5f, r * zs), new Vector3(length, t, 0.1f), turn);
+            Slat(c, wood, P(0f, t * 1.5f + block, r * zs), new Vector3(length, t, 0.1f), turn);
             for (int k = -1; k <= 1; k++)
             {
-                Board(c, wood, P(k * xs, t + block * 0.5f, r * zs), new Vector3(0.1f, block, 0.12f), turn);
+                c.M.Light(r == 0 && k == 0 ? 0.2f : 0.65f);
+                Slat(c, wood, P(k * xs, t + block * 0.5f, r * zs), new Vector3(0.1f, block, 0.12f), turn);
             }
         }
 
+        c.M.Light(top ? 1f : 0.7f);
         Basis across = turn * new Basis(Vector3.Up, Mathf.Pi / 2f);
         for (int i = 0; i < 7; i++)
         {
@@ -124,19 +132,37 @@ public static partial class PropShapes
             }
 
             float x = Mathf.Lerp(-length * 0.5f + 0.07f, length * 0.5f - 0.07f, i / 6f);
-            Board(c, wood, P(x, t * 2.5f + block, 0f), new Vector3(width, t, c.R(0.09f, 0.14f)), across);
+            Vector3 middle = P(x, t * 2.5f + block, 0f);
+            var size = new Vector3(width, t, c.R(0.09f, 0.14f));
+            if (top)
+            {
+                Board(c, wood, middle, size, across);
+            }
+            else
+            {
+                Slat(c, wood, middle, size, across);
+            }
         }
+
+        c.M.Light(1f);
     }
 
-    /// <summary>A crate of planks with battens round the edge of each side and the lid, and a diagonal brace.</summary>
+    /// <summary>
+    /// A crate of planks with battens round the edge of each side and the lid, and a diagonal brace; close up, iron straps
+    /// round its corners, nail heads and a packing note.
+    /// </summary>
     private static void Crate(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         const float t = 0.025f, w = 0.09f;
-        int wood = c.Default;
+        int wood = c.Default, iron = c.Mat("cast_iron"), card = c.Mat("enamel_white"), ink = c.Mat("plastic_black");
+        // The panels lie behind the battens, a little in their shade.
+        c.M.Light(0.82f);
         c.M.Box(wood, center, size - new Vector3(2f * t, 2f * t, 2f * t));
+        c.M.Light(1f);
+        int noted = c.Rng.Next(4);
 
-        void Side(Vector3 normal, Vector3 right, Vector3 up)
+        void Side(int index, Vector3 normal, Vector3 right, Vector3 up)
         {
             float halfN = Mathf.Abs(normal.Dot(size)) * 0.5f;
             float halfW = Mathf.Abs(right.Dot(size)) * 0.5f;
@@ -156,18 +182,51 @@ public static partial class PropShapes
             Batten(o + right * hw - up * (halfH - w), o + right * hw + up * (halfH - w));
             float flip = c.Chance(0.5f) ? 1f : -1f;
             Batten(o - right * flip * (halfW - w) - up * (halfH - w), o + right * flip * (halfW - w) + up * (halfH - w));
+            if (!c.M.Fine)
+            {
+                return;
+            }
+
+            var face = new Basis(right, up, normal);
+            Vector3 skin = center + normal * (halfN + 0.001f);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                foreach (float sy in new[] { -1f, 1f })
+                {
+                    // A strap round each corner, two nails in it.
+                    Vector3 at = skin + right * (sx * (halfW - 0.075f)) + up * (sy * hh);
+                    c.M.Box(iron, at, new Vector3(0.15f, 0.035f, 0.004f), face);
+                    foreach (float n in new[] { -0.03f, 0.04f })
+                    {
+                        c.M.Box(iron, at + right * (sx * n), new Vector3(0.012f, 0.012f, 0.01f), face);
+                    }
+                }
+            }
+
+            if (index == noted)
+            {
+                // The packing note: a card pinned to the panel, a few lines of print too small to read.
+                Vector3 at = center + normal * (halfN - t + 0.003f) + right * (-flip * halfW * 0.38f) + up * (halfH * 0.36f);
+                c.M.Sticker(card, at, 0.17f, 0.12f, face);
+                for (int line = 0; line < 4; line++)
+                {
+                    float wide = line == 0 ? 0.13f : c.R(0.06f, 0.13f);
+                    c.M.Sticker(ink, at + up * (0.038f - line * 0.024f) + right * (wide * 0.5f - 0.068f) + normal * 0.0015f, wide, line == 0 ? 0.013f : 0.006f, face);
+                }
+            }
         }
 
-        Side(Vector3.Forward, Vector3.Right, Vector3.Up);
-        Side(Vector3.Back, Vector3.Left, Vector3.Up);
-        Side(Vector3.Left, Vector3.Forward, Vector3.Up);
-        Side(Vector3.Right, Vector3.Back, Vector3.Up);
-        Side(Vector3.Up, Vector3.Right, Vector3.Back);
+        Side(0, Vector3.Forward, Vector3.Left, Vector3.Up);
+        Side(1, Vector3.Back, Vector3.Right, Vector3.Up);
+        Side(2, Vector3.Left, Vector3.Back, Vector3.Up);
+        Side(3, Vector3.Right, Vector3.Forward, Vector3.Up);
+        Side(4, Vector3.Up, Vector3.Right, Vector3.Forward);
     }
 
     /// <summary>
-    /// A wooden cable drum on its rim, in the collider's frame (+Y along the axle): two flanges cut
-    /// from planks, a core with a few turns of old cable, and bolts through the flanges.
+    /// A wooden cable drum on its rim, in the collider's frame (+Y along the axle): two flanges nailed up from planks, wound
+    /// nearly full of old cable (paint breaks on the drum's outline, so there's something there to break on), and bolts
+    /// through the flanges round an iron hub.
     /// </summary>
     private static void CableReel(Ctx c)
     {
@@ -175,15 +234,43 @@ public static partial class PropShapes
         Vector3 center = c.Center();
         Basis rot = c.Rot();
         int wood = c.Default, steel = c.Mat("steel_rust"), cable = c.Mat("rubber_plain");
-        const float ft = 0.05f;
-        // Outline in (rot.Z, rot.X), extruded along the axle, so the planks run straight across the face.
+        const float ft = 0.05f, plank = 0.2f;
+        // Outline in (rot.Z, rot.X), extruded along the axle, so the planks run straight across the face, one on each plank of
+        // the photo (wood_planks has four to its 0.8 m).
         var flangeBasis = new Basis(rot.Z, rot.X, rot.Y);
-        Vector2[] disc = Circle(r, 28);
+        var outline = new List<Vector2>();
         foreach (float s in new[] { -1f, 1f })
         {
             Vector3 fc = center + rot.Y * (s * (h * 0.5f - ft * 0.5f));
-            c.M.Extrude(wood, fc, flangeBasis, disc, ft);
-            c.M.Cylinder(steel, fc + rot.Y * (s * ft * 0.5f), rot, 0.07f, 0.012f, 12);
+            if (c.M.Fine)
+            {
+                for (float low = -MathF.Ceiling(r / plank) * plank; low < r; low += plank)
+                {
+                    float y0 = MathF.Max(low + 0.003f, -r * 0.995f), y1 = MathF.Min(low + plank - 0.003f, r * 0.995f);
+                    if (y1 - y0 < 0.03f)
+                    {
+                        continue;
+                    }
+
+                    outline.Clear();
+                    float a0 = MathF.Asin(y0 / r), a1 = MathF.Asin(y1 / r);
+                    Arc(outline, Vector2.Zero, r, a0, a1, 4);
+                    Arc(outline, Vector2.Zero, r, Mathf.Pi - a1, Mathf.Pi - a0, 4);
+                    c.M.Extrude(wood, fc + rot.Y * c.R(-0.002f, 0.002f), flangeBasis, outline, ft);
+                }
+
+                // Two battens nailed across the planks inside, seen through the gaps.
+                c.M.Light(0.3f);
+                c.M.Cylinder(wood, fc - rot.Y * (s * ft * 0.5f), rot, r * 0.95f, 0.012f, 24);
+                c.M.Light(1f);
+            }
+            else
+            {
+                c.M.Extrude(wood, fc, flangeBasis, Circle(r, 22), ft);
+            }
+
+            c.M.Cylinder(steel, fc + rot.Y * (s * ft * 0.5f), rot, 0.085f, 0.014f, 14);
+            c.M.Cylinder(cable, fc + rot.Y * (s * (ft * 0.5f + 0.004f)), rot, 0.04f, 0.014f, 12);
             for (int b = 0; b < 6; b++)
             {
                 float a = b * Mathf.Tau / 6f + 0.3f;
@@ -192,14 +279,31 @@ public static partial class PropShapes
             }
         }
 
-        float core = r * 0.36f;
-        c.M.Cylinder(wood, center, rot, core, h - 2f * ft, 18, caps: false);
-        int turns = c.Rng.Next(2, 6);
-        for (int i = 0; i < turns; i++)
+        // The cable, turn beside turn, between the flanges.
+        float wound = r * c.R(0.84f, 0.93f), inside = h - 2f * ft;
+        c.M.Light(0.8f);
+        if (c.M.Fine)
         {
-            Vector3 at = center + rot.Y * (h * 0.5f - ft - 0.03f - i * 0.045f);
-            Ring(c, cable, at, rot.X, rot.Z, core + 0.022f, 0.021f, 0f, Mathf.Tau, 20, 6);
+            int turns = Math.Max(4, (int)(inside / 0.062f));
+            float half = inside / turns * 0.5f;
+            var profile = new List<Vector2>();
+            for (int i = 0; i < turns; i++)
+            {
+                float y = -inside * 0.5f + half * (2 * i + 1), sag = c.R(0f, 0.008f);
+                profile.Add(new Vector2(wound - half, y - half));
+                profile.Add(new Vector2(wound - half * 0.12f - sag, y - half * 0.42f));
+                profile.Add(new Vector2(wound - half * 0.12f - sag, y + half * 0.42f));
+            }
+
+            profile.Add(new Vector2(wound - half, inside * 0.5f));
+            c.M.Lathe(cable, center, rot, profile, 22);
         }
+        else
+        {
+            c.M.Cylinder(cable, center, rot, wound, inside, 18, caps: false);
+        }
+
+        c.M.Light(1f);
     }
 
     // ---------------------------------------------------------------- stacks and walls
@@ -333,34 +437,40 @@ public static partial class PropShapes
 
     // ---------------------------------------------------------------- office
 
-    /// <summary>A steel office desk: a top, a drawer pedestal on the right, a side panel on the left and a modesty panel at the front.</summary>
+    /// <summary>
+    /// A steel office desk: a top with an edging strip, a drawer pedestal on the right, a side panel on the left and a modesty
+    /// panel at the front.
+    /// </summary>
     private static void Desk(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         float baseY = center.Y - size.Y * 0.5f;
-        int steel = c.Mat("steel_painted"), wood = c.Default;
+        int steel = c.Mat("steel_painted"), wood = c.Default, chrome = c.Mat("steel_galvanised");
         float hx = size.X * 0.5f, hz = size.Z * 0.5f;
-        Board(c, wood, new Vector3(center.X, baseY + size.Y - 0.015f, center.Z), new Vector3(size.X, 0.03f, size.Z), Basis.Identity);
+        c.M.Bevelled(wood, new Vector3(center.X, baseY + size.Y - 0.016f, center.Z), new Vector3(size.X, 0.032f, size.Z), 0.005f, 0.6f);
 
-        float pw = 0.42f, ph = size.Y - 0.03f;
+        float pw = 0.42f, ph = size.Y - 0.032f;
         var pc = new Vector3(center.X + hx - pw * 0.5f - 0.01f, baseY + ph * 0.5f, center.Z);
-        c.M.Box(steel, pc, new Vector3(pw, ph, size.Z - 0.04f));
-        float dh = (ph - 0.06f) / 3f;
+        c.M.Bevelled(steel, pc + Vector3.Up * 0.025f, new Vector3(pw, ph - 0.05f, size.Z - 0.04f), 0.006f, 0.6f);
+        c.M.Light(0.3f);
+        c.M.Box(steel, pc - Vector3.Up * (ph * 0.5f - 0.025f), new Vector3(pw - 0.05f, 0.05f, size.Z - 0.1f));
+        c.M.Light(1f);
+        float dh = (ph - 0.09f) / 3f;
         for (int i = 0; i < 3; i++)
         {
-            var front = new Vector3(pc.X, baseY + 0.05f + dh * (i + 0.5f), center.Z + hz - 0.012f);
-            c.M.Box(steel, front, new Vector3(pw - 0.04f, dh - 0.015f, 0.016f));
-            c.M.Box(steel, front + new Vector3(0f, dh * 0.22f, 0.012f), new Vector3(0.12f, 0.018f, 0.012f));
+            var front = new Vector3(pc.X, baseY + 0.07f + dh * (i + 0.5f), center.Z + hz - 0.012f);
+            c.M.Bevelled(steel, front, new Vector3(pw - 0.04f, dh - 0.012f, 0.018f), 0.004f, 0.6f);
+            Handle(c, chrome, front + new Vector3(0f, dh * 0.2f, 0.009f), Vector3.Right, Vector3.Back, 0.12f, 0.02f);
         }
 
-        c.M.Box(steel, new Vector3(center.X - hx + 0.025f, baseY + ph * 0.5f, center.Z), new Vector3(0.03f, ph, size.Z - 0.04f));
+        c.M.Bevelled(steel, new Vector3(center.X - hx + 0.025f, baseY + ph * 0.5f, center.Z), new Vector3(0.03f, ph, size.Z - 0.04f), 0.004f, 0.6f);
         c.M.Box(steel, new Vector3(center.X - pw * 0.5f, baseY + ph - 0.24f, center.Z - hz + 0.04f), new Vector3(size.X - pw - 0.08f, 0.42f, 0.015f));
 
         // Left on top, each now and then: papers, a keyboard at the front (+Z, the sitting side), a phone at
         // the back right, a mug at the back left and a box file at the front left. All low, so nothing on a
         // desk looks like cover the desk isn't.
         float top = baseY + size.Y;
-        int white = c.Mat("enamel_white"), black = c.Mat("plastic_black");
+        int white = c.Mat("enamel_white"), black = c.Mat("plastic_black"), red = c.Mat("steel_red");
         Basis Turn(float most) => new(Vector3.Up, c.R(-most, most));
         Vector3 On(float x, float z, float y) => new(center.X + x, top + y, center.Z + z);
         int papers = (int)c.R(0f, 3.99f);
@@ -372,15 +482,21 @@ public static partial class PropShapes
 
         if (c.R(0f, 1f) < 0.55f)
         {
-            c.M.Box(black, On(c.R(-0.15f, 0.15f), hz - 0.13f, 0.012f), new Vector3(0.45f, 0.024f, 0.15f), Turn(0.15f));
+            Basis turn = Turn(0.15f);
+            Vector3 at = On(c.R(-0.15f, 0.15f), hz - 0.13f, 0.01f);
+            c.M.Box(black, at, new Vector3(0.45f, 0.02f, 0.15f), turn);
+            for (int row = 0; row < 4 && c.M.Fine; row++)
+            {
+                c.M.Bevelled(black, at + turn * new Vector3(0f, 0.013f, -0.048f + row * 0.032f), new Vector3(0.42f, 0.008f, 0.026f), turn, 0.003f, 0f);
+            }
         }
 
         if (c.R(0f, 1f) < 0.35f)
         {
             Basis turn = Turn(0.4f);
             Vector3 at = On(hx - 0.2f, -hz + 0.18f, 0f);
-            c.M.Box(black, at + Vector3.Up * 0.03f, new Vector3(0.2f, 0.06f, 0.18f), turn);
-            c.M.Box(black, at + Vector3.Up * 0.07f + turn * new Vector3(0f, 0f, -0.04f), new Vector3(0.21f, 0.03f, 0.05f), turn);
+            c.M.Bevelled(red, at + Vector3.Up * 0.03f, new Vector3(0.2f, 0.06f, 0.18f), turn, 0.015f, 0f);
+            c.M.Bevelled(red, at + Vector3.Up * 0.07f + turn * new Vector3(0f, 0f, -0.04f), new Vector3(0.21f, 0.03f, 0.05f), turn, 0.012f, 0f);
         }
 
         if (c.R(0f, 1f) < 0.4f)
@@ -390,7 +506,7 @@ public static partial class PropShapes
 
         if (c.R(0f, 1f) < 0.35f)
         {
-            c.M.Box(steel, On(-hx + 0.22f, hz - 0.2f, 0.035f), new Vector3(0.32f, 0.07f, 0.28f), Turn(0.3f));
+            c.M.Box(red, On(-hx + 0.22f, hz - 0.2f, 0.035f), new Vector3(0.32f, 0.07f, 0.28f), Turn(0.3f));
         }
     }
 
@@ -422,13 +538,22 @@ public static partial class PropShapes
         }
     }
 
-    /// <summary>A four-drawer steel filing cabinet, drawers to the front (−Z); one is often left open.</summary>
+    /// <summary>
+    /// A four-drawer steel filing cabinet, drawers to the front (−Z), in one of the office's few paints: cup handles, label
+    /// holders, a lock; one drawer is often left open.
+    /// </summary>
     private static void FilingCabinet(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         float baseY = center.Y - size.Y * 0.5f, hz = size.Z * 0.5f;
-        int steel = c.Default;
-        c.M.Box(steel, new Vector3(center.X, center.Y, center.Z + 0.01f), new Vector3(size.X, size.Y, size.Z - 0.02f));
+        int steel = c.Pick((0.5f, c.Default), (0.3f, c.Mat("steel_blue")), (0.2f, c.Mat("steel_white")));
+        int chrome = c.Mat("steel_galvanised"), card = c.Mat("enamel_white");
+        const float front = 0.022f;
+        // The carcass, its front a dark slot round each drawer.
+        c.M.Bevelled(steel, new Vector3(center.X, center.Y, center.Z + front * 0.5f), new Vector3(size.X, size.Y, size.Z - front), 0.008f, 0.75f);
+        c.M.Light(0.25f);
+        c.M.Box(steel, new Vector3(center.X, center.Y + 0.005f, center.Z - hz + front - 0.001f), new Vector3(size.X - 0.02f, size.Y - 0.05f, 0.004f));
+        c.M.Light(1f);
         const int drawers = 4;
         float dh = (size.Y - 0.08f) / drawers;
         int open = c.Chance(0.6f) ? c.Rng.Next(drawers) : -1;
@@ -436,46 +561,59 @@ public static partial class PropShapes
         {
             float y = baseY + 0.05f + dh * (i + 0.5f);
             float pulled = i == open ? c.R(0.06f, 0.22f) : 0f;
-            float fz = center.Z - hz + 0.012f - pulled;
+            float fz = center.Z - hz + 0.01f - pulled;
             if (pulled > 0f)
             {
+                c.M.Light(0.55f);
                 c.M.Box(steel, new Vector3(center.X, y - 0.01f, fz + pulled * 0.5f + 0.01f), new Vector3(size.X - 0.06f, dh - 0.05f, pulled + 0.02f));
+                c.M.Light(1f);
             }
 
-            c.M.Box(steel, new Vector3(center.X, y, fz), new Vector3(size.X - 0.03f, dh - 0.012f, 0.016f));
-            c.M.Box(steel, new Vector3(center.X, y + dh * 0.18f, fz - 0.013f), new Vector3(0.13f, 0.02f, 0.012f));
-            c.M.Box(steel, new Vector3(center.X, y + dh * 0.32f, fz - 0.009f), new Vector3(0.08f, 0.035f, 0.004f));
+            c.M.Bevelled(steel, new Vector3(center.X, y, fz), new Vector3(size.X - 0.03f, dh - 0.014f, 0.02f), 0.005f, 0.75f);
+            Handle(c, chrome, new Vector3(center.X, y + dh * 0.12f, fz - 0.01f), Vector3.Right, Vector3.Forward, 0.13f, 0.026f);
+            c.M.Box(chrome, new Vector3(center.X, y + dh * 0.31f, fz - 0.012f), new Vector3(0.09f, 0.042f, 0.004f));
+            c.M.Sticker(card, new Vector3(center.X, y + dh * 0.31f, fz - 0.0155f), 0.074f, 0.028f, ShapeMesh.Facing(Vector3.Forward));
         }
+
+        c.M.Cylinder(chrome, new Vector3(center.X + size.X * 0.5f - 0.05f, baseY + size.Y - 0.035f, center.Z - hz + front), new Basis(Vector3.Right, Mathf.Pi / 2f), 0.011f, 0.02f, 8);
     }
 
     // ---------------------------------------------------------------- warehouse
 
-    /// <summary>A bay of pallet racking: two laced upright frames, three beam levels with decks, and whatever was left on them.</summary>
+    /// <summary>
+    /// A bay of shelving: two laced upright frames with their rows of slots, three beam levels with timber decks, and whatever
+    /// was left on them: cartons, sacks, paint tins.
+    /// </summary>
     private static void Racking(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         float baseY = center.Y - size.Y * 0.5f, height = size.Y;
-        int posts = c.Default, beams = c.Mat("steel_yellow"), wood = c.Mat("wood_planks");
-        int sacks = c.Mat("sandbag"), drums = c.Mat("drum_rust");
+        int posts = c.Default, beams = c.Mat("steel_yellow"), wood = c.Mat("wood_planks"), card = c.Mat("cardboard");
+        int sacks = c.Mat("sandbag"), tins = c.Mat("steel_galvanised"), dark = c.Mat("plastic_black");
         float hx = size.X * 0.5f - 0.05f, hz = size.Z * 0.5f - 0.04f;
         foreach (float sx in new[] { -1f, 1f })
         {
             float x = center.X + sx * hx;
             foreach (float sz in new[] { -1f, 1f })
             {
-                c.M.Box(posts, new Vector3(x, baseY + height * 0.5f, center.Z + sz * hz), new Vector3(0.08f, height, 0.07f));
+                c.M.Bevelled(posts, new Vector3(x, baseY + height * 0.5f, center.Z + sz * hz), new Vector3(0.08f, height, 0.07f), 0.008f, 0.8f);
+                c.M.Box(posts, new Vector3(x, baseY + 0.006f, center.Z + sz * (hz - 0.01f)), new Vector3(0.1f, 0.012f, 0.1f));
+                for (float y = 0.1f; y < height - 0.05f && c.M.Fine; y += 0.1f)
+                {
+                    c.M.Sticker(dark, new Vector3(x, baseY + y, center.Z + sz * (hz + 0.0365f)), 0.016f, 0.04f, ShapeMesh.Facing(Vector3.Back * sz));
+                }
             }
 
             const int bays = 4;
             for (int b = 0; b <= bays; b++)
             {
-                float y = baseY + 0.1f + (height - 0.2f) * b / bays;
-                c.M.Bar(posts, new Vector3(x, y, center.Z - hz), new Vector3(x, y, center.Z + hz), 0.035f, 0.035f);
+                float y = baseY + 0.12f + (height - 0.24f) * b / bays;
+                c.M.Bar(posts, new Vector3(x, y, center.Z - hz), new Vector3(x, y, center.Z + hz), 0.03f, 0.03f);
                 if (b < bays)
                 {
-                    float y2 = baseY + 0.1f + (height - 0.2f) * (b + 1) / bays;
-                    float z0 = b % 2 == 0 ? -hz : hz;
-                    c.M.Bar(posts, new Vector3(x, y, center.Z + z0), new Vector3(x, y2, center.Z - z0), 0.03f, 0.03f);
+                    float y2 = baseY + 0.12f + (height - 0.24f) * (b + 1) / bays;
+                    float from = b % 2 == 0 ? -hz : hz;
+                    c.M.Bar(posts, new Vector3(x, y, center.Z + from), new Vector3(x, y2, center.Z - from), 0.025f, 0.025f);
                 }
             }
         }
@@ -485,10 +623,16 @@ public static partial class PropShapes
             float y = baseY + level * height / 2.5f;
             foreach (float sz in new[] { -1f, 1f })
             {
-                c.M.Box(beams, new Vector3(center.X, y, center.Z + sz * hz), new Vector3(2f * hx - 0.08f, 0.1f, 0.05f));
+                c.M.Bevelled(beams, new Vector3(center.X, y, center.Z + sz * hz), new Vector3(2f * hx - 0.08f, 0.1f, 0.05f), 0.008f, 0.8f);
             }
 
-            Board(c, wood, new Vector3(center.X, y + 0.06f, center.Z), new Vector3(2f * hx - 0.1f, 0.02f, 2f * hz), Basis.Identity);
+            const int boards = 5;
+            for (int k = 0; k < boards; k++)
+            {
+                float z = center.Z + (2f * hz) * ((k + 0.5f) / boards - 0.5f);
+                Slat(c, wood, new Vector3(center.X, y + 0.06f, z), new Vector3(2f * hx - 0.1f, 0.022f, 2f * hz / boards - 0.008f), Basis.Identity);
+            }
+
             float x = center.X - hx + 0.12f;
             float room = baseY + height - (y + 0.07f) - 0.04f;
             while (true)
@@ -499,22 +643,30 @@ public static partial class PropShapes
                     break;
                 }
 
-                if (c.Chance(0.7f))
+                if (c.Chance(0.75f))
                 {
                     float h = MathF.Min(c.R(0.2f, 0.6f), room);
                     float d = c.R(0.4f, 2f * hz - 0.06f);
-                    var at = new Vector3(x + w * 0.5f, y + 0.07f + h * 0.5f, center.Z + c.R(-0.05f, 0.05f));
-                    switch (c.Rng.Next(3))
+                    var foot = new Vector3(x + w * 0.5f, y + 0.07f, center.Z + c.R(-0.05f, 0.05f));
+                    switch (c.Rng.Next(4))
                     {
                         case 0:
-                            c.M.Box(wood, at, new Vector3(w, h, d), new Basis(Vector3.Up, c.R(-0.1f, 0.1f)), PlankUv(c));
+                            c.M.Pillow(sacks, foot + Vector3.Up * (h * 0.3f), new Vector3(w, h * 0.6f, d), new Basis(Vector3.Up, c.R(-0.2f, 0.2f)), 2.8f, 6, 12);
                             break;
                         case 1:
-                            c.M.Pillow(sacks, at - new Vector3(0f, h * 0.2f, 0f), new Vector3(w, h * 0.6f, d), new Basis(Vector3.Up, c.R(-0.2f, 0.2f)), 2.8f, 4, 8);
+                            // Paint tins in twos, stacked two high where there's room.
+                            for (int k = 0; k < 4; k++)
+                            {
+                                float r = MathF.Min(w * 0.24f, 0.11f);
+                                float tall = r * 2.2f;
+                                Vector3 at = foot + new Vector3((k % 2 - 0.5f) * r * 2.15f, tall * (0.5f + k / 2 * (room > 2.2f * tall ? 1f : 0f)), k / 2 * (room > 2.2f * tall ? 0f : r * 2.2f));
+                                c.M.Cylinder(k % 3 == 0 ? beams : posts, at, Basis.Identity, r, tall - 0.012f, 14);
+                                c.M.Cylinder(tins, at + Vector3.Up * (tall * 0.5f - 0.008f), Basis.Identity, r * 1.03f, 0.012f, 14);
+                            }
+
                             break;
                         default:
-                            float r = MathF.Min(w, d) * 0.45f;
-                            c.M.Cylinder(drums, at, Basis.Identity, r, h, 14);
+                            Carton(c, card, foot + Vector3.Up * (h * 0.5f), new Vector3(w, h, d), c.R(-0.1f, 0.1f));
                             break;
                     }
                 }
@@ -607,84 +759,146 @@ public static partial class PropShapes
         c.M.Cylinder(hub, at, axle, radius * 0.64f, width * 0.7f, 12);
     }
 
-    /// <summary>A half-open roller door: slats with grooves between them and a bottom bar.</summary>
+    /// <summary>
+    /// A half-open roller door: the curtain of slats (the photo's), a rubber-lipped bottom rail with its lifting handles, and
+    /// end locks up both sides, running in the frame's guides.
+    /// </summary>
     private static void RollerDoor(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         float bottom = center.Y - size.Y * 0.5f;
-        const float slat = 0.1f;
-        int n = Math.Max(1, (int)(size.Y / slat));
-        float pitch = (size.Y - 0.06f) / n;
-        for (int i = 0; i < n; i++)
+        int rail = c.Mat("steel_galvanised"), rubber = c.Mat("rubber_plain");
+        c.M.Box(c.Default, new Vector3(center.X, center.Y + 0.05f, center.Z), new Vector3(size.X - 0.02f, size.Y - 0.1f, size.Z * 0.5f));
+        c.M.Bevelled(rail, new Vector3(center.X, bottom + 0.075f, center.Z), new Vector3(size.X - 0.02f, 0.09f, size.Z), 0.008f, 0.5f);
+        c.M.Box(rubber, new Vector3(center.X, bottom + 0.015f, center.Z), new Vector3(size.X - 0.02f, 0.03f, size.Z * 0.6f));
+        foreach (float sz in new[] { -1f, 1f })
         {
-            float y = bottom + 0.06f + pitch * (i + 0.5f);
-            c.M.Box(c.Default, new Vector3(center.X, y, center.Z), new Vector3(size.X - 0.02f, pitch - 0.016f, size.Z * 0.6f));
-            c.M.Box(c.Default, new Vector3(center.X, y + pitch * 0.5f, center.Z), new Vector3(size.X - 0.02f, 0.02f, size.Z * 0.3f));
-        }
+            foreach (float x in new[] { -size.X * 0.28f, size.X * 0.28f })
+            {
+                Handle(c, rail, new Vector3(center.X + x, bottom + 0.24f, center.Z + sz * size.Z * 0.25f), Vector3.Right, new Vector3(0f, 0f, sz), 0.16f, 0.035f);
+            }
 
-        c.M.Box(c.Default, new Vector3(center.X, bottom + 0.03f, center.Z), new Vector3(size.X, 0.06f, size.Z));
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                c.M.Box(rail, new Vector3(center.X + sx * (size.X * 0.5f - 0.035f), center.Y, center.Z + sz * size.Z * 0.28f), new Vector3(0.05f, size.Y - 0.12f, 0.012f));
+            }
+        }
     }
 
     // ---------------------------------------------------------------- yard
 
     /// <summary>
-    /// A shipping container: corrugated walls and roof set inside a frame of corner posts and rails,
-    /// cast corner fittings, and doors with locking bars on the +X end.
+    /// A shipping container: pressed steel walls and roof set inside a frame of corner posts and rails, cast corner fittings
+    /// with their holes, forklift pockets, and on the +X end the two doors with gaskets, hinges, locking bars and their
+    /// handles, a maker's plate and vents.
     /// </summary>
     private static void Container(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
-        float baseY = center.Y - size.Y * 0.5f;
-        int mat = c.Default, dark = c.Mat("steel_rust");
+        float baseY = center.Y - size.Y * 0.5f, topY = baseY + size.Y;
+        int mat = c.Default, dark = c.Mat("steel_rust"), black = c.Mat("rubber_plain"), bright = c.Mat("steel_galvanised");
         float hx = size.X * 0.5f, hz = size.Z * 0.5f;
-        const float post = 0.16f, rail = 0.14f;
-        c.M.Box(mat, center, new Vector3(size.X - 0.04f, size.Y - 0.06f, size.Z - 0.05f));
+        const float post = 0.16f, rail = 0.14f, set = 0.012f, depth = 0.036f, pitch = 0.278f;
+        float run = size.X - 2f * post, wide = size.Z - 2f * post, high = size.Y - 2f * rail, low = baseY + rail;
+
+        // Behind the ribs, so nothing shows through at their ends.
+        c.M.Light(0.5f);
+        c.M.Box(mat, center, new Vector3(size.X - 2f * (set + depth) - 0.004f, size.Y - 0.12f, size.Z - 2f * (set + depth) - 0.004f));
+        c.M.Light(1f);
+        c.M.Ribbed(mat, new Vector3(center.X - hx + post, low, center.Z + hz - set), Vector3.Right, Vector3.Up, Vector3.Back, run, high, pitch, depth);
+        c.M.Ribbed(mat, new Vector3(center.X + hx - post, low, center.Z - hz + set), Vector3.Left, Vector3.Up, Vector3.Forward, run, high, pitch, depth);
+        c.M.Ribbed(mat, new Vector3(center.X - hx + set, low, center.Z - hz + post), Vector3.Back, Vector3.Up, Vector3.Left, wide, high, pitch, depth);
+        c.M.Ribbed(mat, new Vector3(center.X - hx + rail, topY - set, center.Z + hz - rail), Vector3.Right, Vector3.Forward, Vector3.Up, size.X - 2f * rail, size.Z - 2f * rail, pitch, 0.02f);
+
         foreach (float sx in new[] { -1f, 1f })
         {
             foreach (float sz in new[] { -1f, 1f })
             {
-                c.M.Box(mat, new Vector3(center.X + sx * (hx - post * 0.5f), center.Y, center.Z + sz * (hz - post * 0.5f)), new Vector3(post, size.Y, post));
+                c.M.Bevelled(mat, new Vector3(center.X + sx * (hx - post * 0.5f), center.Y, center.Z + sz * (hz - post * 0.5f)), new Vector3(post, size.Y - 0.2f, post), 0.014f, 0.9f);
             }
         }
 
-        foreach (float y in new[] { baseY + rail * 0.5f, baseY + size.Y - rail * 0.5f })
+        foreach (float y in new[] { baseY + rail * 0.5f, topY - rail * 0.5f })
         {
             foreach (float sz in new[] { -1f, 1f })
             {
-                c.M.Box(mat, new Vector3(center.X, y, center.Z + sz * (hz - rail * 0.5f)), new Vector3(size.X, rail, rail));
+                c.M.Bevelled(mat, new Vector3(center.X, y, center.Z + sz * (hz - rail * 0.5f)), new Vector3(size.X - 0.3f, rail - 0.01f, rail), 0.01f, 0.9f);
             }
 
             foreach (float sx in new[] { -1f, 1f })
             {
-                c.M.Box(mat, new Vector3(center.X + sx * (hx - rail * 0.5f), y, center.Z), new Vector3(rail, rail, size.Z));
-            }
-
-            foreach (float sx in new[] { -1f, 1f })
-            {
+                c.M.Bevelled(mat, new Vector3(center.X + sx * (hx - rail * 0.5f), y, center.Z), new Vector3(rail, rail - 0.01f, size.Z - 0.3f), 0.01f, 0.9f);
                 foreach (float sz in new[] { -1f, 1f })
                 {
-                    c.M.Box(dark, new Vector3(center.X + sx * (hx - 0.085f), y, center.Z + sz * (hz - 0.08f)), new Vector3(0.18f, rail + 0.01f, 0.17f));
+                    // A cast fitting at each corner, with the holes a crane or a lashing hooks into.
+                    var at = new Vector3(center.X + sx * (hx - 0.088f), y < center.Y ? baseY + 0.059f : topY - 0.059f, center.Z + sz * (hz - 0.08f));
+                    c.M.Bevelled(dark, at, new Vector3(0.176f, 0.118f, 0.162f), 0.012f, 0.4f);
+                    if (c.M.Fine)
+                    {
+                        c.M.Bevelled(black, at + new Vector3(sx * 0.085f, 0f, 0f), new Vector3(0.008f, 0.062f, 0.08f), 0.004f, 0f);
+                        c.M.Bevelled(black, at + new Vector3(0f, 0f, sz * 0.078f), new Vector3(0.09f, 0.062f, 0.008f), 0.004f, 0f);
+                    }
                 }
             }
         }
 
-        // Doors on the +X end: two leaves, four locking bars with handles and keepers.
-        float ex = center.X + hx;
-        float leafH = size.Y - 2f * rail;
+        // Forklift pockets through the bottom rails.
         foreach (float sz in new[] { -1f, 1f })
         {
-            c.M.Box(mat, new Vector3(ex + 0.006f, center.Y, center.Z + sz * (hz - post) * 0.5f), new Vector3(0.012f, leafH, hz - post - 0.01f));
+            foreach (float x in new[] { -1.03f, 1.03f })
+            {
+                c.M.Sticker(black, new Vector3(center.X + x, baseY + rail * 0.5f + 0.005f, center.Z + sz * (hz + 0.002f)), 0.36f, 0.095f, ShapeMesh.Facing(Vector3.Back * sz));
+            }
         }
 
-        foreach (float f in new[] { -0.72f, -0.3f, 0.3f, 0.72f })
+        // Doors on the +X end: two leaves in a black gasket, each with ribs pressed into it, two locking bars and their gear.
+        float ex = center.X + hx - 0.02f, leaf = (hz - post) - 0.014f;
+        c.M.Box(black, new Vector3(ex - 0.012f, center.Y, center.Z), new Vector3(0.02f, high, wide));
+        foreach (float sz in new[] { -1f, 1f })
         {
-            float z = center.Z + f * (hz - post);
-            c.M.Rod(dark, new Vector3(ex + 0.035f, baseY + rail, z), new Vector3(ex + 0.035f, baseY + size.Y - rail, z), 0.017f, 6);
-            float side = f < 0f ? 1f : -1f;
-            c.M.Bar(dark, new Vector3(ex + 0.05f, baseY + 1.1f, z), new Vector3(ex + 0.05f, baseY + 1.1f, z + side * 0.28f), 0.03f, 0.025f);
-            foreach (float y in new[] { baseY + rail + 0.05f, baseY + size.Y - rail - 0.05f })
+            float z = center.Z + sz * (hz - post) * 0.5f;
+            c.M.Bevelled(mat, new Vector3(ex, center.Y, z), new Vector3(0.03f, high - 0.03f, leaf), 0.008f, 0.9f);
+            for (int k = 0; k < 3; k++)
             {
-                c.M.Box(dark, new Vector3(ex + 0.03f, y, z), new Vector3(0.05f, 0.07f, 0.07f));
+                c.M.Bevelled(mat, new Vector3(ex + 0.014f, low + high * (0.2f + 0.3f * k), z), new Vector3(0.02f, 0.24f, leaf - 0.14f), 0.012f, 0.6f);
+            }
+
+            for (int k = 0; k < 4; k++)
+            {
+                // Hinges on the corner post.
+                c.M.Bevelled(mat, new Vector3(ex + 0.012f, low + high * (0.1f + 0.265f * k), center.Z + sz * (hz - post - 0.02f)), new Vector3(0.026f, 0.12f, 0.13f), 0.006f, 0.9f);
+            }
+
+            foreach (float f in new[] { 0.3f, 0.74f })
+            {
+                float bz = center.Z + sz * f * (hz - post);
+                c.M.Rod(bright, new Vector3(ex + 0.045f, low + 0.02f, bz), new Vector3(ex + 0.045f, topY - rail - 0.02f, bz), 0.017f, 8);
+                foreach (float y in new[] { low + 0.03f, low + high * 0.36f, low + high * 0.68f, topY - rail - 0.03f })
+                {
+                    c.M.Bevelled(bright, new Vector3(ex + 0.032f, y, bz), new Vector3(0.045f, 0.07f, 0.085f), 0.006f, 0.3f);
+                }
+
+                // The handle, folded flat towards the doors' meeting edge and held in its catch.
+                float y0 = baseY + (f < 0.5f ? 1.02f : 1.2f);
+                c.M.Bar(bright, new Vector3(ex + 0.06f, y0, bz), new Vector3(ex + 0.06f, y0, bz + sz * -0.34f), 0.028f, 0.018f);
+                c.M.Box(bright, new Vector3(ex + 0.045f, y0, bz - sz * 0.25f), new Vector3(0.05f, 0.08f, 0.03f));
+            }
+        }
+
+        if (!c.M.Fine)
+        {
+            return;
+        }
+
+        // A maker's plate on one door, and a small vent high on each side.
+        c.M.Sticker(bright, new Vector3(ex + 0.0175f, low + high * 0.06f, center.Z - (hz - post) * 0.52f), 0.2f, 0.13f, ShapeMesh.Facing(Vector3.Right));
+        foreach (float sz in new[] { -1f, 1f })
+        {
+            var vent = new Vector3(center.X + sz * (hx - 0.6f), topY - 0.33f, center.Z + sz * (hz - set + 0.004f));
+            c.M.Bevelled(mat, vent, new Vector3(0.22f, 0.12f, 0.024f), 0.006f, 0.6f);
+            for (int k = 0; k < 3; k++)
+            {
+                c.M.Sticker(black, vent + new Vector3(0f, -0.03f + k * 0.03f, sz * 0.0135f), 0.17f, 0.01f, ShapeMesh.Facing(Vector3.Back * sz));
             }
         }
     }
@@ -793,15 +1007,16 @@ public static partial class PropShapes
     }
 
     /// <summary>
-    /// A heap of rusty scrap: corrugated sheets, pipes, girders, broken machine parts and a wheel rim
-    /// lying on a low mound, mostly hiding it.
+    /// A heap of scrap: corrugated sheets, pipes, girders, crumpled panels in old paint, a dead washing machine, a drum and a
+    /// wheel rim, lying on a low mound and mostly hiding it.
     /// </summary>
     private static void Scrap(Ctx c)
     {
         Vector3 size = c.Size(0), center = c.Center(0);
         int rust = c.Default, sheet = c.Mat("corrugated_rust"), dark = c.Mat("steel_painted"), drum = c.Mat("drum_rust");
-        var mound = new Mound(c, center, size, 0.8f);
-        for (int i = 0; i < 10; i++)
+        int blue = c.Mat("steel_blue"), white = c.Mat("enamel_white"), black = c.Mat("rubber_plain");
+        var mound = new Mound(c, center, size, 0.8f, rust);
+        for (int i = 0; i < 9; i++)
         {
             mound.Lay(sheet, new Vector3(c.R(0.6f, 1.3f), 0.012f, c.R(0.4f, 0.9f)), 0f);
         }
@@ -814,9 +1029,10 @@ public static partial class PropShapes
             c.M.Rod(i % 3 == 0 ? dark : rust, at + normal * radius - along * half, at + normal * radius + along * half, radius, 10);
         }
 
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 14; i++)
         {
-            mound.Lay(i % 2 == 0 ? rust : dark, new Vector3(c.R(0.15f, 0.45f), c.R(0.1f, 0.3f), c.R(0.15f, 0.4f)), 0.15f);
+            int metal = (i % 4) switch { 0 => rust, 1 => blue, 2 => dark, _ => rust };
+            mound.Break(metal, new Vector3(c.R(0.2f, 0.55f), c.R(0.06f, 0.26f), c.R(0.15f, 0.45f)), 0.15f);
         }
 
         var ibeam = new List<Vector2>
@@ -829,6 +1045,17 @@ public static partial class PropShapes
             (Vector3 at, Vector3 normal) = mound.Spot(0.08f);
             Basis lie = Conv.BasisFromUp(normal, c.R(0f, Mathf.Tau)) * new Basis(Vector3.Right, Mathf.Pi / 2f);
             c.M.Extrude(rust, at, lie, ibeam, c.R(1.2f, 1.9f));
+        }
+
+        if (c.Chance(0.6f))
+        {
+            // A washing machine on its side, its round door towards the way it fell.
+            (Vector3 at, Vector3 up) = mound.Spot(0f);
+            Basis lie = Conv.BasisFromUp(up, c.R(0f, Mathf.Tau)) * new Basis(Vector3.Forward, c.R(-0.3f, 0.3f));
+            Vector3 middle = at + up * 0.16f;
+            c.M.Bevelled(white, middle, new Vector3(0.6f, 0.6f, 0.56f), lie, 0.02f, 0.5f);
+            c.M.Cylinder(black, middle + lie.Z * 0.28f, lie * new Basis(Vector3.Right, Mathf.Pi / 2f), 0.17f, 0.03f, 18);
+            c.M.Box(dark, middle + lie.Z * 0.282f + lie.Y * 0.24f, new Vector3(0.52f, 0.07f, 0.008f), lie);
         }
 
         (Vector3 rimAt, Vector3 rimUp) = mound.Spot(0.05f);
@@ -847,27 +1074,34 @@ public static partial class PropShapes
         }
     }
 
-    /// <summary>A mound of broken concrete: chunks lying all over it, a slab or two leaning on it, bricks and bent rebar.</summary>
+    /// <summary>A heap of broken concrete in its own grit: ragged lumps lying all over it, a slab or two leaning on it, bricks and bent rebar.</summary>
     private static void Rubble(Ctx c)
     {
         Vector3 size = c.Size(0), center = c.Center(0);
-        int concrete = c.Default, brick = c.Mat("brick_red"), rebar = c.Mat("steel_rust");
-        var mound = new Mound(c, center, size, 0.9f);
-        int chunks = (int)(size.X * size.Z * 6f) + 10;
+        int concrete = c.Default, brick = c.Mat("brick_red"), rebar = c.Mat("steel_rust"), grit = c.Mat("gravel");
+        var mound = new Mound(c, center, size, 0.9f, grit);
+        int chunks = (int)(size.X * size.Z * (c.M.Fine ? 9f : 5f)) + 10;
         for (int i = 0; i < chunks; i++)
         {
-            float s = c.R(0.14f, 0.42f);
-            mound.Lay(concrete, new Vector3(s * c.R(0.9f, 1.7f), s * c.R(0.35f, 0.75f), s * c.R(0.8f, 1.4f)), 0.3f);
+            float s = c.R(0.1f, 0.42f);
+            mound.Break(concrete, new Vector3(s * c.R(0.9f, 1.7f), s * c.R(0.35f, 0.75f), s * c.R(0.8f, 1.4f)), 0.3f);
         }
 
         for (int i = 1; i < c.Count; i++)
         {
-            c.M.Box(concrete, c.Center(i), c.Size(i) * 0.96f, c.Rot(i));
+            // The slabs, with the rods that held them sticking out of a broken end.
+            Vector3 slab = c.Size(i) * 0.98f;
+            c.M.Lump(concrete, c.Center(i), slab, c.Rot(i), 0.09f, c.Rng);
+            for (int k = 0; k < 4; k++)
+            {
+                Vector3 from = c.Center(i) + c.Rot(i) * new Vector3(slab.X * 0.4f, c.R(-0.2f, 0.2f) * slab.Y, slab.Z * (k - 1.5f) * 0.22f);
+                c.M.Rod(rebar, from, from + c.Rot(i) * new Vector3(c.R(0.15f, 0.3f), c.R(-0.08f, 0.08f), c.R(-0.05f, 0.05f)), 0.008f, 5);
+            }
         }
 
-        for (int i = 0; i < 14; i++)
+        for (int i = 0; i < 18; i++)
         {
-            mound.Lay(brick, new Vector3(0.22f, 0.065f, 0.105f), 0.25f);
+            mound.Lay(brick, new Vector3(i % 3 == 0 ? 0.12f : 0.22f, 0.065f, 0.105f), 0.25f);
         }
 
         for (int i = 0; i < 6; i++)
@@ -876,8 +1110,8 @@ public static partial class PropShapes
             Vector3 dir = (normal + new Basis(Vector3.Up, c.R(0f, Mathf.Tau)) * new Vector3(c.R(0.3f, 0.8f), 0f, 0f)).Normalized();
             Vector3 bend = root + dir * c.R(0.3f, 0.6f);
             Vector3 tip = bend + (new Basis(Vector3.Up, c.R(-1f, 1f)) * dir + Vector3.Down * c.R(0.2f, 0.6f)).Normalized() * c.R(0.15f, 0.4f);
-            c.M.Rod(rebar, root, bend, 0.008f, 4);
-            c.M.Rod(rebar, bend, tip, 0.008f, 4);
+            c.M.Rod(rebar, root, bend, 0.008f, 5);
+            c.M.Rod(rebar, bend, tip, 0.008f, 5);
         }
     }
 
@@ -891,13 +1125,13 @@ public static partial class PropShapes
         private readonly Vector3 _base;
         private readonly Vector3 _half;
 
-        public Mound(Ctx c, Vector3 center, Vector3 size, float fill)
+        public Mound(Ctx c, Vector3 center, Vector3 size, float fill, int material)
         {
             _c = c;
             _base = new Vector3(center.X, center.Y - size.Y * 0.5f, center.Z);
             _half = new Vector3(size.X * 0.47f, size.Y * fill, size.Z * 0.47f);
             // The heap itself, an exact ellipsoid so its surface is known; it's mostly hidden.
-            c.M.Pillow(c.Default, _base, _half * 2f, Basis.Identity, 2f, 6, 14);
+            c.M.Pillow(material, _base, _half * 2f, Basis.Identity, 2f, 6, 14);
         }
 
         /// <summary>A point on the heap (inside its outer rim) and the surface normal there, lifted by <paramref name="lift"/>.</summary>
@@ -918,39 +1152,78 @@ public static partial class PropShapes
             Basis lie = Conv.BasisFromUp(normal, _c.R(0f, Mathf.Tau)) * new Basis(Vector3.Right, _c.R(-0.25f, 0.25f));
             _c.M.Box(material, at + normal * (size.Y * (0.5f - sink)), size, lie);
         }
+
+        /// <summary>The same with a broken lump that size.</summary>
+        public void Break(int material, Vector3 size, float sink)
+        {
+            (Vector3 at, Vector3 normal) = Spot(0f);
+            Basis lie = Conv.BasisFromUp(normal, _c.R(0f, Mathf.Tau)) * new Basis(Vector3.Right, _c.R(-0.35f, 0.35f));
+            _c.M.Lump(material, at + normal * (size.Y * (0.5f - sink)), size, lie, 0.22f, _c.Rng);
+        }
     }
 
-    /// <summary>A builder's skip: sloping ends, ribbed sides in old yellow paint, a rim round the top, on two skids.</summary>
+    /// <summary>
+    /// A builder's skip in yellow paint: sloping ends, pressed ribs, a rolled rim, lifting lugs and a chevron board each side,
+    /// on two skids, and full of rubble and off-cuts to just below the rim (it stops paint all the way across).
+    /// </summary>
     private static void Skip(Ctx c)
     {
         Vector3 size = c.Size(), center = c.Center();
         float baseY = center.Y - size.Y * 0.5f, height = size.Y;
-        int rust = c.Default, paint = c.Mat("steel_yellow");
+        int rust = c.Mat("steel_rust"), paint = c.Default, rubble = c.Mat("concrete_wall"), brick = c.Mat("brick_red"), wood = c.Mat("wood_planks");
         float topHalf = size.X * 0.5f, botHalf = topHalf - 0.5f, hz = size.Z * 0.5f;
         const float t = 0.035f, floor = 0.12f;
         foreach (float sz in new[] { -0.6f, 0.6f })
         {
-            c.M.Box(rust, new Vector3(center.X, baseY + floor * 0.5f, center.Z + sz * hz), new Vector3(2f * botHalf - 0.1f, floor, 0.1f));
+            c.M.Bevelled(rust, new Vector3(center.X, baseY + floor * 0.5f, center.Z + sz * hz), new Vector3(2f * botHalf - 0.1f, floor, 0.1f), 0.01f, 0.4f);
         }
 
         c.M.Box(rust, new Vector3(center.X, baseY + floor + t * 0.5f, center.Z), new Vector3(2f * botHalf, t, size.Z - 2f * t));
+        float side = hz - 0.045f;
         var trapezoid = new[] { new Vector2(-botHalf, floor), new Vector2(botHalf, floor), new Vector2(topHalf, height), new Vector2(-topHalf, height) };
         foreach (float sz in new[] { -1f, 1f })
         {
-            c.M.Extrude(paint, new Vector3(center.X, baseY, center.Z + sz * (hz - t * 0.5f)), Basis.Identity, trapezoid, t);
+            c.M.Extrude(paint, new Vector3(center.X, baseY, center.Z + sz * (side - t * 0.5f)), Basis.Identity, trapezoid, t);
             for (int i = -2; i <= 2; i++)
             {
-                float x = center.X + i * botHalf * 0.42f;
-                c.M.Box(rust, new Vector3(x, baseY + (floor + height) * 0.5f, center.Z + sz * (hz + 0.012f)), new Vector3(0.07f, height - floor - 0.08f, 0.03f));
+                // Ribs: folded channels, leaning out at the ends as the skip does.
+                float x0 = i * botHalf * 0.42f, x1 = i * topHalf * 0.4f;
+                c.M.Bar(paint, new Vector3(center.X + x0, baseY + floor + 0.02f, center.Z + sz * (side + 0.02f)), new Vector3(center.X + x1, baseY + height - 0.09f, center.Z + sz * (side + 0.02f)), 0.085f, 0.04f);
             }
 
-            c.M.Box(rust, new Vector3(center.X, baseY + height - 0.035f, center.Z + sz * (hz - 0.02f)), new Vector3(2f * topHalf, 0.07f, 0.07f));
+            c.M.Bevelled(paint, new Vector3(center.X, baseY + height - 0.045f, center.Z + sz * (hz - 0.04f)), new Vector3(2f * topHalf, 0.09f, 0.08f), 0.014f, 0.95f);
+            foreach (float sx in new[] { -1f, 1f })
+            {
+                // Lifting lugs for the lorry's chains.
+                var lug = new Vector3(center.X + sx * botHalf * 0.86f, baseY + height * 0.6f, center.Z + sz * (hz - 0.02f));
+                c.M.Cylinder(rust, lug, new Basis(Vector3.Right, Mathf.Pi / 2f), 0.06f, 0.07f, 12);
+                c.M.Cylinder(rust, lug + new Vector3(0f, 0f, sz * 0.03f), new Basis(Vector3.Right, Mathf.Pi / 2f), 0.085f, 0.014f, 12);
+            }
         }
 
         foreach (float sx in new[] { -1f, 1f })
         {
-            c.M.Bar(paint, new Vector3(center.X + sx * botHalf, baseY + floor, center.Z), new Vector3(center.X + sx * topHalf, baseY + height, center.Z), size.Z - 2f * t, t);
-            c.M.Box(rust, new Vector3(center.X + sx * (topHalf - 0.02f), baseY + height - 0.035f, center.Z), new Vector3(0.07f, 0.07f, size.Z));
+            c.M.Bar(paint, new Vector3(center.X + sx * botHalf, baseY + floor, center.Z), new Vector3(center.X + sx * (topHalf - 0.03f), baseY + height, center.Z), 2f * side - t, t);
+            c.M.Bevelled(paint, new Vector3(center.X + sx * (topHalf - 0.04f), baseY + height - 0.045f, center.Z), new Vector3(0.08f, 0.09f, size.Z - 0.16f), 0.014f, 0.95f);
+        }
+
+        // The load: a heap of broken concrete, brick and timber.
+        var inside = new Vector3(2f * topHalf - 0.2f, 0.42f, 2f * side - 0.12f);
+        float level = baseY + height - 0.24f;
+        c.M.Light(0.75f);
+        c.M.Box(rubble, new Vector3(center.X, level - 0.02f, center.Z), new Vector3(2f * topHalf - 0.3f, 0.04f, 2f * side - t));
+        var heap = new Mound(c, new Vector3(center.X, level + 0.13f, center.Z), new Vector3(inside.X, 0.26f, inside.Z), 0.75f, rubble);
+        c.M.Light(1f);
+        int lumps = c.M.Fine ? 34 : 14;
+        for (int i = 0; i < lumps; i++)
+        {
+            float s = c.R(0.12f, 0.34f);
+            heap.Break(i % 3 == 0 ? brick : rubble, new Vector3(s * c.R(0.9f, 1.5f), s * c.R(0.4f, 0.7f), s), 0.35f);
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            heap.Lay(wood, new Vector3(c.R(0.6f, 1.3f), 0.03f, 0.11f), 0f);
         }
     }
 
@@ -965,33 +1238,33 @@ public static partial class PropShapes
         float hx = size.X * 0.5f, hz = size.Z * 0.5f;
         foreach (float sz in new[] { -1f, 1f })
         {
-            c.M.Box(rust, new Vector3(center.X, baseY + 0.05f, center.Z + sz * (hz - 0.06f)), new Vector3(size.X, 0.1f, 0.08f));
+            c.M.Bevelled(rust, new Vector3(center.X, baseY + 0.05f, center.Z + sz * (hz - 0.06f)), new Vector3(size.X, 0.1f, 0.08f), 0.01f, 0.6f);
         }
 
         for (int i = -1; i <= 1; i++)
         {
-            c.M.Box(rust, new Vector3(center.X + i * (hx - 0.1f), baseY + 0.04f, center.Z), new Vector3(0.08f, 0.08f, size.Z - 0.1f));
+            c.M.Bevelled(rust, new Vector3(center.X + i * (hx - 0.1f), baseY + 0.04f, center.Z), new Vector3(0.08f, 0.08f, size.Z - 0.1f), 0.01f, 0.6f);
         }
 
         float cy0 = baseY + 0.1f, ch = size.Y - 0.16f;
-        c.M.Box(body, new Vector3(center.X, cy0 + ch * 0.5f, center.Z), new Vector3(size.X - 0.08f, ch, size.Z - 0.06f));
-        c.M.Box(body, new Vector3(center.X, cy0 + ch + 0.02f, center.Z), new Vector3(size.X - 0.02f, 0.04f, size.Z - 0.02f));
+        c.M.Bevelled(body, new Vector3(center.X, cy0 + ch * 0.5f, center.Z), new Vector3(size.X - 0.08f, ch, size.Z - 0.06f), 0.01f, 0.6f);
+        c.M.Bevelled(body, new Vector3(center.X, cy0 + ch + 0.02f, center.Z), new Vector3(size.X - 0.02f, 0.04f, size.Z - 0.02f), 0.01f, 0.6f);
         foreach (float sz in new[] { -1f, 1f })
         {
             float z = center.Z + sz * (hz - 0.03f);
             for (int i = 0; i < 7; i++)
             {
-                c.M.Box(body, new Vector3(center.X - hx * 0.45f, cy0 + 0.25f + i * 0.1f, z + sz * 0.012f), new Vector3(0.62f, 0.012f, 0.06f), new Basis(Vector3.Right, sz * 0.6f));
+                c.M.Bevelled(body, new Vector3(center.X - hx * 0.45f, cy0 + 0.25f + i * 0.1f, z + sz * 0.012f), new Vector3(0.62f, 0.012f, 0.06f), new Basis(Vector3.Right, sz * 0.6f), 0.01f, 0.6f);
             }
 
-            c.M.Box(body, new Vector3(center.X + hx * 0.42f, cy0 + ch * 0.5f, z + sz * 0.006f), new Vector3(0.66f, ch - 0.22f, 0.012f));
-            c.M.Box(rust, new Vector3(center.X + hx * 0.42f + 0.26f, cy0 + ch * 0.55f, z + sz * 0.02f), new Vector3(0.03f, 0.12f, 0.025f));
+            c.M.Bevelled(body, new Vector3(center.X + hx * 0.42f, cy0 + ch * 0.5f, z + sz * 0.006f), new Vector3(0.66f, ch - 0.22f, 0.012f), 0.01f, 0.6f);
+            c.M.Bevelled(rust, new Vector3(center.X + hx * 0.42f + 0.26f, cy0 + ch * 0.55f, z + sz * 0.02f), new Vector3(0.03f, 0.12f, 0.025f), 0.01f, 0.6f);
         }
 
         float ex = center.X + hx * 0.62f, ez = center.Z + 0.18f;
         c.M.Rod(rust, new Vector3(ex, cy0 + ch, ez), new Vector3(ex, baseY + size.Y + 0.24f, ez), 0.05f, 12);
         c.M.Cylinder(rust, new Vector3(ex, baseY + size.Y + 0.26f, ez), Basis.Identity, 0.075f, 0.03f, 12);
-        c.M.Box(body, new Vector3(center.X + hx - 0.02f, cy0 + ch * 0.6f, center.Z), new Vector3(0.06f, 0.36f, 0.46f));
+        c.M.Bevelled(body, new Vector3(center.X + hx - 0.02f, cy0 + ch * 0.6f, center.Z), new Vector3(0.06f, 0.36f, 0.46f), 0.01f, 0.6f);
         Ring(c, rust, new Vector3(center.X, cy0 + ch + 0.04f, center.Z), Vector3.Right, Vector3.Up, 0.06f, 0.012f, 0f, Mathf.Pi, 8, 5);
     }
 
@@ -1004,16 +1277,17 @@ public static partial class PropShapes
         Vector3 size = c.Size(0), center = c.Center(0);
         float baseY = center.Y - size.Y * 0.5f;
         int machine = c.Default, rust = c.Mat("steel_rust"), concrete = c.Mat("concrete_wall");
+        int motor = c.Mat("steel_blue"), guard = c.Mat("steel_yellow"), bolt = c.Mat("steel_galvanised");
         float hx = size.X * 0.5f;
-        c.M.Box(concrete, new Vector3(center.X, baseY + 0.15f, center.Z), new Vector3(size.X, 0.3f, size.Z));
-        c.M.Box(rust, new Vector3(center.X, baseY + 0.34f, center.Z), new Vector3(size.X - 0.1f, 0.08f, size.Z - 0.2f));
+        c.M.Bevelled(concrete, new Vector3(center.X, baseY + 0.15f, center.Z), new Vector3(size.X, 0.3f, size.Z), 0.01f, 0.6f);
+        c.M.Bevelled(rust, new Vector3(center.X, baseY + 0.34f, center.Z), new Vector3(size.X - 0.1f, 0.08f, size.Z - 0.2f), 0.01f, 0.6f);
 
         // The casing: a squat drum on its side, with the suction pipe going out the end and the
         // delivery pipe straight up and over, into the ground.
         float px = center.X - hx + 0.42f, py = baseY + 0.7f;
         Basis alongZ = new(Vector3.Right, Mathf.Pi / 2f);
         c.M.Cylinder(machine, new Vector3(px, py, center.Z), alongZ, 0.31f, 0.34f, 18);
-        c.M.Box(machine, new Vector3(px, baseY + 0.46f, center.Z), new Vector3(0.4f, 0.16f, 0.3f));
+        c.M.Bevelled(machine, new Vector3(px, baseY + 0.46f, center.Z), new Vector3(0.4f, 0.16f, 0.3f), 0.01f, 0.6f);
         Basis alongX = new(Vector3.Back, Mathf.Pi / 2f);
         c.M.Cylinder(rust, new Vector3(center.X - hx + 0.05f, py, center.Z), alongX, 0.12f, 0.12f, 12);
         c.M.Cylinder(rust, new Vector3(center.X - hx + 0.13f, py, center.Z), alongX, 0.17f, 0.03f, 14);
@@ -1028,20 +1302,29 @@ public static partial class PropShapes
         float mr = c.Radius(1) * 0.9f, mh = c.Height(1);
         Vector3 mc = c.Center(1);
         Basis mrot = c.Rot(1);
-        c.M.Cylinder(machine, mc, mrot, mr, mh * 0.78f, 18);
-        c.M.Cylinder(machine, mc + mrot.Y * (mh * 0.43f), mrot, mr * 0.9f, mh * 0.1f, 18);
+        c.M.Cylinder(motor, mc, mrot, mr, mh * 0.78f, 18);
+        c.M.Cylinder(motor, mc + mrot.Y * (mh * 0.43f), mrot, mr * 0.9f, mh * 0.1f, 18);
         for (int f = 0; f < 14; f++)
         {
             float a = f * Mathf.Tau / 14f;
             Vector3 radial = mrot.X * Mathf.Cos(a) + mrot.Z * Mathf.Sin(a);
-            c.M.Box(machine, mc + radial * (mr + 0.012f), new Vector3(0.028f, mh * 0.66f, 0.01f), new Basis(radial, mrot.Y, radial.Cross(mrot.Y)));
+            c.M.Box(motor, mc + radial * (mr + 0.012f), new Vector3(0.028f, mh * 0.66f, 0.01f), new Basis(radial, mrot.Y, radial.Cross(mrot.Y)));
         }
 
         float standTop = mc.Y - mr;
-        c.M.Box(machine, new Vector3(mc.X, (baseY + 0.38f + standTop) * 0.5f, mc.Z), new Vector3(mh * 0.6f, standTop - baseY - 0.38f, mr * 1.6f));
+        c.M.Bevelled(machine, new Vector3(mc.X, (baseY + 0.38f + standTop) * 0.5f, mc.Z), new Vector3(mh * 0.6f, standTop - baseY - 0.38f, mr * 1.6f), 0.01f, 0.6f);
         Vector3 coupling = mc - mrot.Y * (mh * 0.5f + 0.08f);
-        c.M.Box(machine, new Vector3(coupling.X, coupling.Y, coupling.Z), new Vector3(0.22f, mr * 1.2f, mr * 1.4f));
-        c.M.Box(rust, new Vector3((coupling.X + px) * 0.5f, py, center.Z), new Vector3(MathF.Max(MathF.Abs(coupling.X - px) - 0.3f, 0.05f), 0.08f, 0.08f));
+        c.M.Bevelled(guard, coupling, new Vector3(0.22f, mr * 1.2f, mr * 1.4f), 0.03f, 0.8f);
+        c.M.Bevelled(rust, new Vector3((coupling.X + px) * 0.5f, py, center.Z), new Vector3(MathF.Max(MathF.Abs(coupling.X - px) - 0.3f, 0.05f), 0.08f, 0.08f), 0.01f, 0.6f);
+        // The motor's terminal box, and bolts round the casing's rim and the suction flange.
+        c.M.Bevelled(motor, mc + new Vector3(0f, mr + 0.03f, 0f), new Vector3(0.24f, 0.12f, 0.2f), 0.01f, 0.6f);
+        for (int i = 0; i < 10 && c.M.Fine; i++)
+        {
+            float a = i * Mathf.Tau / 10f;
+            var round = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+            c.M.Cylinder(bolt, new Vector3(px, py, center.Z) + round * 0.27f, alongZ, 0.014f, 0.37f, 6);
+            c.M.Cylinder(bolt, new Vector3(center.X - hx + 0.13f, py, center.Z) + new Vector3(0f, round.X, round.Y) * 0.148f, alongX, 0.01f, 0.05f, 6);
+        }
     }
 
     /// <summary>
@@ -1199,15 +1482,37 @@ public static partial class PropShapes
 
     // ---------------------------------------------------------------- helpers
 
-    /// <summary>A board of planks: a box whose faces show a single plank of the wood texture.</summary>
+    /// <summary>A board of planks: a box with its edges taken off, whose faces show a single plank of the wood's photo.</summary>
     private static void Board(Ctx c, int material, Vector3 center, Vector3 size, Basis basis) =>
-        c.M.Box(material, center, size, basis, PlankUv(c));
+        c.M.Bevelled(material, center, size, basis, 0.004f, 0.35f, PlankUv(c, material));
+
+    /// <summary>A board where there are too many for each to have its edges taken off, or where nobody sees them.</summary>
+    private static void Slat(Ctx c, int material, Vector3 center, Vector3 size, Basis basis) =>
+        c.M.Box(material, center, size, basis, PlankUv(c, material));
 
     /// <summary>
-    /// A UV offset that lands a board (up to 17 cm wide) on one plank of wood_planks (a 0.8 m tile
-    /// with four planks across it), so no joint between planks runs along the board.
+    /// A bow handle on the surface at <paramref name="at"/>: a grip <paramref name="length"/> long standing <paramref name="reach"/>
+    /// off it (along <paramref name="outward"/>) on two feet.
     /// </summary>
-    private static Vector2 PlankUv(Ctx c) => new(c.R(0f, 3f), -(0.2f * c.Rng.Next(4) + 0.1f));
+    private static void Handle(Ctx c, int material, Vector3 at, Vector3 along, Vector3 outward, float length, float reach)
+    {
+        var face = new Basis(along, outward.Cross(along), outward);
+        c.M.Bevelled(material, at + outward * (reach - 0.004f), new Vector3(length, 0.014f, 0.008f), face, 0.003f, 0f);
+        foreach (float s in new[] { -0.5f, 0.5f })
+        {
+            c.M.Box(material, at + along * (s * (length - 0.012f)) + outward * (reach * 0.5f - 0.002f), new Vector3(0.012f, 0.014f, reach - 0.004f), face);
+        }
+    }
+
+    /// <summary>
+    /// A UV offset that lands a board on one plank of its photo, so no joint between planks runs along it: a wood_planks one
+    /// (up to 17 cm wide) has four planks to its 0.8 m tile, wood_crate's (up to 9 cm) eighteen to 1.6 m.
+    /// </summary>
+    private static Vector2 PlankUv(Ctx c, int material)
+    {
+        (float pitch, int planks) = material == c.Mat("wood_crate") ? (1.6f / 18f, 18) : (0.2f, 4);
+        return new Vector2(c.R(0f, 3f), -pitch * (c.Rng.Next(planks) + 0.5f));
+    }
 
     /// <summary>
     /// A torus arc: the ring runs from <paramref name="a0"/> to <paramref name="a1"/> in the plane of
@@ -1332,5 +1637,20 @@ public static partial class PropShapes
         public float R(float a, float b) => a + (float)Rng.NextDouble() * (b - a);
 
         public bool Chance(float p) => Rng.NextDouble() < p;
+
+        /// <summary>One of these materials, each with its share of the chances (they should add up to 1).</summary>
+        public int Pick(params (float Share, int Material)[] choices)
+        {
+            double roll = Rng.NextDouble();
+            foreach ((float share, int material) in choices)
+            {
+                if ((roll -= share) < 0.0)
+                {
+                    return material;
+                }
+            }
+
+            return choices[0].Material;
+        }
     }
 }
