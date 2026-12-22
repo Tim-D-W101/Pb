@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3iebeucv0mmq"
-path="res://.godot/imported/tyre_stack_Color.jpg-11c7ceb182468f93b5f6d2a0f7c913ee.ctex"
+path.s3tc="res://.godot/imported/tyre_stack_Color.jpg-11c7ceb182468f93b5f6d2a0f7c913ee.s3tc.ctex"
+path.etc2="res://.godot/imported/tyre_stack_Color.jpg-11c7ceb182468f93b5f6d2a0f7c913ee.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "57f458def58ae8a9a237bf000ec52bd3"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/tyre_stack_Color.jpg"
-dest_files=["res://.godot/imported/tyre_stack_Color.jpg-11c7ceb182468f93b5f6d2a0f7c913ee.ctex"]
+dest_files=["res://.godot/imported/tyre_stack_Color.jpg-11c7ceb182468f93b5f6d2a0f7c913ee.s3tc.ctex", "res://.godot/imported/tyre_stack_Color.jpg-11c7ceb182468f93b5f6d2a0f7c913ee.etc2.ctex"]
 
 [params]
 

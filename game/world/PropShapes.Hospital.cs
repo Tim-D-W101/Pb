@@ -103,7 +103,7 @@ public static partial class PropShapes
                 at = new Vector3(x, center.Y + 0.05f, front + 0.008f);
             }
 
-            c.M.Bevelled(door, at, new Vector3(w - 0.016f, high, 0.02f), turn, 0.005f, 0.75f);
+            c.M.Bevelled(door, at, new Vector3(w - 0.016f, high, 0.02f), turn, 0.005f, 0.75f, OwnPatch(c));
             for (int l = 0; l < 5; l++)
             {
                 foreach (float y in new[] { size.Y * 0.36f, -size.Y * 0.32f })
@@ -159,14 +159,31 @@ public static partial class PropShapes
         foreach (float sx in new[] { -1f, 1f })
         {
             var hub = new Vector3(center.X + sx * (hx - 0.03f), 0.3f, center.Z + hz * 0.25f);
-            c.M.Lathe(rubber, hub, axle, TyreProfile(0.3f, 0.26f, 0.03f), 16);
-            c.M.Cylinder(chrome, hub, axle, 0.27f, 0.006f, 16);
-            c.M.Cylinder(chrome, hub, axle, 0.03f, 0.05f, 8);
+            c.M.Lathe(rubber, hub, axle, TyreProfile(0.3f, 0.268f, 0.03f), 20);
+            c.M.Lathe(chrome, hub, axle, new[] { new Vector2(0.272f, -0.009f), new Vector2(0.272f, 0.009f), new Vector2(0.26f, 0f), new Vector2(0.272f, -0.009f) }, 20);
+            // The rim the hands push, just outside the wheel, and the spokes, leaning in from either end of the hub.
+            var push = new Vector3(sx * 0.026f, 0f, 0f);
+            c.M.Lathe(chrome, hub + push, axle, new[] { new Vector2(0.262f, -0.005f), new Vector2(0.262f, 0.005f), new Vector2(0.253f, 0f), new Vector2(0.262f, -0.005f) }, 20);
+            c.M.Cylinder(chrome, hub, axle, 0.028f, 0.06f, 8);
+            int spokes = c.M.Fine ? 18 : 8;
+            for (int k = 0; k < spokes; k++)
+            {
+                float a = k * Mathf.Tau / spokes;
+                var spoke = new Vector3(0f, Mathf.Sin(a), Mathf.Cos(a));
+                c.M.Rod(chrome, hub + new Vector3((k % 2 == 0 ? 1f : -1f) * 0.022f, 0f, 0f) + spoke * 0.02f, hub + spoke * 0.264f, 0.0022f, 3, caps: false);
+            }
+
             c.M.Cylinder(rubber, new Vector3(center.X + sx * (hx - 0.1f), 0.07f, center.Z - hz + 0.08f), axle, 0.07f, 0.03f, 10);
             c.M.Rod(frame, new Vector3(center.X + sx * (hx - 0.1f), 0.12f, center.Z - hz + 0.08f), new Vector3(center.X + sx * (hx - 0.1f), 0.5f, center.Z - hz + 0.15f), 0.012f, 6);
             c.M.Rod(frame, new Vector3(center.X + sx * (hx - 0.1f), 0.5f, center.Z - hz + 0.15f), new Vector3(center.X + sx * (hx - 0.1f), 0.5f, center.Z + hz - 0.1f), 0.012f, 6);
             c.M.Rod(frame, new Vector3(center.X + sx * (hx - 0.1f), 0.5f, center.Z + hz - 0.1f), new Vector3(center.X + sx * (hx - 0.1f), 0.95f, center.Z + hz - 0.05f), 0.012f, 6);
             c.M.Box(cloth, new Vector3(center.X + sx * (hx - 0.1f), 0.12f, center.Z - hz + 0.02f), new Vector3(0.14f, 0.015f, 0.12f));
+            // The arm rest on its two posts, and the handle to push it by.
+            float ax = center.X + sx * (hx - 0.1f);
+            c.M.Rod(frame, new Vector3(ax, 0.5f, center.Z - hz * 0.35f), new Vector3(ax, 0.7f, center.Z - hz * 0.35f), 0.01f, 6);
+            c.M.Rod(frame, new Vector3(ax, 0.7f, center.Z - hz * 0.4f), new Vector3(ax, 0.7f, center.Z + hz - 0.09f), 0.01f, 6);
+            c.M.Bevelled(cloth, new Vector3(ax, 0.715f, center.Z - hz * 0.02f), new Vector3(0.045f, 0.025f, hz * 0.8f), 0.008f, 0f);
+            c.M.Rod(cloth, new Vector3(ax, 0.945f, center.Z + hz - 0.05f), new Vector3(ax, 0.935f, center.Z + hz + 0.01f), 0.016f, 6);
         }
 
         c.M.Box(cloth, new Vector3(center.X, 0.5f, center.Z + 0.05f), new Vector3(size.X - 0.22f, 0.02f, size.Z * 0.55f));

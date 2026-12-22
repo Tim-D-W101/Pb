@@ -57,7 +57,7 @@
     }
   ],
   "floors": [ { "elevation_m": 4.5, "rect_m": [0, 0, 44, 2.0], "material": "steel_tread" } ],
-  "roof": { "rect_m": [-0.3, -0.3, 44.3, 18.3], "holes_m": [[6, 6, 10, 12], [18, 6, 22, 12], [30, 6, 34, 12]], "material": "corrugated_rust", "pitch": { "rise_m": 2.8, "material": "corrugated_grey", "gables": "planks_green", "trim": "steel_white", "rooflights": 9 } },
+  "roof": { "rect_m": [-0.3, -0.3, 44.3, 18.3], "holes_m": [[6, 6, 10, 12], [18, 6, 22, 12], [30, 6, 34, 12]], "material": "corrugated_rust", "pitch": { "rise_m": 2.8, "open": true, "material": "corrugated_grey", "gables": "planks_green", "trim": "steel_white", "rooflights": 9 } },
   "stairs": [
     { "start_m": [2.4, 8.5], "yaw_deg": 0, "width_m": 1.2, "run_m": 6.5, "rise_m": 4.5, "steps": 25, "material": "steel_tread" },
     { "start_m": [37.0, 2.7], "yaw_deg": -90, "width_m": 1.2, "run_m": 6.5, "rise_m": 4.5, "steps": 25, "material": "steel_tread" }

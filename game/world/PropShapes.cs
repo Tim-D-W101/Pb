@@ -569,7 +569,7 @@ public static partial class PropShapes
                 c.M.Light(1f);
             }
 
-            c.M.Bevelled(steel, new Vector3(center.X, y, fz), new Vector3(size.X - 0.03f, dh - 0.014f, 0.02f), 0.005f, 0.75f);
+            c.M.Bevelled(steel, new Vector3(center.X, y, fz), new Vector3(size.X - 0.03f, dh - 0.014f, 0.02f), Basis.Identity, 0.005f, 0.75f, OwnPatch(c));
             Handle(c, chrome, new Vector3(center.X, y + dh * 0.12f, fz - 0.01f), Vector3.Right, Vector3.Forward, 0.13f, 0.026f);
             c.M.Box(chrome, new Vector3(center.X, y + dh * 0.31f, fz - 0.012f), new Vector3(0.09f, 0.042f, 0.004f));
             c.M.Sticker(card, new Vector3(center.X, y + dh * 0.31f, fz - 0.0155f), 0.074f, 0.028f, ShapeMesh.Facing(Vector3.Forward));
@@ -1489,6 +1489,9 @@ public static partial class PropShapes
     /// <summary>A board where there are too many for each to have its edges taken off, or where nobody sees them.</summary>
     private static void Slat(Ctx c, int material, Vector3 center, Vector3 size, Basis basis) =>
         c.M.Box(material, center, size, basis, PlankUv(c, material));
+
+    /// <summary>Somewhere on a photo of its own (m) for one of several parts alike, or each drawer and locker door would be rusted in the same place.</summary>
+    private static Vector2 OwnPatch(Ctx c) => new(c.R(0f, 3f), c.R(0f, 3f));
 
     /// <summary>
     /// A bow handle on the surface at <paramref name="at"/>: a grip <paramref name="length"/> long standing <paramref name="reach"/>

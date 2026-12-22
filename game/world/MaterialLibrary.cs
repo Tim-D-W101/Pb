@@ -19,6 +19,8 @@ public sealed class MaterialLibrary
     private readonly Dictionary<int, Material> _materials = new();
     private readonly Dictionary<(int Index, Color Color), Material> _recoloured = new();
     private readonly Dictionary<(int Index, int Order), Material> _edges = new();
+    private readonly Dictionary<int, Shared?> _shared = new();
+    private readonly Dictionary<int, Material> _byCorner = new();
     private readonly Shader _shader;
     private Shader? _edgeShader;
 
@@ -82,6 +84,75 @@ public sealed class MaterialLibrary
         _edges[(index, order)] = edge;
         return edge;
     }
+
+    /// <summary>How a phone draws a material that shares its photos with others: by the <paramref name="Leader"/>'s
+    /// <see cref="ByCorner"/>, its own <paramref name="Tint"/> at each corner and its UVs times <paramref name="Stretch"/>.</summary>
+    public readonly record struct Shared(int Leader, Color Tint, float Stretch)
+    {
+        /// <summary>The colour at a corner with this much light in it (<see cref="ShapeMesh"/>'s shade, 1 in the open).</summary>
+        public Color At(float light)
+        {
+            Color c = Tint.SrgbToLinear() * Mathf.Lerp(0.45f, 1f, light);
+            return new Color(c, 1f).LinearToSrgb();
+        }
+    }
+
+    /// <summary>
+    /// On a phone (the Compatibility renderer), where draw calls cost most, the materials made of the same photos, tinted, are
+    /// drawn as one: the kit's ten paint colours are one surface in a chunk instead of ten. Null for a material that shares
+    /// nothing, and always on a computer. Their small differences in weathering are given up.
+    /// </summary>
+    public Shared? SharedAs(int index)
+    {
+        if (_shared.TryGetValue(index, out Shared? known))
+        {
+            return known;
+        }
+
+        Shared? shared = null;
+        MaterialDef def = _defs[index];
+        if (Phone && Shareable(def))
+        {
+            // The leader is the first by index, so it's the same whichever is asked for first.
+            int leader = int.MaxValue, members = 0;
+            foreach ((int other, MaterialDef d) in _defs)
+            {
+                if (Shareable(d) && d.Albedo == def.Albedo && d.Normal == def.Normal && d.RoughnessMap == def.RoughnessMap
+                    && d.TintPaintOnly == def.TintPaintOnly && d.BreakUpRepeat == def.BreakUpRepeat && d.Metallic > 0f == def.Metallic > 0f)
+                {
+                    leader = System.Math.Min(leader, other);
+                    members++;
+                }
+            }
+
+            if (members > 1)
+            {
+                shared = new Shared(leader, Conv.ParseColor(def.Tint, Colors.White), _defs[leader].Tile_m / def.Tile_m);
+            }
+        }
+
+        _shared[index] = shared;
+        return shared;
+    }
+
+    /// <summary>The material of a shared surface: the leader's, its tint taken from each corner.</summary>
+    public Material ByCorner(int leader)
+    {
+        if (!_byCorner.TryGetValue(leader, out Material? material))
+        {
+            material = (Material)this[leader].Duplicate();
+            ((ShaderMaterial)material).SetShaderParameter("corner_tint", true);
+            _byCorner[leader] = material;
+        }
+
+        return material;
+    }
+
+    /// <summary>Whether this run draws with the phone's renderer.</summary>
+    internal static readonly bool Phone = RenderingServer.GetCurrentRenderingMethod() == "gl_compatibility";
+
+    /// <summary>Whether a tint is all that sets a material apart from the others with its photos (and the photos are there).</summary>
+    private static bool Shareable(MaterialDef def) => def.Alpha > 0.999f && def.Worn <= 0f && def.Normal is not null && def.RoughnessMap is not null && LoadTexture(def.Albedo) is not null;
 
     /// <summary>The index of the kit material with this id, or −1.</summary>
     public int Find(string id) => _ids.TryGetValue(id, out int index) ? index : -1;

@@ -1160,6 +1160,13 @@ public sealed class PitchDef : IValidatable
     [Optional]
     public int Rooflights { get; set; }
 
+    /// <summary>
+    /// No flat roof under the slopes, only its rim on the walls: the room reaches up to them over its trusses, and daylight
+    /// comes straight in through the roof's holes. For a shed or a barn; a room with a ceiling leaves it out.
+    /// </summary>
+    [Optional]
+    public bool Open { get; set; }
+
     public void Validate(Validator v)
     {
         v.InRange(nameof(Rise_m), Rise_m, 0.2, 10);

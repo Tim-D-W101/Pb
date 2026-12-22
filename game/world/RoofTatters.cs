@@ -45,6 +45,11 @@ public partial class RoofTatters : Node3D
             };
             foreach ((Vector3 from, Vector3 along, float length, Vector3 outward) in edges)
             {
+                if (OpenBeyond(level, hole, from + along * (length * 0.5f)))
+                {
+                    continue;
+                }
+
                 for (float t = R(0.1f, def.Every_m); t < length - 0.1f; t += def.Every_m * R(0.7f, 1.3f))
                 {
                     if (random.NextDouble() > def.Share)
@@ -142,5 +147,30 @@ public partial class RoofTatters : Node3D
 
         tool.GenerateNormals();
         return tool.Commit();
+    }
+
+    /// <summary>
+    /// Whether an edge of a roof's hole, by its middle, is where the hole goes on into the next slope: one over the ridge of a
+    /// pitched roof is two openings with nothing between them to hang from.
+    /// </summary>
+    internal static bool OpenBeyond(LevelLayout level, Aperture hole, Vector3 middle)
+    {
+        foreach (Aperture other in level.Apertures)
+        {
+            if (other.Kind != ApertureKind.RoofHole || other == hole)
+            {
+                continue;
+            }
+
+            foreach ((float u, float v) in new[] { (0f, 1f), (0f, -1f), (1f, 0f), (-1f, 0f) })
+            {
+                if (other.At(u, v).ToGodot().DistanceTo(middle) < 0.05f)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

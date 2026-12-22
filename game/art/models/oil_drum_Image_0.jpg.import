@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cotcdwesnkmlt"
-path="res://.godot/imported/oil_drum_Image_0.jpg-a6ac558b59de5be034808db8679fe789.ctex"
+path.s3tc="res://.godot/imported/oil_drum_Image_0.jpg-a6ac558b59de5be034808db8679fe789.s3tc.ctex"
+path.etc2="res://.godot/imported/oil_drum_Image_0.jpg-a6ac558b59de5be034808db8679fe789.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "7bdf8edabd0ef642c5f244598ce72446"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/oil_drum_Image_0.jpg"
-dest_files=["res://.godot/imported/oil_drum_Image_0.jpg-a6ac558b59de5be034808db8679fe789.ctex"]
+dest_files=["res://.godot/imported/oil_drum_Image_0.jpg-a6ac558b59de5be034808db8679fe789.s3tc.ctex", "res://.godot/imported/oil_drum_Image_0.jpg-a6ac558b59de5be034808db8679fe789.etc2.ctex"]
 
 [params]
 

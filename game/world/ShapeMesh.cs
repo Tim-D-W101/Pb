@@ -426,38 +426,80 @@ public sealed partial class ShapeMesh
 
     /// <summary>Adds every surface to <paramref name="mesh"/> with the given materials, tangents generated.</summary>
     /// <param name="tangents">False for materials without a normal map (the woods' bark): the engine's tangents are the slow part.</param>
-    public void Commit(ArrayMesh mesh, Func<int, Material> materials, bool tangents = true)
+    /// <param name="shared">The kit's materials, for those a phone draws as one (<see cref="MaterialLibrary.SharedAs"/>) to be joined.</param>
+    public void Commit(ArrayMesh mesh, Func<int, Material> materials, bool tangents = true, MaterialLibrary? shared = null)
     {
+        var joined = new SortedDictionary<int, Surface>();
         foreach ((int material, Surface s) in _surfaces)
         {
-            if (s.Positions.Count == 0)
+            if (shared?.SharedAs(material) is not { } look)
             {
+                Commit(mesh, s, materials(material), tangents);
                 continue;
             }
 
-            var arrays = new Godot.Collections.Array();
-            arrays.Resize((int)Mesh.ArrayType.Max);
-            arrays[(int)Mesh.ArrayType.Vertex] = s.Positions.ToArray();
-            arrays[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV] = s.Uvs.ToArray();
-            arrays[(int)Mesh.ArrayType.TexUV2] = s.Uv2s.ToArray();
-            if (s.Shaded)
+            if (!joined.TryGetValue(look.Leader, out Surface? all))
             {
-                arrays[(int)Mesh.ArrayType.Color] = s.Shades.ToArray();
+                joined[look.Leader] = all = new Surface { Shaded = true };
             }
 
-            var tool = new SurfaceTool();
-            tool.CreateFromArrays(arrays);
-            // Shared corners become one vertex (an index buffer), then tangents for the normal maps.
-            tool.Index();
-            if (tangents)
+            all.Positions.AddRange(s.Positions);
+            all.Normals.AddRange(s.Normals);
+            all.Uv2s.AddRange(s.Uv2s);
+            for (int i = 0; i < s.Uvs.Count; i++)
             {
-                tool.GenerateTangents();
+                all.Uvs.Add(s.Uvs[i] * look.Stretch);
+                all.Shades.Add(look.At(s.Shades[i].G));
             }
-
-            tool.SetMaterial(materials(material));
-            tool.Commit(mesh);
         }
+
+        foreach ((int leader, Surface s) in joined)
+        {
+            Commit(mesh, s, shared!.ByCorner(leader), tangents);
+        }
+    }
+
+    /// <summary>Adds the parts whose material <paramref name="casts"/> a shadow to the chunk's one shadow (phones, before <see cref="Clear"/>).</summary>
+    public void Shadow(ChunkShadows shadows, (int Cx, int Cz) chunk, Func<int, bool> casts)
+    {
+        foreach ((int material, Surface s) in _surfaces)
+        {
+            if (casts(material))
+            {
+                shadows.Add(chunk, s.Positions, s.Normals);
+            }
+        }
+    }
+
+    private static void Commit(ArrayMesh mesh, Surface s, Material material, bool tangents)
+    {
+        if (s.Positions.Count == 0)
+        {
+            return;
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = s.Positions.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = s.Normals.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV] = s.Uvs.ToArray();
+        arrays[(int)Mesh.ArrayType.TexUV2] = s.Uv2s.ToArray();
+        if (s.Shaded)
+        {
+            arrays[(int)Mesh.ArrayType.Color] = s.Shades.ToArray();
+        }
+
+        var tool = new SurfaceTool();
+        tool.CreateFromArrays(arrays);
+        // Shared corners become one vertex (an index buffer), then tangents for the normal maps.
+        tool.Index();
+        if (tangents)
+        {
+            tool.GenerateTangents();
+        }
+
+        tool.SetMaterial(material);
+        tool.Commit(mesh);
     }
 
     public void Clear()

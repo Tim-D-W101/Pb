@@ -24,6 +24,11 @@ uniform bool break_up = false;
 uniform vec3 texture_tint : source_color = vec3(1.0);
 // Tint the photo's grey paint only, not its rust ("tintPaintOnly"): one photo of worn white paint, any colour of door.
 uniform bool tint_paint_only = false;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// On a phone every paint colour that shares a photo is one surface, one draw call: each corner's COLOR is then its tint
+// (sRGB, its recess already in it) instead of wear and light (MaterialLibrary.SharedAs).
+uniform bool corner_tint = false;
+#endif
 // How deep the photo's bumps look ("bumps"), and how much of the surface shows its further-gone second photo ("worn").
 uniform float bumps = 1.0;
 uniform float worn_share = 0.0;
@@ -454,6 +459,11 @@ void fragment() {
 			vec3 a = textureGrad(albedo_tex, tuv + off_a, dx, dy).rgb;
 			vec3 b = textureGrad(albedo_tex, tuv + off_b, dx, dy).rgb;
 			blend = smoothstep(0.3, 0.7, fract(l) - 0.15 * dot(a - b, vec3(1.0)));
+			if (tint_paint_only) {
+				// Rust over paint would blend to a dark grey, take the paint's tint and look like mould: plain paint meets
+				// plain paint without a join, so the change can be sharp.
+				blend = smoothstep(0.47, 0.53, blend);
+			}
 			col = mix(a, b, blend);
 		} else {
 			col = texture(albedo_tex, tuv).rgb;
@@ -463,10 +473,13 @@ void fragment() {
 		}
 		if (tint_paint_only) {
 			// Painted metal's photo repeats its rust every couple of metres: here and there it's painted over, the more the
-			// less weathered the material is, so no two stretches of a container or a wall match.
+			// less weathered the material is, so no two stretches of a container or a wall match. The change is quick: rust
+			// half painted over would come out as mould. What's left is lifted from the photo's near black, which reads as a
+			// hole in a dim room.
 			float rust = rustiness(col);
-			float kept = 1.0 - smoothstep(weathering - 0.14, weathering + 0.06, fbm2(m * 0.55 + 57.0));
+			float kept = 1.0 - smoothstep(weathering - 0.03, weathering + 0.01, fbm2(m * 0.55 + 57.0));
 			col = mix(col, vec3(0.7), rust * (1.0 - kept));
+			col *= mix(vec3(1.0), vec3(1.9, 1.75, 1.6), rust * kept);
 		}
 		if (worn_share > 0.0) {
 			// The further-gone photo in a few broad patches, its own rust showing first and most of it low on the sheet, where
@@ -479,12 +492,18 @@ void fragment() {
 			col = mix(col, gone, k);
 			rough = mix(rough, 0.85, k * rust);
 		}
+		vec3 tint = texture_tint;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		if (corner_tint) {
+			tint = srgb(COLOR.rgb);
+		}
+#endif
 		if (tint_paint_only) {
 			float rust = rustiness(col);
-			col *= mix(texture_tint, vec3(1.0), rust);
+			col *= mix(tint, vec3(1.0), rust);
 			metal *= 1.0 - rust;
 		} else {
-			col *= texture_tint;
+			col *= tint;
 		}
 		// Broad light and dark patches tens of metres across, so a photo repeating every couple of
 		// metres doesn't read as a grid over a yard or a long wall.
@@ -505,10 +524,16 @@ void fragment() {
 #endif
 
 #ifndef EDGE_DITHER
+	vec2 wear_light = COLOR.rg;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	if (corner_tint) {
+		wear_light = vec2(1.0);
+	}
+#endif
 	// Worn edges and recesses (COLOR, above): paint knocked off a metal edge to the rust, other edges paler for their
 	// chips, in broken runs; and little light deep between a pallet's boards.
 	// Gone by the time a worn edge is finer than a pixel, where its breaks would only sparkle.
-	float knocked = (1.0 - COLOR.r) * (1.0 - smoothstep(0.005, 0.018, px));
+	float knocked = (1.0 - wear_light.r) * (1.0 - smoothstep(0.005, 0.018, px));
 	if (knocked > 0.0) {
 		knocked *= smoothstep(0.32, 0.55, noise3(world_pos * 13.0) + 0.25 * noise3(world_pos * 47.0) - 0.12);
 		bool painted = metallic_base > 0.0;
@@ -516,7 +541,7 @@ void fragment() {
 		col = mix(col, bare, knocked * (painted ? 0.75 : 0.6));
 		rough = mix(rough, painted ? 0.7 : 0.95, knocked);
 	}
-	col *= mix(0.45, 1.0, COLOR.g);
+	col *= mix(0.45, 1.0, wear_light.g);
 #endif
 
 	// Weathering: grime at the foot of walls, moss where they meet the ground outside, rain

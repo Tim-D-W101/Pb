@@ -59,21 +59,6 @@
       "notes": "1024 px, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.92 ± 0.15"
     },
     {
-      "id": "concrete_floor",
-      "kind": "texture",
-      "job": "5e6153e9-1825-46b2-9506-3356c8facc50",
-      "generator": "gpt_image_2_5",
-      "prompt": "Seamless tileable texture, top-down orthographic photo of an old dusty grey concrete warehouse floor slab with oil stains, scuffs and fine cracks, flat even light, no shadows, no perspective, no objects, no text, fills the whole frame edge to edge, high detail",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261001_111205_5e6153e9-1825-46b2-9506-3356c8facc50.png",
-      "imported": "2026-10-01",
-      "files": [
-        "res://art/textures/concrete_floor_albedo.jpg",
-        "res://art/textures/concrete_floor_normal.jpg",
-        "res://art/textures/concrete_floor_roughness.jpg"
-      ],
-      "notes": "1024 px, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.85 ± 0.15"
-    },
-    {
       "id": "brick_red",
       "kind": "texture",
       "job": "b55be891-96e2-42b9-b2e6-c9a6da861616",
@@ -147,21 +132,6 @@
         "res://art/textures/roof_felt_roughness.jpg"
       ],
       "notes": "1024 px, region 0.507639,0.506944,0.488889,0.488889, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.95 ± 0.15"
-    },
-    {
-      "id": "plaster_peeling",
-      "kind": "texture",
-      "job": "fccca974-0db0-4d37-be64-cc62d3d27ac1",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat straight-on orthographic photo of one wall surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels. Top left: weathered grey concrete block wall, plain rectangular blocks in running bond with recessed mortar joints, exactly four blocks across and eight courses high, grime and small chips. Top right: old brick wall painted off-white, the paint flaking away to show red brick in places, grimy mortar, exactly four bricks across and twelve courses high. Bottom left: weathered beige plaster wall with patches fallen away revealing brick underneath, damp stains running down and hairline cracks. Bottom right: weathered grey-brown wooden planks laid horizontally, exactly six planks high, cracked old timber with nail holes and worn edges. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_fccca974-0db0-4d37-be64-cc62d3d27ac1.png",
-      "imported": "2026-10-02",
-      "files": [
-        "res://art/textures/plaster_peeling_albedo.jpg",
-        "res://art/textures/plaster_peeling_normal.jpg",
-        "res://art/textures/plaster_peeling_roughness.jpg"
-      ],
-      "notes": "1024 px, region 0.002778,0.506944,0.488889,0.488889, flatten 0.4, seam band 0.12, normal strength 2, roughness 0.9 ± 0.15"
     },
     {
       "id": "steel_rust",
@@ -1205,22 +1175,6 @@
       "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
     },
     {
-      "id": "brick_buff",
-      "kind": "texture",
-      "job": "polyhaven/brick_wall_09",
-      "generator": "Poly Haven (free library)",
-      "licence": "CC0-1.0",
-      "prompt": "Brick Wall 09 by Rob Tuytel, Matterfield: rough, wall, exterior, outdoor, brick, red brick, construction, building, structure",
-      "source": "https://polyhaven.com/a/brick_wall_09",
-      "imported": "2026-12-22",
-      "files": [
-        "res://art/textures/brick_buff_albedo.jpg",
-        "res://art/textures/brick_buff_normal.jpg",
-        "res://art/textures/brick_buff_roughness.jpg"
-      ],
-      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
-    },
-    {
       "id": "steel_tread",
       "kind": "texture",
       "job": "ambientcg/DiamondPlate002",
@@ -1356,6 +1310,54 @@
       ],
       "notes": "0.58 × 0.88 × 0.58 m (x × y × z), base at y = 0.00, centre (-0.00, -0.00); 0.6 MB → 0.8 MB; 3 picture(s) at 1024 px JPEG (were up to 1024 px)",
       "licence": "CC0-1.0"
+    },
+    {
+      "id": "brick_buff",
+      "kind": "texture",
+      "job": "polyhaven/yellow_brick",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Yellow Brick by Rob Tuytel: yellow, rough, lines, neat",
+      "source": "https://polyhaven.com/a/yellow_brick",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/brick_buff_albedo.jpg",
+        "res://art/textures/brick_buff_normal.jpg",
+        "res://art/textures/brick_buff_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in"
+    },
+    {
+      "id": "plaster_peeling",
+      "kind": "texture",
+      "job": "ambientcg/PaintedPlaster015",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "PaintedPlaster015, a photographed surface",
+      "source": "https://ambientcg.com/a/PaintedPlaster015",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/plaster_peeling_albedo.jpg",
+        "res://art/textures/plaster_peeling_normal.jpg",
+        "res://art/textures/plaster_peeling_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in"
+    },
+    {
+      "id": "concrete_floor",
+      "kind": "texture",
+      "job": "ambientcg/Concrete036",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Concrete036, a photographed surface",
+      "source": "https://ambientcg.com/a/Concrete036",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/concrete_floor_albedo.jpg",
+        "res://art/textures/concrete_floor_normal.jpg",
+        "res://art/textures/concrete_floor_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in"
     }
   ]
 }

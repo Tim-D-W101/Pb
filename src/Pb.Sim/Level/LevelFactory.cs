@@ -669,7 +669,15 @@ public static class LevelFactory
             }
             else
             {
-                KitGeometry.Slab(sink, frame, rect, holes, top, thickness, Material(roof.Material), roofFlags, PrimitiveRole.Roof, owner);
+                // Open to the slopes, only the slab's rim is left, closing the eaves over the walls.
+                KitGeometry.Slab(sink, frame, rect, roof.Pitch is { Open: true } ? new[] { KitGeometry.Inside(rect) } : holes, top, thickness,
+                    Material(roof.Material), roofFlags, PrimitiveRole.Roof, owner);
+            }
+
+            if (roof.Pitch is { Open: true } slopes)
+            {
+                KitGeometry.SlopeHoles(sink, frame, rect, holes, top, slopes.Rise_m, owner);
+                holes = Array.Empty<Vector4>();
             }
 
             foreach (Vector4 h in holes)
@@ -687,7 +695,7 @@ public static class LevelFactory
 
             if (roof.Pitch is { } pitch)
             {
-                KitGeometry.PitchedRoof(sink, frame, rect, holes, top, pitch.Rise_m, Material(pitch.Material), Material(pitch.Gables), owner);
+                KitGeometry.PitchedRoof(sink, frame, rect, KitGeometry.Rects(roof.Holes_m), top, pitch.Rise_m, Material(pitch.Material), Material(pitch.Gables), owner);
             }
 
             if (roof.Parapet_m > 0f)

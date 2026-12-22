@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5b6tpwf4os6u"
-path="res://.godot/imported/oil_drum_red_Barrel_01_explosive_diff_1k.jpg-2cd6456e80f541cd6bee36916ceb2437.ctex"
+path.s3tc="res://.godot/imported/oil_drum_red_Barrel_01_explosive_diff_1k.jpg-2cd6456e80f541cd6bee36916ceb2437.s3tc.ctex"
+path.etc2="res://.godot/imported/oil_drum_red_Barrel_01_explosive_diff_1k.jpg-2cd6456e80f541cd6bee36916ceb2437.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "93615f5d5623bdc579113703a5464648"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/oil_drum_red_Barrel_01_explosive_diff_1k.jpg"
-dest_files=["res://.godot/imported/oil_drum_red_Barrel_01_explosive_diff_1k.jpg-2cd6456e80f541cd6bee36916ceb2437.ctex"]
+dest_files=["res://.godot/imported/oil_drum_red_Barrel_01_explosive_diff_1k.jpg-2cd6456e80f541cd6bee36916ceb2437.s3tc.ctex", "res://.godot/imported/oil_drum_red_Barrel_01_explosive_diff_1k.jpg-2cd6456e80f541cd6bee36916ceb2437.etc2.ctex"]
 
 [params]
 

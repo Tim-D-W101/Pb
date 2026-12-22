@@ -28,12 +28,12 @@
       ]
     }
   ],
-  "roof": { "rect_m": [-0.2, -0.2, 8.2, 6.2], "holes_m": [[5, 1, 7, 3]], "material": "corrugated_grey", "pitch": { "rise_m": 1.4, "material": "corrugated_grey", "gables": "planks_green", "trim": "steel_white", "rooflights": 2 } },
+  "roof": { "rect_m": [-0.2, -0.2, 8.2, 6.2], "holes_m": [[5, 1, 7, 3]], "material": "corrugated_grey", "pitch": { "rise_m": 1.4, "open": true, "material": "corrugated_grey", "gables": "planks_green", "trim": "steel_white", "rooflights": 2 } },
   "props": [
     { "prop": "pump_unit", "position_m": [2.3, 0, 2.0] },
     { "prop": "pump_unit", "position_m": [5.6, 0, 4.2], "yaw_deg": 90 },
     { "prop": "oil_drum_rust", "position_m": [7.3, 0, 5.3] },
     { "prop": "oil_drum", "position_m": [6.7, 0, 5.4] }
   ],
-  "areas": [ { "name": "pump house", "rect_m": [0, 0, 8, 6], "maxY_m": 3.5, "indoor": true, "light": 0.45, "tone": "drip" } ]
+  "areas": [ { "name": "pump house", "rect_m": [0, 0, 8, 6], "maxY_m": 5.1, "indoor": true, "light": 0.45, "tone": "drip" } ]
 }

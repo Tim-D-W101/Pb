@@ -467,6 +467,51 @@ public static class KitGeometry
     /// <summary>A gable's triangle is this many courses of boxes for paint; the game draws it with straight edges.</summary>
     private const int GableCourses = 8;
 
+    /// <summary>How far in from the roof's edges its flat rim reaches when the room is open to the slopes: over the walls (m).</summary>
+    private const float OpenRim = 0.5f;
+
+    /// <summary>What an open roof leaves out of its flat slab: all of <paramref name="rect"/> but its rim.</summary>
+    public static Vector4 Inside(Vector4 rect) => new(rect.X + OpenRim, rect.Y + OpenRim, rect.Z - OpenRim, rect.W - OpenRim);
+
+    /// <summary>
+    /// An open pitched roof's holes as openings to the sky, for the light and the rain that come in through them: each lies in
+    /// its slope, and one over the ridge is two.
+    /// </summary>
+    public static void SlopeHoles(PrimitiveSink sink, PlanFrame frame, Vector4 rect, IReadOnlyList<Vector4> holes, float top, float rise, int owner)
+    {
+        bool alongX = rect.Z - rect.X >= rect.W - rect.Y;
+        float ridge = alongX ? (rect.Y + rect.W) * 0.5f : (rect.X + rect.Z) * 0.5f;
+        float span = (alongX ? rect.W - rect.Y : rect.Z - rect.X) * 0.5f, slope = MathF.Atan2(rise, span);
+        foreach (Vector4 hole in holes)
+        {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x0 = MathF.Max(hole.X, rect.X), z0 = MathF.Max(hole.Y, rect.Y), x1 = MathF.Min(hole.Z, rect.Z), z1 = MathF.Min(hole.W, rect.W);
+                (x0, x1, z0, z1) = (alongX, side) switch
+                {
+                    (true, < 0) => (x0, x1, z0, MathF.Min(z1, ridge)),
+                    (true, _) => (x0, x1, MathF.Max(z0, ridge), z1),
+                    (false, < 0) => (x0, MathF.Min(x1, ridge), z0, z1),
+                    (false, _) => (MathF.Max(x0, ridge), x1, z0, z1),
+                };
+                if (x1 - x0 < 0.01f || z1 - z0 < 0.01f)
+                {
+                    continue;
+                }
+
+                // U along the building's x, V along its −z, so U × V points out of the slope; the one that climbs it tilts.
+                Vector3 u = alongX ? Vector3.UnitX : new Vector3(MathF.Cos(slope), -side * MathF.Sin(slope), 0f);
+                Vector3 v = alongX ? new Vector3(0f, side * MathF.Sin(slope), -MathF.Cos(slope)) : -Vector3.UnitZ;
+                var middle = new Vector2((x0 + x1) * 0.5f, (z0 + z1) * 0.5f);
+                float y = top + rise * (1f - MathF.Abs((alongX ? middle.Y : middle.X) - ridge) / span);
+                float long_ = 1f / MathF.Cos(slope);
+                sink.Apertures.Add(new Aperture(ApertureKind.RoofHole, frame.PlanToWorld(middle, y),
+                    Vector3.Transform(u, frame.Rotation), Vector3.Transform(v, frame.Rotation),
+                    (x1 - x0) * 0.5f * (alongX ? 1f : long_), (z1 - z0) * 0.5f * (alongX ? long_ : 1f), owner));
+            }
+        }
+    }
+
     /// <summary>
     /// Two slopes over <paramref name="rect"/> from its long edges, whose tops are at <paramref name="top"/>, up to a ridge
     /// <paramref name="rise"/> above, each cut where the roof has holes, and a gable filling the triangle at each end. Paint

@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4rc26monc8xk"
-path="res://.godot/imported/oil_drum_red_Barrel_01_explosive_arm_1k.jpg-c747e47a4458b0b84a4d04c09306234f.ctex"
+path.s3tc="res://.godot/imported/oil_drum_red_Barrel_01_explosive_arm_1k.jpg-c747e47a4458b0b84a4d04c09306234f.s3tc.ctex"
+path.etc2="res://.godot/imported/oil_drum_red_Barrel_01_explosive_arm_1k.jpg-c747e47a4458b0b84a4d04c09306234f.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "50eb488024bcc17230808f26efa68767"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/oil_drum_red_Barrel_01_explosive_arm_1k.jpg"
-dest_files=["res://.godot/imported/oil_drum_red_Barrel_01_explosive_arm_1k.jpg-c747e47a4458b0b84a4d04c09306234f.ctex"]
+dest_files=["res://.godot/imported/oil_drum_red_Barrel_01_explosive_arm_1k.jpg-c747e47a4458b0b84a4d04c09306234f.s3tc.ctex", "res://.godot/imported/oil_drum_red_Barrel_01_explosive_arm_1k.jpg-c747e47a4458b0b84a4d04c09306234f.etc2.ctex"]
 
 [params]
 

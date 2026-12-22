@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4tsqfo37alx3"
-path="res://.godot/imported/sandbag_wall_ORM.jpg-43c716b8a080c121cc6f0f7acda6d7f6.ctex"
+path.s3tc="res://.godot/imported/sandbag_wall_ORM.jpg-43c716b8a080c121cc6f0f7acda6d7f6.s3tc.ctex"
+path.etc2="res://.godot/imported/sandbag_wall_ORM.jpg-43c716b8a080c121cc6f0f7acda6d7f6.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "65562343fc4f7829f60971e347c1c09f"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/sandbag_wall_ORM.jpg"
-dest_files=["res://.godot/imported/sandbag_wall_ORM.jpg-43c716b8a080c121cc6f0f7acda6d7f6.ctex"]
+dest_files=["res://.godot/imported/sandbag_wall_ORM.jpg-43c716b8a080c121cc6f0f7acda6d7f6.s3tc.ctex", "res://.godot/imported/sandbag_wall_ORM.jpg-43c716b8a080c121cc6f0f7acda6d7f6.etc2.ctex"]
 
 [params]
 

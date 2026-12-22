@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1pdo2rt4kgwk"
-path="res://.godot/imported/generator_ORM.jpg-6f5e8238f5b6849a4cf3c57c0fdfc178.ctex"
+path.s3tc="res://.godot/imported/generator_ORM.jpg-6f5e8238f5b6849a4cf3c57c0fdfc178.s3tc.ctex"
+path.etc2="res://.godot/imported/generator_ORM.jpg-6f5e8238f5b6849a4cf3c57c0fdfc178.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5dec4c6f34cfd2b1bd65489cc7914a65"
@@ -14,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://art/models/generator_ORM.jpg"
-dest_files=["res://.godot/imported/generator_ORM.jpg-6f5e8238f5b6849a4cf3c57c0fdfc178.ctex"]
+dest_files=["res://.godot/imported/generator_ORM.jpg-6f5e8238f5b6849a4cf3c57c0fdfc178.s3tc.ctex", "res://.godot/imported/generator_ORM.jpg-6f5e8238f5b6849a4cf3c57c0fdfc178.etc2.ctex"]
 
 [params]
 

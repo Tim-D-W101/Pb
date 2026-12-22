@@ -74,17 +74,21 @@ public static class OpeningFrames
         return framed;
     }
 
+    /// <summary>Where on the photo a bar standing at this point starts (m): its own patch, or every bar would be rusted at the same height.</summary>
+    private static Vector2 OwnPatch(Vector3 at) => new(at.X * 0.73f + at.Z * 1.19f, at.Y * 0.87f + (at.X - at.Z) * 1.31f);
+
     private static void Window(ShapeMesh mesh, int material, int glass, Random random, Vector3 center, Vector3 u, Vector3 v, float hw, float hh)
     {
         Vector3 n = u.Cross(v).Normalized();
         var frame = new Basis(u, v, n);
         Vector3 At(float x, float y) => center + u * x + v * y;
+        void Bar(Vector3 at, Vector3 size) => mesh.Bevelled(material, at, size, frame, Bevel, Wear, OwnPatch(at));
 
         // The outer frame: sides full height, head and sill between them.
-        mesh.Bevelled(material, At(-hw + FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth), frame, Bevel, Wear);
-        mesh.Bevelled(material, At(hw - FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth), frame, Bevel, Wear);
-        mesh.Bevelled(material, At(0f, hh - FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth), frame, Bevel, Wear);
-        mesh.Bevelled(material, At(0f, -hh + FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth * 1.3f), frame, Bevel, Wear);
+        Bar(At(-hw + FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth));
+        Bar(At(hw - FrameWidth * 0.5f, 0f), new Vector3(FrameWidth, 2f * hh, FrameDepth));
+        Bar(At(0f, hh - FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth));
+        Bar(At(0f, -hh + FrameWidth * 0.5f), new Vector3(2f * hw - 2f * FrameWidth, FrameWidth, FrameDepth * 1.3f));
 
         // The putty line: a slim bead just inside the frame, which gives the glazing its step.
         if (mesh.Fine)
@@ -104,13 +108,13 @@ public static class OpeningFrames
         for (int i = 1; i < across; i++)
         {
             float x = Mathf.Lerp(x0, x1, (float)i / across);
-            mesh.Bevelled(material, At(x, 0f), new Vector3(MullionWidth, y1 - y0, MullionDepth), frame, Bevel, Wear);
+            Bar(At(x, 0f), new Vector3(MullionWidth, y1 - y0, MullionDepth));
         }
 
         for (int j = 1; j < down; j++)
         {
             float y = Mathf.Lerp(y0, y1, (float)j / down);
-            mesh.Bevelled(material, At(0f, y), new Vector3(x1 - x0, MullionWidth, MullionDepth), frame, Bevel, Wear);
+            Bar(At(0f, y), new Vector3(x1 - x0, MullionWidth, MullionDepth));
         }
 
         if (glass < 0)
@@ -175,8 +179,9 @@ public static class OpeningFrames
         Vector3 n = u.Cross(v).Normalized();
         var frame = new Basis(u, v, n);
         Vector3 At(float x, float y) => center + u * x + v * y;
-        mesh.Bevelled(material, At(-hw + DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth), frame, Bevel, Wear);
-        mesh.Bevelled(material, At(hw - DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth), frame, Bevel, Wear);
-        mesh.Bevelled(material, At(0f, hh - DoorFrameWidth * 0.5f), new Vector3(2f * hw - 2f * DoorFrameWidth, DoorFrameWidth, DoorFrameDepth), frame, Bevel, Wear);
+        void Bar(Vector3 at, Vector3 size) => mesh.Bevelled(material, at, size, frame, Bevel, Wear, OwnPatch(at));
+        Bar(At(-hw + DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth));
+        Bar(At(hw - DoorFrameWidth * 0.5f, 0f), new Vector3(DoorFrameWidth, 2f * hh, DoorFrameDepth));
+        Bar(At(0f, hh - DoorFrameWidth * 0.5f), new Vector3(2f * hw - 2f * DoorFrameWidth, DoorFrameWidth, DoorFrameDepth));
     }
 }

@@ -1083,7 +1083,7 @@
     "count": 110,
     "width_m": [0.9, 2.2],
     "height_m": [1.0, 3.6],
-    "on": ["concrete_block", "concrete_wall", "brick_red", "brick_painted", "plaster_peeling"],
+    "on": ["concrete_block", "concrete_wall", "brick_red", "brick_painted", "plaster_peeling", "brick_buff", "render_cream"],
     "fadeStart_m": 45,
     "fadeEnd_m": 75
   },

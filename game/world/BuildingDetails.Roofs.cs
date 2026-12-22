@@ -59,6 +59,13 @@ public static partial class BuildingDetails
                 }
 
                 mesh.Tri(gables, a, c, b, outward, Uv(a), Uv(c), Uv(b));
+                if (pitch.Open)
+                {
+                    // Seen from inside as well.
+                    Vector3 back = outward * -KitGeometry.GableThickness;
+                    mesh.Tri(gables, a + back, b + back, c + back, -outward, Uv(a), Uv(b), Uv(c));
+                }
+
                 if (trim < 0)
                 {
                     continue;

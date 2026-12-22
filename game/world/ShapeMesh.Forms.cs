@@ -77,7 +77,8 @@ public sealed partial class ShapeMesh
 
     /// <summary>
     /// A cloth hanging in folds, seen from both sides: <paramref name="corner"/> is its top left corner from the front, and it hangs
-    /// <paramref name="height"/> down. Its folds are <paramref name="depth"/> either side of its line, gathered at the top and fuller at the hem.
+    /// <paramref name="height"/> down. Its folds are up to <paramref name="depth"/> either side of its line, no two alike: gathered at the
+    /// top, fuller and drifting sideways towards the hem. (Even, straight ones look like corrugated iron.)
     /// </summary>
     public void Draped(int material, Vector3 corner, Vector3 along, Vector3 front, float width, float height, float pitch, float depth, Random random)
     {
@@ -85,38 +86,47 @@ public sealed partial class ShapeMesh
         int folds = Math.Max(1, (int)MathF.Round(width / pitch)), n = folds * (Fine ? across : 4);
         float phase = (float)random.NextDouble() * Mathf.Tau, uneven = 0.7f + 0.5f * (float)random.NextDouble();
         Color open = _shade;
-        // Where the cloth is t (0 to 1) along it and down it, and which way it faces there.
-        (Vector3 At, Vector3 Normal, float Swing) Cloth(float t, int row)
+        // How far down the cloth each row of corners is.
+        Span<float> rows = Fine ? stackalloc[] { 0f, 0.2f, 0.6f, 1f } : stackalloc[] { 0f, 1f };
+        // Where the cloth is t (0 to 1) along it and down (0 to 1) it, and which way it faces there.
+        (Vector3 At, Vector3 Normal, float Swing) Cloth(float t, float down)
         {
-            float a = phase + t * folds * Mathf.Tau + uneven * MathF.Sin(t * 9f + phase), reach = depth * (row == 0 ? 0.55f : 1f);
-            float lift = row == 0 ? 0f : 0.02f + 0.02f * MathF.Sin(t * 5f + phase * 2f);
-            float slope = MathF.Cos(a) * reach * folds * Mathf.Tau / width;
-            return (corner + along * (t * width) + front * (MathF.Sin(a) * reach) - Vector3.Up * (row == 0 ? 0f : height - lift),
+            float wide = folds * 2.1f, sway = 0.8f * down;
+            float a = phase + t * folds * Mathf.Tau + uneven * MathF.Sin(t * 9f + phase) + 1.1f * MathF.Sin(t * wide + phase * 3f) + sway * MathF.Sin(t * 6f + phase * 2f);
+            float turning = folds * Mathf.Tau + uneven * 9f * MathF.Cos(t * 9f + phase) + 1.1f * wide * MathF.Cos(t * wide + phase * 3f);
+            float reach = depth * Mathf.Lerp(0.45f, 1f, MathF.Sqrt(down)) * (0.7f + 0.3f * MathF.Sin(t * folds * 1.3f + phase * 5f));
+            float lift = down * (0.02f + 0.02f * MathF.Sin(t * 5f + phase * 2f));
+            float slope = MathF.Cos(a) * reach * turning / width;
+            return (corner + along * (t * width) + front * (MathF.Sin(a) * reach) - Vector3.Up * (down * height - lift),
                 (front - along * slope).Normalized(), MathF.Sin(a));
         }
 
-        for (int i = 0; i < n; i++)
+        for (int k = 0; k + 1 < rows.Length; k++)
         {
-            float t0 = (float)i / n, t1 = (float)(i + 1) / n, u0 = t0 * width * 1.3f, u1 = t1 * width * 1.3f;
-            var tl = Cloth(t0, 0);
-            var tr = Cloth(t1, 0);
-            var bl = Cloth(t0, 1);
-            var br = Cloth(t1, 1);
-            foreach (float side in new[] { 1f, -1f })
+            float up = height * (1f - rows[k]), low = height * (1f - rows[k + 1]);
+            for (int i = 0; i < n; i++)
             {
-                void Put((Vector3 At, Vector3 Normal, float Swing) p, float u, float v)
+                float t0 = (float)i / n, t1 = (float)(i + 1) / n, u0 = t0 * width * 1.3f, u1 = t1 * width * 1.3f;
+                var tl = Cloth(t0, rows[k]);
+                var tr = Cloth(t1, rows[k]);
+                var bl = Cloth(t0, rows[k + 1]);
+                var br = Cloth(t1, rows[k + 1]);
+                foreach (float side in new[] { 1f, -1f })
                 {
-                    _shade.G = open.G * (0.8f + 0.2f * side * p.Swing);
-                    Add(material, p.At, p.Normal * side, new Vector2(u, v));
-                }
+                    void Put((Vector3 At, Vector3 Normal, float Swing) p, float u, float v)
+                    {
+                        _shade.G = open.G * (0.86f + 0.14f * side * p.Swing);
+                        Add(material, p.At, p.Normal * side, new Vector2(u, v));
+                    }
 
-                Put(bl, u0, 0f);
-                Put(side > 0f ? tl : tr, side > 0f ? u0 : u1, height);
-                Put(side > 0f ? tr : tl, side > 0f ? u1 : u0, height);
-                Put(bl, u0, 0f);
-                Put(side > 0f ? tr : br, u1, side > 0f ? height : 0f);
-                Put(side > 0f ? br : tr, u1, side > 0f ? 0f : height);
-                TriangleCount += 2;
+                    Put(bl, u0, low);
+                    Put(side > 0f ? tl : tr, side > 0f ? u0 : u1, up);
+                    Put(side > 0f ? tr : tl, side > 0f ? u1 : u0, up);
+                    Put(bl, u0, low);
+                    Put(side > 0f ? tr : br, u1, side > 0f ? up : low);
+                    Put(side > 0f ? br : tr, u1, side > 0f ? low : up);
+                    TriangleCount += 2;
+                }
             }
         }
 

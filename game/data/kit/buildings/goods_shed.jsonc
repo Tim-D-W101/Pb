@@ -48,7 +48,7 @@
     // The canopy outside over the loading road (looks: you can't get up there).
     { "elevation_m": 4.2, "rect_m": [0, 12.2, 30, 15.0], "material": "corrugated_grey" }
   ],
-  "roof": { "rect_m": [-0.3, -0.3, 30.3, 12.3], "holes_m": [[13, 2, 17, 5]], "material": "corrugated_grey", "pitch": { "rise_m": 2.4, "material": "roof_slates", "gables": "planks_green", "trim": "steel_white", "rooflights": 6 } },
+  "roof": { "rect_m": [-0.3, -0.3, 30.3, 12.3], "holes_m": [[13, 2, 17, 5]], "material": "corrugated_grey", "pitch": { "rise_m": 2.4, "open": true, "material": "roof_slates", "gables": "planks_green", "trim": "steel_white", "rooflights": 6 } },
   "stairs": [
     { "start_m": [1.4, 4.1], "yaw_deg": 180, "width_m": 1.2, "run_m": 1.9, "rise_m": 1.2, "steps": 7, "material": "concrete_floor" },
     { "start_m": [28.6, 4.1], "yaw_deg": 180, "width_m": 1.2, "run_m": 1.9, "rise_m": 1.2, "steps": 7, "material": "concrete_floor" }
@@ -70,7 +70,7 @@
     { "prop": "crate_large", "position_m": [9, 1.2, 7.3] }
   ],
   "areas": [
-    { "name": "goods shed", "rect_m": [0, 0, 30, 6], "maxY_m": 5.8, "indoor": true, "light": 0.5 },
-    { "name": "the goods platform", "rect_m": [0, 6, 30, 12], "minY_m": 0.9, "maxY_m": 5.8, "indoor": true, "light": 0.55 }
+    { "name": "goods shed", "rect_m": [0, 0, 30, 6], "maxY_m": 8.4, "indoor": true, "light": 0.5 },
+    { "name": "the goods platform", "rect_m": [0, 6, 30, 12], "minY_m": 0.9, "maxY_m": 8.4, "indoor": true, "light": 0.55 }
   ]
 }

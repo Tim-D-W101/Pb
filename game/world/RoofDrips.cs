@@ -72,6 +72,11 @@ public partial class RoofDrips : Node3D
             };
             foreach ((Vector3 from, Vector3 along, float length, Vector3 outward) in edges)
             {
+                if (RoofTatters.OpenBeyond(level, hole, from + along * (length * 0.5f)))
+                {
+                    continue;
+                }
+
                 for (float t = R(0.3f, def.Every_m); t < length - 0.3f; t += def.Every_m * R(0.7f, 1.3f))
                 {
                     if (random.NextDouble() > def.Share)
