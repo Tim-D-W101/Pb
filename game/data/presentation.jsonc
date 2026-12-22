@@ -1173,13 +1173,9 @@
     "armbandRadius_m": 0.068,
     "armbandWidth_m": 0.09,
     "armbandGap_m": 0.004,
-    // The generated neck is a thin pale strip between the mask and the collar. A dark gaiter covers it, measured
-    // round the neck the way the armbands are (this wide where the neck can't be measured), with this much room
-    // outside the mesh, and this long, sitting up the neck under the mask.
-    "gaiterRadius_m": 0.08,
-    "gaiterGap_m": 0.008,
-    "gaiterLength_m": 0.045,
-    "gaiterColor": "#241f1c",
+    // The side's colour is in the clothes themselves too: each model's own pictures say where (its jersey and headgear,
+    // tools/art/players/paint.py), and this much of it is given off as light as well, so a side can be told in deep shade.
+    "teamGlow": 0.12,
     // A ball hitting a body, breaking or bouncing off, makes it flinch: the upper body turns away from
     // the hit by up to this much (a ball at 90 m/s; slower ones less), snapping there and easing back.
     "flinch_deg": 9,
@@ -1693,7 +1689,8 @@
     // a subtitle. A callout plays from the caller, at full volume within calloutUnitSize_m, out to calloutRange_m.
     // Generated with Higgsfield's seed_audio from these preset voices (median pitch in brackets), the script from
     // tools/art/voice-script.py: a1 Knox (113 Hz), a2 Reid (154 Hz); b1 Brooks (95 Hz), b2 Gideon (73 Hz), for the
-    // stocky one; c1 Petra (167 Hz), c2 Maeve (200 Hz); the referee Alistair (78 Hz).
+    // stocky one; the referee Alistair (78 Hz). The third model's two are made from the second's takes, higher and
+    // with a shorter throat, so they're two more men (tools/art/voice-shift.py): c1 from Brooks, c2 from Gideon.
     "cast": [
       { "id": "callout_a1", "model": 0 },
       { "id": "callout_a2", "model": 0 },

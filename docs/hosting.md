@@ -220,14 +220,14 @@ From a round on the dedicated server, with players joining from 100 ms away:
 2026-10-09 18:38:02 serving "Pb dedicated server" on UDP port 47820 (build 5b1f2e0, at most 10 people)
 2026-10-09 18:38:02 settings from /opt/pb-server/server.jsonc: 4 rounds in turn, bots on, vote off, password none
 2026-10-09 18:38:05 Cy joined (1 in the game)
-2026-10-09 18:38:05 Ada joined (2 in the game)
+2026-10-09 18:38:05 Abe joined (2 in the game)
 2026-10-09 18:38:05 turned away Dev: The server runs build 5b1f2e0 and you 3ccb5a6: update with Play.bat, and whoever runs the server starts it again.
-2026-10-09 18:38:12 round 1: Oxbarrow Works · Teams · 5 v 5 · Normal with Cy, Ada and 8 bots (seed 4270030047475795249)
+2026-10-09 18:38:12 round 1: Oxbarrow Works · Teams · 5 v 5 · Normal with Cy, Abe and 8 bots (seed 4270030047475795249)
 2026-10-09 18:38:27 everyone has the round built after 15.0 s
 2026-10-09 18:38:32 round 1 live
-2026-10-09 18:39:47 round 1 over: TimeUp, won by nobody after 75 s; Cy 1 out/1 hits, Ada 0 out/0 hits, Ferret 0 out/0 hits, …
+2026-10-09 18:39:47 round 1 over: TimeUp, won by nobody after 75 s; Cy 1 out/1 hits, Abe 0 out/0 hits, Ferret 0 out/0 hits, …
 2026-10-09 18:39:47   Cy: round trip 133 ms, 9.9 KB/s live, commands missing 58, late 91, too far ahead 0 (0 skipped), merged 15, violations 0, 17 shots in 75.0 s (0.2/s, cap 10.5/s)
-2026-10-09 18:39:47   Ada: round trip 125 ms, 9.9 KB/s live, commands missing 5, late 20, too far ahead 0 (0 skipped), merged 0, violations 0, 6 shots in 75.0 s (0.1/s, cap 10.5/s)
+2026-10-09 18:39:47   Abe: round trip 125 ms, 9.9 KB/s live, commands missing 5, late 20, too far ahead 0 (0 skipped), merged 0, violations 0, 6 shots in 75.0 s (0.1/s, cap 10.5/s)
 ```
 
 - **Rounds:** each has a line when it starts, when everyone has built it, when it goes live, and when it's over.

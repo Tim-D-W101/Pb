@@ -230,7 +230,7 @@ public partial class ThirdPersonDemo : Node, ISimEventListener
                     : _player.Body is { HasModel: true, ShadowOnly: true } ? "your body isn't drawn"
                     : _player.Body is { HasModel: false, Hidden: true } ? "your body (its boxes) isn't drawn"
                     : BareMetal() is { } part ? $"your body's {part} is drawn as bare metal, which goes black indoors"
-                    : MissingGaiter() ? "your neck has no gaiter, so the pale strip between the mask and the collar shows"
+                    : WithoutSide() ? "your clothes don't show your side's colour"
                     : null;
             },
         });
@@ -604,9 +604,25 @@ public partial class ThirdPersonDemo : Node, ISimEventListener
         return null;
     }
 
-    /// <summary>A modelled body with no gaiter on the neck. False with no model (the boxes have no neck to cover).</summary>
-    private bool MissingGaiter() =>
-        _player.Body is { HasModel: true } body && body.FindChild("Gaiter", true, false) is null;
+    /// <summary>A modelled body whose clothes aren't drawn with the side's colour in them. False with no model (the boxes are that colour).</summary>
+    private bool WithoutSide()
+    {
+        if (_player.Body is not { HasModel: true, Model: { } model })
+        {
+            return false;
+        }
+
+        foreach (Node node in model.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false))
+        {
+            if (node is MeshInstance3D mesh && mesh.GetSurfaceOverrideMaterialCount() > 0 && mesh.GetActiveMaterial(0) is ShaderMaterial dressed
+                && dressed.GetShaderParameter("team").VariantType == Variant.Type.Color)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// How far your head is from the middle of the view: degrees from the view's centre line to the near edge of your

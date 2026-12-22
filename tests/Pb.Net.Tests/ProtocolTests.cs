@@ -358,9 +358,9 @@ public class ProtocolTests
     public void The_reliable_messages_come_back()
     {
         var w = new BitWriter();
-        new HelloMessage { Build = "b", DataHash = "h", Name = "Ada", Password = "pw", Look = 2, Key = "offline-0123abcd" }.Write(w);
+        new HelloMessage { Build = "b", DataHash = "h", Name = "Abe", Password = "pw", Look = 2, Key = "offline-0123abcd" }.Write(w);
         HelloMessage hello = HelloMessage.Read(w.Finish())!;
-        Assert.Equal(("b", "h", "Ada", "pw", (byte)2, NetProtocol.Version), (hello.Build, hello.DataHash, hello.Name, hello.Password, hello.Look, hello.Protocol));
+        Assert.Equal(("b", "h", "Abe", "pw", (byte)2, NetProtocol.Version), (hello.Build, hello.DataHash, hello.Name, hello.Password, hello.Look, hello.Protocol));
         Assert.Equal("offline-0123abcd", hello.Key);
 
         // A hello from version 2 (no id after the character) is still read, so its copy can be told to update.
@@ -382,7 +382,7 @@ public class ProtocolTests
             Seed = 0xFEEDFACE12345678UL, TimeLimit = 600f, StartPods = 2, BotPods = 3, Pickups = true, Attackers = 1, EndWhenPeopleOut = true,
             YourPlayerId = 4,
         };
-        setup.Roster.Add(new RosterEntry { PlayerId = 0, Team = 0, Name = "Ada", Person = true, Look = 1, Position = new Vector3(1f, 2f, 3f), Yaw = 0.5f });
+        setup.Roster.Add(new RosterEntry { PlayerId = 0, Team = 0, Name = "Abe", Person = true, Look = 1, Position = new Vector3(1f, 2f, 3f), Yaw = 0.5f });
         setup.Roster.Add(new RosterEntry { PlayerId = 4, Team = 1, Name = "Kestrel", Person = false, Position = new Vector3(-1f, 0f, 9f), Yaw = -2f });
         setup.Write(w);
         RoundSetupMessage s = RoundSetupMessage.Read(w.Finish())!;
@@ -413,7 +413,7 @@ public class ProtocolTests
 
         var game = new Pb.Net.Discovery.GameAnnouncement
         {
-            Name = "Ada's game", Port = 47820, Where = "Oxbarrow Works: the warehouse", How = "Teams · 3 v 3 · Normal", People = 4, MaxPeople = 10,
+            Name = "Abe's game", Port = 47820, Where = "Oxbarrow Works: the warehouse", How = "Teams · 3 v 3 · Normal", People = 4, MaxPeople = 10,
             Build = "515146a", Password = true, InRound = true,
         };
         w.Reset();

@@ -2,7 +2,7 @@
 # CI's networked rounds (architecture §16.14): a headless dedicated server and five headless players on this machine, over
 # real UDP, playing a round on every area in all three modes (tools/ci/net-round.jsonc), with bots filling to ten. Each
 # player has a bot at its controls, sending its commands through the network as a person's would:
-#   Ada, Bo and Cy  play fairly at 100 ms round trip, with jitter and 1% loss;
+#   Abe, Bo and Cy  play fairly at 100 ms round trip, with jitter and 1% loss;
 #   Trigger         flips its trigger on every tick (--net-cheat=fire): the server must hold it to the fire rate;
 #   Clock           runs twice as fast (--net-cheat=fast), sending twice the commands: the server must drop them, and log it.
 # It fails on any error, on any copy whose result differs from the server's, on more than 25 KB/s sent to a player while
@@ -36,7 +36,7 @@ for _ in $(seq 120); do
 done
 grep -q "serving" "$logs/server.log" || fail "the server didn't start"
 lag=(--net-lag=100 --net-jitter=10 --net-loss=1)
-for who in Ada Bo Cy Trigger Clock; do
+for who in Abe Bo Cy Trigger Clock; do
   cheat=()
   [ "$who" = Trigger ] && cheat=(--net-cheat=fire)
   [ "$who" = Clock ] && cheat=(--net-cheat=fast)

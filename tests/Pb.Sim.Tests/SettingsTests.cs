@@ -368,10 +368,10 @@ public class SettingsTests
     public void Playing_with_others_keeps_a_fit_name_your_character_the_last_few_addresses_and_the_pretend_lag()
     {
         GameSettings s = GameSettings.FromJson(
-            "{ \"playerName\": \"  Ada\\u0007 the very long-named paintball player  \", \"playerLook\": 40, \"pretendLag_ms\": 9000, " +
+            "{ \"playerName\": \"  Abe\\u0007 the very long-named paintball player  \", \"playerLook\": 40, \"pretendLag_ms\": 9000, " +
             "\"recentAddresses\": [\"a\", \"A\", \" \", \"b\", \"c\", \"d\", \"e\", \"f\"] }", Defaults, out string? problem);
         Assert.Null(problem);
-        Assert.Equal("Ada the very long-named", s.PlayerName);
+        Assert.Equal("Abe the very long-named", s.PlayerName);
         Assert.Equal(15, s.PlayerLook);
         Assert.Equal(500f, s.PretendLag_ms);
         Assert.Equal(new[] { "a", "b", "c", "d", "e" }, s.RecentAddresses);
@@ -397,7 +397,7 @@ public class SettingsTests
         Assert.NotEqual(GameSettings.FromJson(null, Defaults, out _).ProfileId, first.ProfileId);
 
         // A file from before there were ids, or with a broken one, gets a new id.
-        GameSettings old = GameSettings.FromJson("{ \"playerName\": \"Ada\" }", Defaults, out _);
+        GameSettings old = GameSettings.FromJson("{ \"playerName\": \"Abe\" }", Defaults, out _);
         Assert.True(old.ProfileIdMade);
         Assert.Matches("^[0-9a-f]{32}$", old.ProfileId);
         GameSettings broken = GameSettings.FromJson("{ \"profileId\": \"../../not an id\" }", Defaults, out _);
