@@ -157,6 +157,12 @@ Playing with others from the command line (Phase 4; the menu's Play with others 
 Godot 4.7.2 .NET is expected on PATH as `godot` (CI installs it with `tools/ci/install-godot.sh`).
 Build `game/Pb.csproj` before running Godot headless.
 
+The front line (Phase 8; `Pb.Sim/Match/FrontLine.cs`, `rules.jsonc` `frontLine`, architecture §21.1): `--mode=frontline --size=2..5
+--balls=50|100|200`, on a level whose file has a `frontLine` (`--level=sports_ground`, `--place=crossfire` for its other layout;
+`rail_yard`; `thornwick_woods`; Oxbarrow Works with `--place=yard`). Which place and mode the menu starts a new player on is
+`areas.jsonc`'s `firstPlace` and `firstMode`. The title's Speed test runs from its Start button with `-- --speed-test` on the main
+scene; a drawn run prints what the graphics card holds as it quits (`RENDER: graphics memory`).
+
 ## Importing art
 
 Art comes from two places: generated for the game with Higgsfield (which costs credits: only when the owner says so), or
@@ -220,6 +226,8 @@ The main scene is the menu (`scenes/Main.tscn`), so name the scene for anything 
 live in the level file (`viewpoints`), and the range's in `ranges/phase1.jsonc`; `--views="x,y,z>tx,ty,tz;…"` (or `x,y,z,yaw,pitch`) replaces them
 for close-ups of anything in the level. On `Level.tscn`, through the player's own camera,
 `-- --posture-demo` runs a short scripted shoulder swap / lean / muzzle-in-cover sequence,
+`-- --hands-demo` your own hands and marker through every move, `-- --line-up=N` (with `--mode=ffa --size=8`) the players in
+pairs at 10, 30 and 60 m and then each of the cast close up, N frames each (2 or more),
 `-- --duel-demo` an elimination each way (callout, splat on a character, hit marker, a ball past your head, one breaking
 close by, mask spray, the hit moment and walking off; add `--duel-distance=2` for a close-up), `-- --splat-demo` shots at
 the nearest long enough wall at a glance (streaks) and square on (round splats); both print SMOKE PASS or FAIL (CI runs

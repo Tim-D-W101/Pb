@@ -2411,3 +2411,98 @@ centred on the whole screen; on a phone its half-width is whatever is left betwe
 instead of 8 px from the glass. On the notch phone the elimination line's right end measured x 783, with the safe area
 ending at 791. A computer's line stays 24 px from the corner, and its markers stay 48 px in from the edge.
 
+
+---
+
+## 21. Phase 8: a brighter, more detailed Pb, men only, and the front line
+
+Built as one pull request (#54). The sim's part is the front line mode and the new field; everything else here is drawn, and
+decides nothing: every new shape fills the colliders that were there, so paint breaks, bots see and players walk where they
+did.
+
+### 21.1 Front line (`Pb.Sim/Match/FrontLine.cs`; as built)
+
+A round format beside the elimination ones (`rules.jsonc` `gameModes` `frontline`, `"format": "frontLine"`, and the block
+`frontLine` with every number). `FrontLine` runs inside `MatchState` and goes through three phases: a countdown (everyone
+looks, nobody moves or fires), play, and the shorter countdown after a point.
+
+- **Where.** A level file's `frontLine` lists sites (`FrontLineSite`): a place, two barriers that face each other (or the
+  level's own, `startWall`), and cover that stands there only for this mode. The menu, the lobby and the server offer the
+  mode only where there's a site. `ToFrontLine` keeps the place's own layout (lost once: Crossfire played as Classic).
+- **Being sent back.** A hit puts a player out for `sendBack_s`, then back behind their barrier with a full load and a shield
+  that ends at `shield_s`, at their first shot or as they cross the barrier. While an opponent stands in the start area
+  they wait (`takenKeepsOut`); otherwise a hold would hardly ever last.
+- **It grows.** `sendBackGrow_s` more for every `sendBackGrowEvery_s` of play since the last point, up to `sendBackMost_s`.
+  Without it two sides of five bots on the 36 × 45 m field cancelled out: everyone was back before the gap they left could
+  be used.
+- **A point** is `hold_s` in the other start area with none of its defenders in there; then everyone starts again.
+- **Paint** is all in the loader, no pods; `refill_s` behind your barrier without firing fills it.
+- **Bots** (`BotBrain.FrontLine`, `BotSquad.FrontLine`): lanes dealt after every point, bounds from cover to cover, some of
+  them bold, a share kept back for the first `guardFor_s`, a rush at an empty barrier, and chasers told where someone behind
+  their own barrier is.
+- **On the network** (protocol version 8): the round's setup and the lobby carry the balls; the snapshot carries the
+  countdown, points, hits, holds, and each player's trips back, balls and shield. A copy that's sent back follows the server
+  until it's in again and is predicted from there.
+- **Drawn** by `FrontLineHud`. `CharacterVisual.StartAfresh` puts a body straight where it comes back: that isn't a pop.
+- **Tests:** a test for each rule, each site, whole bot matches (the same seed, the same match), nothing allocated in a tick.
+
+`areas.jsonc` `firstPlace` and `firstMode` say what the menu picks for someone who hasn't chosen yet.
+
+### 21.2 The light (`presentation.jsonc` `lighting`, `lightingByPlace`)
+
+One bright base and what each place changes of it, worked out once by `LightingAt`. The tone curve, white, exposure,
+saturation, haze, the shade's colour and the rooms' own light (`rooms`, with `extra` by name for rooms with dark walls) used
+to be numbers in the code. `sky.gdshader` draws the sky; how many steps its clouds take is the graphics preset's
+(`cloudSteps`; flat on Low and a phone). The Compatibility renderer adds the sun to the shade in the picture's own colours, so
+sunlit ground came out white there: `lighting.onPhone` says how much of each a phone draws with.
+
+### 21.3 Ground, grass and trees
+
+`Turf` lays one square of blades out over and over round the camera, so a field costs only what's in view; `TurfMap` says
+where it grows and in what colour (the ground's own). `GroundEdges` runs tracks and patches into each other raggedly.
+`ground_tone.gdshaderinc` hides the photos' repeat further off by laying the same photo bigger and turned. All plants stay
+below the knee, for bots see through them. Trees' leaves, plants and tree lines are cut from pictures
+`tools/art/foliage.py` makes from CC0 photographs.
+
+### 21.4 Buildings, props and vehicles
+
+- **Materials** (`kit/materials.jsonc`): `tint` with `tintPaintOnly` colours a photo's paint and leaves its rust alone, so one
+  photo makes every painted steel; `wornAlbedo` and `worn` lay a rustier photo over it in patches; `grain` is the fine detail
+  close to.
+- **Buildings** (`BuildingDetails.Roofs`, `.Trim`): a building file's `pitch`, `trim`, `roofPlant` and `open` (no flat deck
+  under the slopes).
+- **Vehicles** are modelled by scripts (`tools/art/vehicles`: Blender shapes them, Python paints them), one surface each.
+  `modelPaints` deals each one placed the next colour. The buggy's body, wheels, arms and dampers move with the sim's
+  (`VehicleModel`); `vehicleView.splatReach_m` lets a splat reach the body from the plain box the ball breaks on.
+- **On a phone** materials that differ only by tint are one surface, each corner carrying its colour, and what's solid in a
+  chunk casts its shadow as one mesh (`ChunkShadows`).
+- **Graphics memory.** Models' pictures are compressed as the walls' are (`tools/art/texture-memory.py` adds them up; a test
+  fails one that's kept whole). A drawn run prints what the graphics card holds as it quits (`RENDER: graphics memory`).
+
+### 21.5 Players and first person
+
+Three men, painted again from their models by `tools/art/players.sh`; a mask in each model's pictures says what takes the
+side's colour (`character.gdshader`). `Grasp` closes a hand round a bar: the marker's two grips, a steering wheel. Slide, jump,
+fall and land are clips of `tools/anim/build_clips.py`, blended in by how the sim says the player moves. In first person
+`ViewArms` draws modelled gloves and sleeves, and `MarkerMotion` (plain C#, tested) gives the marker its weight: it trails a turn,
+moves with your steps and kicks at a shot, and never moves the aim.
+
+Getting on a ladder from above, the sim turns a player round and slings the marker in one tick. Drawn like that, a hand
+jumped 79 cm in a frame, behind the back. The drawn body now takes `characters.ladderTurn_s` over it, the hands going to the
+rails meanwhile; and a refill broken off and begun again eases from where the hand had got to (`refillEase_s`).
+
+### 21.6 The Sports Ground
+
+`levels/sports_ground.jsonc`: a 36 × 45 m field with two layouts as places. The bunkers are kit props drawn by
+`PropShapes.Inflatables`, with a cloth wobble in their own shader; `PitchGround`, `PitchPainter` and `pitch.gdshader` draw the mown
+turf, its lines and its wear. Words on banners are block letters (`Lettering`).
+
+### 21.7 Around the round
+
+- **The speed test** (`SpeedTest`, `SpeedPilot`, `SpeedReport`; `speedtest.jsonc`): a scripted fight and a fixed flight on
+  Thornwick Woods with the frame cap and v-sync lifted, both put back however it ends, then a card with the figures and one
+  suggestion. The figures name no one, and nothing's sent.
+- **Releases.** Only `main` and version tags publish the test build. A pull request gets `preview-<number>`; its copies update
+  from it, and go back to the finished game when it closes (`preview-cleanup.yml`). One job publishes everything of a commit
+  after every check has passed.
+- **Retry** and Again skip the briefing; a key, click or tap skips the walk off; the summary names the records a round beat.

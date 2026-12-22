@@ -1,6 +1,7 @@
 # Phase 8 — A better-looking, livelier Pb: plan
 
-> **Status: you said go on 2026-12-22, and the build has started** (see "What you decided" below). Everything in
+> **Status: built** (2026-12-22, pull request #54; [the report](reports/phase-8.md)): steps 1, 2 and 6, the free part of
+> step 3, and the front line in place of step 4's "Quick play". Steps 5, 7 and 8 are left for you to pick from. Everything in
 > [spec.md](spec.md) still applies: the sim decides every outcome, metric units, original IP, values in data files, tests.
 
 ## Your direction
@@ -22,7 +23,8 @@
 - **First**: steps 1 and 2, with more detail everywhere: ground, grass, trees, walls, buildings, props and vehicles.
 - **A new mode, "Front line"**: two teams, each behind its own barrier; a set number of paintballs each; a hit sends you
   back to your barrier, full again; reach the other side's barrier and hold it for a point, first to three. One life a round
-  stays in the other modes. It takes the place of step 4's "Quick play".
+  stays in the other modes. It takes the place of step 4's "Quick play". (Added while building it: the longer nobody scores,
+  the longer a hit keeps you out, from 3 seconds up to 10, so that a match always gets decided.)
 - **The field from step 6 comes now**, as that mode's home, along with a couple of the places the game already has.
 - **Art**: nothing paid for. Free public-domain photos and models (Poly Haven and ambientCG), and whatever can be made in
   code or Blender.

@@ -53,7 +53,10 @@ that's mostly the game (FIRE, AIM and JUMP, with the rest coming up when it's wa
 old layout is still in Settings); a third-person camera, behind you and over your shoulder (H on a computer, VIEW on a
 phone), with the ball still going where the crosshair is; and, for a phone, a held FIRE that keeps firing, a look that slows
 on an opponent, a 3D view that's drawn smaller when the frame rate can't be held, a shorter wait for a round and a buzz when
-you're hit.** **Phase 8, a better-looking, livelier Pb ([plan](docs/phase-8.md)), is being built.** Phase 2 is built
+you're hit.** **Phase 8 is built, as a draft pull request ([plan](docs/phase-8.md), [report](docs/reports/phase-8.md)): a clear, bright look
+with a light of its own for each place; new grass, trees, walls, buildings, props and vehicles; an all-men cast in clothes that
+show their side; and Front line, a team mode where each side starts behind a barrier with a set number of paintballs and a hit
+sends you back to it, on a new inflatable field and three of the older places.** Phase 2 is built
 ([report](docs/reports/phase-2.md), [plan](docs/phase-2.md)). Phase 1 built the ballistics sandbox, a
 range with real paintball ballistics, break/bounce, splats, a marker with loader, pods and air, and a 1,000-ball stress mode
 ([report](docs/reports/phase-1.md)). Phase 2 built the first compound, **Oxbarrow Works**: a
