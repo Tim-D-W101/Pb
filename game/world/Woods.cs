@@ -165,7 +165,7 @@ public partial class Woods : Node3D
                 Color tint = random.NextDouble() < 0.75 ? leaf : leaves[random.Next(leaves.Length)];
                 // A few young ones among them.
                 float height = R(def.Height_m[0], def.Height_m[1]) * (random.NextDouble() < 0.25 ? R(0.4f, 0.65f) : 1f);
-                Tree(wood, clumps, new Vector3(at.X, 0f, at.Y), height, tint, random, def.BarkTile_m);
+                Tree(wood, clumps, new Vector3(at.X, 0f, at.Y), height, tint, random, def.BarkTile_m, def.Boughs);
                 k++;
             }
         }
@@ -314,7 +314,7 @@ public partial class Woods : Node3D
             var random = new Random(tree.Look);
             // Neighbouring trees mostly share a colour (a stand of one kind), with the odd other one among them.
             Color tint = random.NextDouble() < 0.7 ? leaves[(key.Item1 * 7 + key.Item2 * 13 & 0x7fffffff) % leaves.Length] : leaves[random.Next(leaves.Length)];
-            Tree(chunk.Wood, chunk.Clumps, tree.Foot.ToGodot(), tree.Height, tint, random, def.BarkTile_m, tree.Radius);
+            Tree(chunk.Wood, chunk.Clumps, tree.Foot.ToGodot(), tree.Height, tint, random, def.BarkTile_m, def.Boughs, tree.Radius);
         }
 
         Material bark = Bark(def);
@@ -406,7 +406,7 @@ public partial class Woods : Node3D
     /// each, and leaf clumps scattered through the outer part of the crown (an ellipsoid).
     /// </summary>
     private static void Tree(ShapeMesh wood, List<(Transform3D, Color, Color)> clumps, Vector3 root, float height, Color tint, Random random,
-        float barkTile, float trunkRadius = 0f)
+        float barkTile, float boughs, float trunkRadius = 0f)
     {
         float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
         float leanAngle = R(0f, Mathf.Tau);
@@ -465,7 +465,7 @@ public partial class Woods : Node3D
 
         // Boughs through the outer crown, more of them on top; lit as if the crown were round, darker inside it and underneath.
         // Each tree's are of one kind (beech or oak, two pictures of each).
-        int count = (int)(BoughsPerTree * MathF.Pow(height / 12f, 1.5f)) + random.Next(0, 16);
+        int count = (int)(boughs * MathF.Pow(height / 12f, 1.5f)) + random.Next(0, 16);
         int kind = random.Next(2) * 2;
         for (int i = 0; i < count; i++)
         {
@@ -488,9 +488,6 @@ public partial class Woods : Node3D
             clumps.Add((new Transform3D(basis, at), shade with { A = 1f }, new Color(normal.X, normal.Y, normal.Z, kind + random.Next(2))));
         }
     }
-
-    /// <summary>Boughs on a tree 12 m tall, all of them drawn at a leaf density of 1.</summary>
-    private const float BoughsPerTree = 96f;
 
     /// <summary>A tapering length of trunk or branch from <paramref name="a"/> (radius <paramref name="ra"/>) to <paramref name="b"/>.</summary>
     private static void Taper(ShapeMesh mesh, Vector3 a, Vector3 b, float ra, float rb, int segments)

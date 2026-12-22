@@ -132,7 +132,7 @@ public static class TerrainMesh
                 Vector2 along = (points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]).Normalized();
                 var across = new Vector2(-along.Y, along.X);
                 // Wider here, narrower there, neither bank following the other.
-                float wander = 1f + 0.16f * MathF.Sin(i * 0.83f + side) + 0.1f * MathF.Sin(i * 2.1f + side * 2.3f);
+                float wander = 1f + 0.14f * MathF.Sin(i * 0.37f + side) + 0.07f * MathF.Sin(i * 0.93f + side * 2.3f);
                 Vector2 p = points[i] + across * (side * half * wander);
                 return new Vector3(p.X, t.HeightAt(points[i].X, points[i].Y) + def.WaterDepth_m, p.Y);
             }

@@ -444,8 +444,8 @@
       // no old paint; and no 3D scene behind the menus.
       { "name": "mobile", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
         "ambientProbes": true, "shadowSize": 1024, "shadowDistance_m": 40, "shadowSplits": 1, "shadowFilter": 0, "msaa": 0, "screenAa": "none",
-        "weedDensity": 0.2, "weedDistance_m": 18, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false,
-        "oldPaint": false, "viewScale": 0.6, "leafDensity": 0.5, "lodThreshold_px": 4, "menuBackdrop": false },
+        "weedDensity": 0.25, "weedDistance_m": 18, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false,
+        "oldPaint": false, "viewScale": 0.6, "leafDensity": 0.42, "lodThreshold_px": 4, "menuBackdrop": false },
       { "name": "low", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
         "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 60, "shadowFilter": 1, "msaa": 0, "screenAa": "fxaa",
         "weedDensity": 0.35, "weedDistance_m": 28, "leafDensity": 0.6, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false, "oldPaint": false },
@@ -1205,7 +1205,7 @@
   // (waterRoughness) and glinting in the sun (waterSpecular), taking waterSkyColor the lower you look along it, its ripples
   // waterRipple steep and sliding along at waterFlow_mps. Looks only: paint and people go through it to the mud.
   "terrainView": { "waterDepth_m": 0.1, "waterInset_m": 0.3, "waterColor": "#2f3222", "waterRoughness": 0.12, "waterSpecular": 0.4,
-    "waterSkyColor": "#a9b7c2", "waterRipple": 0.6, "waterFlow_mps": 0.25 },
+    "waterSkyColor": "#7d8a93", "waterRipple": 0.045, "waterFlow_mps": 0.25 },
 
   // The buggies (M5.7). From the seat the view takes seatTilt of the body's lean and pitch; the head sways against the
   // pulls of driving (headLag_mpmps2 metres per m/s² of them, at most headLagMax_m, springing back at headLag_hz damped
@@ -1258,6 +1258,8 @@
     // without it, and the tints it's multiplied by, a tree to a tint: sunlit greens, one going over.
     "leafPicture": "res://art/textures/leaf_clumps.png",
     "leafColors": ["#ffffff", "#f3ffe0", "#e2f2d8", "#fff6d2", "#ffe9b8"],
+    // Boughs on a tree 12 m tall (more on a taller one) at a leafDensity of 1.
+    "boughs": 96,
     // The bark's photo and relief, the size of the piece of trunk in it, and its tint; barkColor is what stands in for it.
     "barkAlbedo": "res://art/textures/tree_bark_albedo.jpg",
     "barkNormal": "res://art/textures/tree_bark_normal.jpg",
@@ -1270,7 +1272,7 @@
     // On the presets with leafShadows: how many big boughs cast each crown's shadow, and the share of them left open, for the
     // sun to come through in flecks.
     "shadowCards": 7,
-    "dapple": 0.42,
+    "dapple": 0.5,
     // Leaves on the hedges (walls of the "hedge" material): sprigs per square metre, their size (least and most), how far out
     // of the hedge they may stand (0.12 at the most: paint breaks on the hedge's own faces), how far off they're drawn, and
     // their tints.
@@ -1278,7 +1280,7 @@
     "hedgeSprig_m": [0.2, 0.38],
     "hedgeOut_m": 0.1,
     "hedgeRange_m": 110,
-    "hedgeColors": ["#a9b892", "#98ab80", "#b9c39a"],
+    "hedgeColors": ["#d3e2b4", "#bcd19c", "#e2eabd"],
     "sway_m": 0.12
   },
 

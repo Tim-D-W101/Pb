@@ -5594,6 +5594,9 @@ public sealed class WoodsDef : IValidatable
 
     public string MossColor { get; set; } = "";
 
+    /// <summary>Boughs on a tree 12 m tall at a leaf density of 1.</summary>
+    public float Boughs { get; set; }
+
     /// <summary>The crowns' shadows: cards to a tree, and the share of each left open for the sun to come through.</summary>
     public int ShadowCards { get; set; }
 
@@ -5652,6 +5655,7 @@ public sealed class WoodsDef : IValidatable
         TrainingGroundDef.Colour(v, nameof(MossColor), MossColor);
         v.InRange(nameof(BarkTile_m), BarkTile_m, 0.1, 10);
         v.InRange(nameof(Moss), Moss, 0, 1);
+        v.InRange(nameof(Boughs), Boughs, 0, 400);
         v.InRange(nameof(ShadowCards), ShadowCards, 0, 40);
         v.InRange(nameof(Dapple), Dapple, 0, 0.9);
         v.InRange(nameof(Hedge_perM2), Hedge_perM2, 0, 20);
@@ -6433,7 +6437,7 @@ public sealed class TerrainViewDef : IValidatable
     /// <summary>What it takes from the sky looking along it (sRGB), how steep its ripples are, and how fast it slides along (m/s).</summary>
     public string WaterSkyColor { get; set; } = "#a9b7c2";
 
-    public float WaterRipple { get; set; } = 0.35f;
+    public float WaterRipple { get; set; } = 0.05f;
 
     public float WaterFlow_mps { get; set; } = 0.25f;
 
@@ -6443,7 +6447,7 @@ public sealed class TerrainViewDef : IValidatable
         v.InRange(nameof(WaterInset_m), WaterInset_m, 0, 5);
         v.InRange(nameof(WaterRoughness), WaterRoughness, 0, 1);
         v.InRange(nameof(WaterSpecular), WaterSpecular, 0, 1);
-        v.InRange(nameof(WaterRipple), WaterRipple, 0, 3);
+        v.InRange(nameof(WaterRipple), WaterRipple, 0, 0.5);
         v.InRange(nameof(WaterFlow_mps), WaterFlow_mps, 0, 5);
     }
 }
