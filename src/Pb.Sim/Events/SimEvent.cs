@@ -82,6 +82,37 @@ public enum SimEventType : byte
     VehicleEntered,
     /// <summary>Someone got out of a vehicle (or was put out of it). PlayerId = who, TargetId = the vehicle, Extra = the seat, Position = where they stand.</summary>
     VehicleLeft,
+
+    /// <summary>
+    /// Front line: another second of the countdown to go. Extra = the whole seconds left (5, 4, … 1); the go itself is
+    /// <see cref="MatchPhaseChanged"/> to live.
+    /// </summary>
+    CountdownTick,
+    /// <summary>
+    /// Front line: someone was hit and is on their way back behind their barrier (beside their <see cref="PlayerEliminated"/>).
+    /// PlayerId = who hit them (−1: nobody), TargetId = who goes back, Team = their side, Value = how long until they're in
+    /// again (s), Position = where they were.
+    /// </summary>
+    SentBack,
+    /// <summary>
+    /// Front line: someone's in again behind their barrier, after being sent back or (in a countdown) because a point was
+    /// scored. PlayerId = who, Team = their side, Position = where, Value = the way they face (rad), Extra = the tick their
+    /// shield runs out on (−1: none).
+    /// </summary>
+    PlayerBackIn,
+    /// <summary>Front line: someone was filled up behind their barrier. PlayerId = who, Extra = the balls they have now.</summary>
+    Refilled,
+    /// <summary>Front line: someone's low on paint (told once a load). PlayerId = who, Extra = the balls they have left.</summary>
+    PaintLow,
+    /// <summary>
+    /// Front line: a side is standing behind the other's barrier with none of them there. PlayerId = who's doing it, Team =
+    /// their side, Value = how long they need (s), Position = the middle of that start area.
+    /// </summary>
+    HoldStarted,
+    /// <summary>Front line: that side's hold was broken short of a point. Team = the side that had it, Value = how long it lasted (s).</summary>
+    HoldStopped,
+    /// <summary>Front line: a point. PlayerId = who held, Team = their side, Extra = their points now, Value = the other side's.</summary>
+    PointScored,
 }
 
 public enum FootstepKind : byte

@@ -570,6 +570,12 @@ public sealed partial class BotBrain
 
         Awareness? f = Senses.Focus;
         bool seen = f is { Spotted: true, Visible: true };
+        if (_sim.Match?.FrontLine is { } front)
+        {
+            DecideFrontLine(front, f, seen);
+            return;
+        }
+
         bool fighting = f is { Spotted: true } && f.SinceSeen < _b.GiveUpTime;
 
         if (OutOfPaint() && Mode != BotMode.Resupply && TryFindPod(out Vector3 pod))
@@ -784,6 +790,7 @@ public sealed partial class BotBrain
                 LookToward(f?.LastKnown ?? _goal, slow: true);
                 break;
             case BotMode.Engage:
+                _fightFor += dt;
                 ActEngage(f!, target, visible, dt);
                 break;
             case BotMode.Flank when Phase == CoverPhase.Peeking:
@@ -805,6 +812,9 @@ public sealed partial class BotBrain
                 }
 
                 break;
+            case BotMode.Resupply when _sim.Match?.FrontLine is { } front:
+                ActFillUp(front, dt);
+                break;
             case BotMode.Push:
             case BotMode.Resupply:
             case BotMode.Return:
@@ -816,7 +826,12 @@ public sealed partial class BotBrain
                 break;
         }
 
-        if (visible)
+        if (visible && Dashing)
+        {
+            // A front line's bold bound: head down and on to the next cover.
+            Release();
+        }
+        else if (visible)
         {
             Aim(target!, f!, dt, mayFire: !(Mode == BotMode.Flank && HoldingFire(f!)));
             if (Mode == BotMode.Engage && _sinceShare >= _b.ShareInterval)
@@ -842,6 +857,12 @@ public sealed partial class BotBrain
 
     private void ActIdle(float dt)
     {
+        if (_sim.Match?.FrontLine is { } front)
+        {
+            ActFrontLine(front, dt);
+            return;
+        }
+
         if (Attacking && ActObjective(dt))
         {
             return;
@@ -2264,7 +2285,7 @@ public sealed partial class BotBrain
             return;
         }
 
-        if (force || paint.Loader < paint.Params.Capacity * _b.RefillBelow)
+        if (force || paint.Loader < paint.FullLoad * _b.RefillBelow)
         {
             _cmd.Buttons |= InputButtons.Refill;
             if (Mode == BotMode.Engage)
@@ -2313,7 +2334,7 @@ public sealed partial class BotBrain
             SetMode(BotMode.Out);
             _squad.Cover.Release(Self.Id);
             _cover = -1;
-            GoTo(_sim.Level?.DeadZone ?? Home, BotGait.Stroll);
+            GoTo(_sim.Match?.FrontLine is null ? _sim.Level?.DeadZone ?? Home : Home, BotGait.Stroll);
         }
 
         if (Self.OnLadder)

@@ -11,6 +11,11 @@ public enum MatchPhase : byte
     Live,
     /// <summary>The round is decided; the summary follows.</summary>
     Ended,
+    /// <summary>
+    /// Front line: everyone's behind their barrier, waiting out the countdown to go (the first, or the one after a point).
+    /// They can look round, but not move or fire, and the clock stands still.
+    /// </summary>
+    Countdown,
 }
 
 /// <summary>How a round ended, from one side (yours, offline): see <see cref="MatchState.OutcomeFor"/>.</summary>
@@ -46,6 +51,12 @@ public enum RoundOutcome : byte
     VipStopped,
     /// <summary>VIP escort: your VIP was put out.</summary>
     VipLost,
+    /// <summary>Front line: your side won the match, on points or (when time ran out) on points and then hits.</summary>
+    FrontLineWon,
+    /// <summary>Front line: the other side won it.</summary>
+    FrontLineLost,
+    /// <summary>Front line: time ran out with nothing between the two sides.</summary>
+    FrontLineDrawn,
 }
 
 public static class RoundOutcomes
@@ -53,7 +64,7 @@ public static class RoundOutcomes
     /// <summary>The round was won from your side: the last one standing, the objective done, or defended to the end.</summary>
     public static bool IsWin(this RoundOutcome outcome) =>
         outcome is RoundOutcome.Cleared or RoundOutcome.Extracted or RoundOutcome.Held or RoundOutcome.HeldOff or RoundOutcome.Captured
-            or RoundOutcome.Escorted or RoundOutcome.VipStopped;
+            or RoundOutcome.Escorted or RoundOutcome.VipStopped or RoundOutcome.FrontLineWon;
 }
 
 /// <summary>Why a round ended: the same for everyone in it.</summary>
@@ -81,6 +92,10 @@ public enum RoundEnd : byte
     Escorted,
     /// <summary>VIP escort: the defenders put the VIP out.</summary>
     VipOut,
+    /// <summary>Front line: <see cref="MatchResult.Winner"/> has the points to win.</summary>
+    FrontLineWon,
+    /// <summary>Front line: time ran out; the side with more points won, or as many and more hits (−1: a draw).</summary>
+    FrontLineTime,
 }
 
 /// <summary>How a round stands, or how it ended, from nobody's side: why, and the winning team (−1 for none).</summary>
@@ -126,6 +141,9 @@ public sealed class MatchRules
     /// <summary>The callout key's rules.</summary>
     public required CalloutRules Callout { get; init; }
 
+    /// <summary>The front line mode's rules.</summary>
+    public required FrontLineRules FrontLine { get; init; }
+
     /// <summary>The mode with this id, or null.</summary>
     public GameMode? FindMode(string id)
     {
@@ -155,6 +173,12 @@ public sealed class GameMode
 
     public required MatchModeKind Kind { get; init; }
 
+    /// <summary>How a match of it goes: a round, or a front line.</summary>
+    public MatchFormat Format { get; init; }
+
+    /// <summary>Played as a front line: only where a level has one (<see cref="LevelLayout.FrontLines"/>), with a number of paintballs to pick.</summary>
+    public bool IsFrontLine => Format == MatchFormat.FrontLine;
+
     public required IReadOnlyList<int> Sizes { get; init; }
 
     public required int DefaultSize { get; init; }
@@ -173,6 +197,14 @@ public sealed class GameMode
 
     /// <summary>Everyone in a round of <paramref name="size"/>, you included.</summary>
     public int PlayersFor(int size) => 1 + TeammatesFor(size) + OpponentsFor(size);
+
+    /// <summary>
+    /// Whether it can be played at <paramref name="size"/> with at most <paramref name="maxPlayers"/> in: somebody against
+    /// you, and for a front line one of its own range of sizes (its barriers have room for no more).
+    /// </summary>
+    public bool Allows(int size, int maxPlayers) =>
+        size >= (IsFrontLine ? Sizes.Min() : Kind == MatchModeKind.FreeForAll ? 2 : 1) && (!IsFrontLine || size <= Sizes.Max()) &&
+        PlayersFor(size) <= maxPlayers;
 }
 
 /// <summary>How a round deals random starts (<see cref="SpawnPlanner"/>), in metres.</summary>
@@ -216,6 +248,12 @@ public sealed class SpawnRules
     /// <summary>Opponents start out of sight of your entry and of the spot this far in from it, the way you face (m).</summary>
     public float EntryLookAhead { get; init; }
 
+    /// <summary>A front line: everyone starts this far behind their barrier ...</summary>
+    public float BarrierBehind { get; init; }
+
+    /// <summary>... and this far apart along it (rules.jsonc "frontLine").</summary>
+    public float BarrierSpacing { get; init; }
+
     public SpawnRules Scaled(float scale) => scale == 1f ? this : new SpawnRules
     {
         MinDistanceFromYou = MinDistanceFromYou * scale,
@@ -232,6 +270,8 @@ public sealed class SpawnRules
         RepeatRadius = RepeatRadius * scale,
         SpawnOwnRoleChance = SpawnOwnRoleChance,
         EntryLookAhead = EntryLookAhead * scale,
+        BarrierBehind = BarrierBehind,
+        BarrierSpacing = BarrierSpacing,
     };
 }
 
@@ -278,6 +318,12 @@ public sealed class MatchSetup
 
     public MatchModeKind Mode { get; init; } = MatchModeKind.Solo;
 
+    /// <summary>A round, or a front line: two sides (<see cref="MatchModeKind.Teams"/>) on a level's front line.</summary>
+    public MatchFormat Format { get; init; }
+
+    /// <summary>Front line: how many paintballs everyone leaves their barrier with (0: the rules' default).</summary>
+    public int Balls { get; init; }
+
     public required float TimeLimit { get; init; }
 
     public required int StartPods { get; init; }
@@ -300,6 +346,19 @@ public sealed class MatchSetup
         BotPods = tier.BotPods,
         Pickups = tier.Pickups,
         Objective = mode == MatchModeKind.FreeForAll ? ObjectiveKind.Eliminate : objective,
+    };
+
+    /// <summary>A front line played with <paramref name="balls"/> each (0: the default), for as long as the rules say.</summary>
+    public static MatchSetup ForFrontLine(FrontLineRules rules, int heroId, int balls = 0) => new()
+    {
+        HeroId = heroId,
+        Mode = MatchModeKind.Teams,
+        Format = MatchFormat.FrontLine,
+        Balls = rules.BallsFor(balls),
+        TimeLimit = rules.MatchTime,
+        StartPods = 0,
+        BotPods = 0,
+        Pickups = false,
     };
 }
 
@@ -325,24 +384,28 @@ public sealed class PlayerStats
     /// <summary>Live time spent still in the round (s).</summary>
     public float TimeIn { get; internal set; }
 
-    /// <summary>The tick they went out on, or −1 while they're still in.</summary>
+    /// <summary>The tick they went out on, or −1 while they're still in (and always in a front line, where nobody's out for good).</summary>
     public int OutTick { get; internal set; } = -1;
+
+    /// <summary>Front line: times they've been hit and sent back behind their barrier.</summary>
+    public int TimesOut { get; internal set; }
 
     public float Accuracy => Shots > 0 ? (float)Hits / Shots : 0f;
 
     /// <summary>Numbers for a summary drawn with no round behind it: a picture of the card, or the menu's check of it.</summary>
-    public static PlayerStats Pose(int shots, int hits, int eliminations, int pickups)
+    public static PlayerStats Pose(int shots, int hits, int eliminations, int pickups, int timesOut = 0)
     {
         var stats = new PlayerStats(0);
         stats.Shots = shots;
         stats.Hits = hits;
         stats.Eliminations = eliminations;
         stats.Pickups = pickups;
+        stats.TimesOut = timesOut;
         return stats;
     }
 
     /// <summary>A joining copy: the numbers the server kept.</summary>
-    internal void ApplyServer(int shots, int hits, int eliminations, int pickups, float timeIn, int outTick)
+    internal void ApplyServer(int shots, int hits, int eliminations, int pickups, float timeIn, int outTick, int timesOut)
     {
         Shots = shots;
         Hits = hits;
@@ -350,6 +413,7 @@ public sealed class PlayerStats
         Pickups = pickups;
         TimeIn = timeIn;
         OutTick = outTick;
+        TimesOut = timesOut;
     }
 }
 
@@ -449,8 +513,10 @@ public sealed class MatchState
     private readonly List<PlayerStats> _stats = new();
     private int _settleFrom = -1;
 
-    internal MatchState(MatchSetup setup, MatchRules rules, IMatchMode mode, byte attackers, int heroTeam, ObjectiveState? objective = null)
+    internal MatchState(MatchSetup setup, MatchRules rules, IMatchMode mode, byte attackers, int heroTeam, ObjectiveState? objective = null,
+        FrontLineState? frontLine = null)
     {
+        FrontLine = frontLine;
         Setup = setup;
         Rules = rules;
         Mode = mode;
@@ -467,6 +533,9 @@ public sealed class MatchState
 
     /// <summary>The case or the room, when the round has an objective (null for eliminate).</summary>
     public ObjectiveState? Objective { get; }
+
+    /// <summary>The front line: countdown, points, holds (null in every other round).</summary>
+    public FrontLineState? FrontLine { get; }
 
     public MatchPhase Phase { get; private set; } = MatchPhase.Briefing;
 
@@ -493,6 +562,8 @@ public sealed class MatchState
         RoundEnd.Captured => team == Result.Winner ? RoundOutcome.Captured : RoundOutcome.FlagLost,
         RoundEnd.Escorted => team == Attackers ? RoundOutcome.Escorted : RoundOutcome.VipEscaped,
         RoundEnd.VipOut => team == Attackers ? RoundOutcome.VipLost : RoundOutcome.VipStopped,
+        RoundEnd.FrontLineWon or RoundEnd.FrontLineTime => Result.Winner < 0 ? RoundOutcome.FrontLineDrawn
+            : team == Result.Winner ? RoundOutcome.FrontLineWon : RoundOutcome.FrontLineLost,
         _ => RoundOutcome.None,
     };
 
@@ -568,34 +639,105 @@ public sealed class MatchState
             return;
         }
 
-        Phase = MatchPhase.Live;
+        if (FrontLine is { } front)
+        {
+            CountDownToGo(sim, front, front.Rules.Countdown);
+            return;
+        }
+
         LiveFromTick = sim.Tick;
+        MoveTo(sim, MatchPhase.Live);
+    }
+
+    private void MoveTo(SimWorld sim, MatchPhase phase)
+    {
+        Phase = phase;
         sim.Events.Add(new SimEvent
         {
             Type = SimEventType.MatchPhaseChanged, Tick = sim.Tick, PlayerId = -1, TargetId = -1, ColliderId = -1, Extra = (int)Phase,
         });
     }
 
-    /// <summary>After the tick's balls have flown: stats from this tick's events, then the outcome.</summary>
-    internal void Update(SimWorld sim, int firstEvent)
+    private void CountDownToGo(SimWorld sim, FrontLineState front, float seconds)
     {
-        if (Phase != MatchPhase.Live)
+        MoveTo(sim, MatchPhase.Countdown);
+        front.StartCountdown(sim, seconds);
+    }
+
+    /// <summary>
+    /// A front line's tick: the countdown, then (live) what the rules do to everyone. A point puts everyone back and counts
+    /// down again, unless it wins the match; time running out ends it for the side that's ahead.
+    /// </summary>
+    private void UpdateFrontLine(SimWorld sim, int firstEvent, FrontLineState front)
+    {
+        if (Phase == MatchPhase.Countdown)
         {
+            // Someone may leave while it runs, and be the last of their side.
+            MatchResult left = Mode.Evaluate(sim, this);
+            if (left.Decided)
+            {
+                End(sim, left);
+            }
+            else if (front.CountDown(sim))
+            {
+                LiveFromTick = LiveFromTick < 0 ? sim.Tick : LiveFromTick;
+                MoveTo(sim, MatchPhase.Live);
+            }
+
             return;
         }
 
-        float dt = sim.Dt;
-        Elapsed += dt;
+        Elapsed += sim.Dt;
         CountEvents(sim, firstEvent);
+        CountTimeIn(sim);
+        bool scored = front.Update(sim, this, firstEvent);
+        MatchResult now = Mode.Evaluate(sim, this);
+        if (now.Decided)
+        {
+            End(sim, now);
+        }
+        else if (Elapsed >= Setup.TimeLimit)
+        {
+            End(sim, new MatchResult(RoundEnd.FrontLineTime, front.Leader));
+        }
+        else if (scored)
+        {
+            front.Restart(sim);
+            CountDownToGo(sim, front, front.Rules.CountdownAfterPoint);
+        }
+    }
+
+    private void CountTimeIn(SimWorld sim)
+    {
         IReadOnlyList<PlayerState> players = sim.Players;
         for (int i = 0; i < players.Count; i++)
         {
             PlayerState p = players[i];
             if (p.Alive && StatsFor(p.Id) is { } s)
             {
-                s.TimeIn += dt;
+                s.TimeIn += sim.Dt;
             }
         }
+    }
+
+    /// <summary>After the tick's balls have flown: stats from this tick's events, then the outcome.</summary>
+    internal void Update(SimWorld sim, int firstEvent)
+    {
+        if (Phase is not (MatchPhase.Live or MatchPhase.Countdown))
+        {
+            return;
+        }
+
+        if (FrontLine is { } front)
+        {
+            UpdateFrontLine(sim, firstEvent, front);
+            return;
+        }
+
+        float dt = sim.Dt;
+        Elapsed += dt;
+        CountEvents(sim, firstEvent);
+        CountTimeIn(sim);
 
         Objective?.Update(sim, dt);
         if (Elapsed >= Setup.TimeLimit && Objective is not { Done: true })
@@ -648,7 +790,7 @@ public sealed class MatchState
 
                     break;
                 case SimEventType.PlayerEliminated:
-                    if (StatsFor(e.TargetId) is { } victimStats)
+                    if (FrontLine is null && StatsFor(e.TargetId) is { } victimStats)
                     {
                         victimStats.OutTick = e.Tick;
                     }

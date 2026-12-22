@@ -103,6 +103,7 @@ public sealed class GameData
                     DisplayName = m.DisplayName,
                     Description = m.Description,
                     Kind = m.Kind,
+                    Format = m.Format,
                     Sizes = m.Sizes,
                     DefaultSize = m.DefaultSize,
                     Roles = m.Roles.Select(r => (r.Role, r.Weight)).ToArray(),
@@ -110,6 +111,7 @@ public sealed class GameData
                 }).ToArray(),
                 MaxPlayers = rules.MaxPlayers,
                 Callout = new CalloutRules(MathF.Cos(rules.Callout.Cone_deg * Units.DegreesToRadians), rules.Callout.Range_m, rules.Callout.Cooldown_s),
+                FrontLine = ToFrontLine(rules.FrontLine),
                 SettleTime = rules.SettleTime_s,
                 TradeCountsAsClear = rules.TradeCountsAsClear,
                 PickupRadius = rules.PickupRadius_m,
@@ -130,6 +132,8 @@ public sealed class GameData
                     RepeatRadius = rules.Spawning.RepeatRadius_m,
                     SpawnOwnRoleChance = rules.Spawning.SpawnOwnRoleChance,
                     EntryLookAhead = rules.Spawning.EntryLookAhead_m,
+                    BarrierBehind = rules.FrontLine.StartBehind_m,
+                    BarrierSpacing = rules.FrontLine.StartSpacing_m,
                 },
                 Doors = new DoorRules
                 {
@@ -440,6 +444,28 @@ public sealed class GameData
             MaskSprayRadius = d.MaskSprayRadius_m,
         };
     }
+
+    private static FrontLineRules ToFrontLine(FrontLineDef d) => new()
+    {
+        Balls = d.Balls,
+        DefaultBalls = d.DefaultBalls,
+        Countdown = d.Countdown_s,
+        CountdownAfterPoint = d.CountdownAfterPoint_s,
+        PointsToWin = d.PointsToWin,
+        MatchTime = d.MatchTime_s,
+        SendBack = d.SendBack_s,
+        Shield = d.Shield_s,
+        Refill = d.Refill_s,
+        Hold = d.Hold_s,
+        TakenKeepsOut = d.TakenKeepsOut,
+        LowPaint = d.LowPaint,
+        TeammateHitsCount = d.TeammateHitsCount,
+        StartBehind = d.StartBehind_m,
+        StartSpacing = d.StartSpacing_m,
+        Bots = new FrontLineBotRules(d.Bots.HoldBackShare, d.Bots.GuardAhead_m, d.Bots.GuardFor_s, d.Bots.RefillBelow, d.Bots.PressAfter_s, d.Bots.BoundMin_m,
+            d.Bots.BoundMax_m, d.Bots.BoundCoverWithin_m, d.Bots.BoundPauseMin_s, d.Bots.BoundPauseMax_s, d.Bots.BoldShare,
+            d.Bots.FightWithin_m, d.Bots.FightMin_s, d.Bots.FightMax_s, d.Bots.WaveWait_s, d.Bots.LaneWidth_m, d.Bots.RushWithin_m, d.Bots.RushWhenIn, d.Bots.AlarmWithin_m, d.Bots.AlarmInterval_s, d.Bots.Chasers),
+    };
 
     private static FootstepParams ToFootsteps(FootstepsDef d, SurfaceRegistry surfaces, string file)
     {

@@ -65,12 +65,21 @@ public sealed class SpawnPlan
 public sealed record RoundShape(MatchModeKind Kind, int Teammates, int Opponents, IReadOnlyList<(string Role, float Weight)> Roles,
     ObjectiveFocus? Objective = null)
 {
+    /// <summary>A front line: each side starts behind its own barrier (the level's <see cref="LevelLayout.FrontLine"/>).</summary>
+    public bool FrontLine { get; init; }
+
+    /// <summary>The side you (and <see cref="Teammates"/>) are on: which end is yours in a front line.</summary>
+    public byte Team { get; init; }
+
     /// <summary>You against <paramref name="opponents"/>, each playing a role from its spawn.</summary>
     public static RoundShape Solo(int opponents, ObjectiveFocus? objective = null) =>
         new(MatchModeKind.Solo, 0, opponents, Array.Empty<(string, float)>(), objective);
 
     public static RoundShape Of(GameMode mode, int size, ObjectiveFocus? objective = null) =>
-        new(mode.Kind, mode.TeammatesFor(size), mode.OpponentsFor(size), mode.Roles, mode.Kind == MatchModeKind.FreeForAll ? null : objective);
+        new(mode.Kind, mode.TeammatesFor(size), mode.OpponentsFor(size), mode.Roles, mode.Kind == MatchModeKind.FreeForAll || mode.IsFrontLine ? null : objective)
+        {
+            FrontLine = mode.IsFrontLine,
+        };
 
     /// <summary>
     /// A round with <paramref name="people"/> people on the side that comes in at the entries. In co-op (a solo round
@@ -126,6 +135,11 @@ public static class SpawnPlanner
         RoundShape shape, float eyeHeight, ulong seed, SpawnMemory? last = null)
     {
         var rng = new Pcg32(SeedHash.Combine(seed, 0x5DA75));
+        if (shape.FrontLine)
+        {
+            return BehindBarriers(level, world, rules, shape, seed, ref rng);
+        }
+
         // A part of the level (a place) starts everyone closer together, as its data says.
         SpawnRules scaled = rules.Scaled(level.Place?.SpawnScale ?? 1f);
         SpawnMemory memory = last ?? SpawnMemory.None;
@@ -158,6 +172,79 @@ public static class SpawnPlanner
         }
 
         return choices[(int)(rng.NextUInt() % (uint)choices.Count)];
+    }
+
+    /// <summary>
+    /// A front line's starts: each side in a row behind its own barrier, facing the other's, you in the middle of yours.
+    /// Both sides' bots are dealt the same roles, so neither has the better of the deal.
+    /// </summary>
+    private static SpawnPlan BehindBarriers(LevelLayout level, CollisionWorld world, SpawnRules rules, RoundShape shape, ulong seed, ref Pcg32 rng)
+    {
+        FrontLineSite site = level.FrontLine ??
+            throw new InvalidOperationException($"{level.Id} isn't laid out for a front line (LevelLayout.ForFrontLine)");
+        int you = shape.Teammates / 2;
+        FrontLineEnd yours = site.Ends[site.EndOf(shape.Team, seed)], theirs = site.Ends[site.EndOf(1 - shape.Team, seed)];
+        var roles = new string[Math.Max(shape.Teammates + 1, shape.Opponents)];
+        for (int i = 0; i < roles.Length; i++)
+        {
+            roles[i] = PickRole(shape.Roles, ref rng);
+        }
+
+        var mates = new List<OpponentSpawn>(shape.Teammates);
+        for (int i = 0; i <= shape.Teammates; i++)
+        {
+            if (i != you)
+            {
+                mates.Add(Behind(yours, i, shape.Teammates + 1, $"front{shape.Team}_{i}", roles[i]));
+            }
+        }
+
+        var others = new List<OpponentSpawn>(shape.Opponents);
+        for (int i = 0; i < shape.Opponents; i++)
+        {
+            others.Add(Behind(theirs, i, shape.Opponents, $"front{1 - shape.Team}_{i}", roles[i]));
+        }
+
+        return new SpawnPlan
+        {
+            You = new SpawnPoint(OnGround(yours.Start(you, shape.Teammates + 1, rules.BarrierBehind, rules.BarrierSpacing)), yours.Yaw),
+            Teammates = mates,
+            Opponents = others,
+        };
+
+        OpponentSpawn Behind(FrontLineEnd end, int index, int count, string id, string role) => new()
+        {
+            Id = id, Position = OnGround(end.Start(index, count, rules.BarrierBehind, rules.BarrierSpacing)), Yaw = end.Yaw, Roles = new[] { role },
+        };
+
+        // The ends' heights are their barriers' middles': the ground a couple of metres off can be a little up or down.
+        Vector3 OnGround(Vector3 at) =>
+            world.SweepSphere(at + Vector3.UnitY, at - Vector3.UnitY, GroundProbe, out SweepHit hit, includeDynamic: false)
+                ? at with { Y = hit.Point.Y - GroundProbe }
+                : at;
+    }
+
+    private const float GroundProbe = 0.04f;
+
+    private static string PickRole(IReadOnlyList<(string Role, float Weight)> roles, ref Pcg32 rng)
+    {
+        float total = 0f;
+        foreach ((string _, float weight) in roles)
+        {
+            total += weight;
+        }
+
+        float pick = rng.NextFloat() * total;
+        foreach ((string role, float weight) in roles)
+        {
+            pick -= weight;
+            if (pick < 0f)
+            {
+                return role;
+            }
+        }
+
+        return roles[^1].Role;
     }
 
     private sealed class Planner
@@ -600,26 +687,7 @@ public static class SpawnPlanner
         private bool Patrols(string role) =>
             _bots.Archetypes.TryGetValue(role, out ArchetypeParams? archetype) && archetype.Idle == BotIdle.Patrol;
 
-        private string PickRole(IReadOnlyList<(string Role, float Weight)> roles)
-        {
-            float total = 0f;
-            foreach ((string _, float weight) in roles)
-            {
-                total += weight;
-            }
-
-            float pick = _rng.NextFloat() * total;
-            foreach ((string role, float weight) in roles)
-            {
-                pick -= weight;
-                if (pick < 0f)
-                {
-                    return role;
-                }
-            }
-
-            return roles[^1].Role;
-        }
+        private string PickRole(IReadOnlyList<(string Role, float Weight)> roles) => SpawnPlanner.PickRole(roles, ref _rng);
 
         /// <summary>The patrol route passing nearest <paramref name="position"/>, if one comes within reach.</summary>
         private PatrolRoute? NearestRoute(Vector3 position)

@@ -34,10 +34,10 @@ internal sealed class BotArena
     private readonly List<BotBrain?> _brains = new();
     private InputCommand[] _commands = Array.Empty<InputCommand>();
 
-    private BotArena(string tier, ulong seed, string levelId, BotConfig? bots = null)
+    private BotArena(string tier, ulong seed, string levelId, BotConfig? bots = null, string? frontLineIn = null)
     {
         BotConfig = bots ?? TestData.Data.Bots;
-        (LevelLayout level, NavGrid grid, CoverSet cover) = SharedFor(levelId);
+        (LevelLayout level, NavGrid grid, CoverSet cover) = SharedFor(levelId, frontLineIn);
         cover.ReleaseAll();
         Level = level;
         SimConfig config = TestData.Config;
@@ -80,7 +80,7 @@ internal sealed class BotArena
     /// <summary>Your commands; idle when null.</summary>
     public Func<int, PlayerState, InputCommand>? HeroScript { get; set; }
 
-    /// <summary>Every event of interest so far (shots, breaks, eliminations, refills).</summary>
+    /// <summary>Every event of interest so far (shots, eliminations, refills; a front line's points and comings back).</summary>
     public List<SimEvent> Log { get; } = new();
 
     public IEnumerable<BotBrain> Bots => _brains.Where(b => b is not null)!;
@@ -88,11 +88,43 @@ internal sealed class BotArena
     public static BotArena Create(string tier = "normal", ulong seed = 0, string level = "oxbarrow_works", BotConfig? bots = null) =>
         new(tier, seed, level, bots);
 
-    /// <summary>A level with its navigation grid and cover set, built once and shared by every arena on it.</summary>
-    public static (LevelLayout Level, NavGrid Grid, CoverSet Cover) SharedFor(string levelId) =>
-        Shared.GetOrAdd(levelId, id => new Lazy<(LevelLayout, NavGrid, CoverSet)>(() =>
+    /// <summary>
+    /// A front line at <paramref name="place"/> of <paramref name="level"/>, <paramref name="size"/> bots a side behind their
+    /// barriers (one of them in your slot), its countdown begun.
+    /// </summary>
+    public static BotArena FrontLine(string level, string place, int size, ulong seed, string tier = "normal", int balls = 0)
+    {
+        var arena = new BotArena(tier, seed, level, frontLineIn: place);
+        SimConfig config = arena.Sim.Config;
+        SpawnPlan plan = SpawnPlanner.Plan(arena.Level, arena.Squad.Cover, arena.Sim.Collision, config.Rules.Spawning, arena.BotConfig,
+            RoundShape.Of(config.Rules.FindMode("frontline")!, size), config.Movement.StandEyeHeight, seed);
+        arena.Hero.StandAt(plan.You.Position, plan.You.Yaw, config.Movement.StandEyeHeight);
+        arena.HeroBot();
+        foreach (OpponentSpawn s in plan.Teammates)
         {
-            LevelLayout level = TestData.Data.Levels[id];
+            arena.AddBotAt(s, team: 0);
+        }
+
+        foreach (OpponentSpawn s in plan.Opponents)
+        {
+            arena.AddBotAt(s, team: 1);
+        }
+
+        arena.Sim.StartMatch(MatchSetup.ForFrontLine(config.Rules.FrontLine, 0, balls));
+        arena.Sim.GoLive();
+        arena._commands = new InputCommand[arena.Sim.Players.Count];
+        return arena;
+    }
+
+    /// <summary>
+    /// A level with its navigation grid and cover set, built once and shared by every arena on it; or the level as it's set
+    /// out for the front line in <paramref name="frontLineIn"/>, one of its places.
+    /// </summary>
+    public static (LevelLayout Level, NavGrid Grid, CoverSet Cover) SharedFor(string levelId, string? frontLineIn = null) =>
+        Shared.GetOrAdd(frontLineIn is null ? levelId : $"{levelId}/{frontLineIn}", _ => new Lazy<(LevelLayout, NavGrid, CoverSet)>(() =>
+        {
+            LevelLayout level = TestData.Data.Levels[levelId];
+            level = frontLineIn is null ? level : level.ForFrontLine(level.FrontLineIn(frontLineIn)!);
             NavGrid grid = NavGrid.Build(level, TestData.Data.Bots.Navigation);
             CoverSet cover = CoverSet.Build(level, grid, TestData.Config.Movement.StandEyeHeight, TestData.Config.Movement.CrouchEyeHeight);
             return (level, grid, cover);
@@ -172,7 +204,8 @@ internal sealed class BotArena
         Squad.HearAll(events);
         foreach (SimEvent e in events)
         {
-            if (e.Type is SimEventType.ShotFired or SimEventType.PlayerEliminated or SimEventType.RefillStarted or SimEventType.RoundEnded)
+            if (e.Type is SimEventType.ShotFired or SimEventType.PlayerEliminated or SimEventType.RefillStarted or SimEventType.RoundEnded
+                or SimEventType.SentBack or SimEventType.PlayerBackIn or SimEventType.Refilled or SimEventType.PointScored)
             {
                 Log.Add(e);
             }

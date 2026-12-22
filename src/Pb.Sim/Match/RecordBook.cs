@@ -51,6 +51,9 @@ public sealed class LastChoices
     public string Tier { get; set; } = "";
 
     public string Objective { get; set; } = "";
+
+    /// <summary>Front line: the paintballs each (0: not chosen yet).</summary>
+    public int Balls { get; set; }
 }
 
 /// <summary>
@@ -172,7 +175,10 @@ public sealed class RecordBook
         }
     }
 
-    /// <summary>Remembers the menu's choices.</summary>
-    public void Remember(string level, string place, string mode, int size, string tier, string objective) =>
-        Data.Last = new LastChoices { Level = level, Place = place, Mode = mode, Size = size, Tier = tier, Objective = objective };
+    /// <summary>Remembers the menu's choices (the front line's paintballs stay as they were when <paramref name="balls"/> is 0).</summary>
+    public void Remember(string level, string place, string mode, int size, string tier, string objective, int balls = 0) =>
+        Data.Last = new LastChoices
+        {
+            Level = level, Place = place, Mode = mode, Size = size, Tier = tier, Objective = objective, Balls = balls > 0 ? balls : Data.Last?.Balls ?? 0,
+        };
 }

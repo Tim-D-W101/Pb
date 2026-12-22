@@ -35,6 +35,12 @@ public sealed class PaintSupply
 
     public int Loader { get; internal set; }
 
+    /// <summary>What counts as a full loader this round: all it holds, or a front line's number of paintballs.</summary>
+    public int FullLoad { get; private set; }
+
+    /// <summary>A front line: everything's in the loader, and there are no pods to refill it from.</summary>
+    public bool AllInLoader { get; private set; }
+
     public ReadOnlySpan<int> Pods => _pods;
 
     public int PodsRemaining
@@ -51,7 +57,7 @@ public sealed class PaintSupply
         }
     }
 
-    public bool LoaderFull => Loader >= Params.Capacity;
+    public bool LoaderFull => Loader >= FullLoad;
 
     /// <summary>Index of the pod the next refill will use, or -1 if all are empty.</summary>
     public int NextPod()
@@ -70,7 +76,7 @@ public sealed class PaintSupply
     /// <summary>Moves up to <paramref name="maxBalls"/> from a pod into the loader. Returns balls moved.</summary>
     public int Transfer(int pod, int maxBalls)
     {
-        int moved = Math.Min(Math.Min(_pods[pod], Params.Capacity - Loader), Math.Max(0, maxBalls));
+        int moved = Math.Min(Math.Min(_pods[pod], FullLoad - Loader), Math.Max(0, maxBalls));
         _pods[pod] -= moved;
         Loader += moved;
         return moved;
@@ -78,14 +84,27 @@ public sealed class PaintSupply
 
     public void Fill()
     {
-        Loader = Params.Capacity;
+        Loader = FullLoad = Params.Capacity;
+        AllInLoader = false;
         Array.Fill(_pods, Params.PodCapacity);
+    }
+
+    /// <summary>
+    /// Front line: <paramref name="balls"/> in the loader (as many as it holds), which is a full load from now on, and no
+    /// pods to refill it from.
+    /// </summary>
+    public void FillTo(int balls)
+    {
+        Loader = FullLoad = Math.Clamp(balls, 0, Params.Capacity);
+        AllInLoader = true;
+        Array.Fill(_pods, 0);
     }
 
     /// <summary>A full loader and <paramref name="fullPods"/> full pods; the other pod slots empty (round start).</summary>
     public void FillWith(int fullPods)
     {
-        Loader = Params.Capacity;
+        Loader = FullLoad = Params.Capacity;
+        AllInLoader = false;
         for (int i = 0; i < _pods.Length; i++)
         {
             _pods[i] = i < fullPods ? Params.PodCapacity : 0;
@@ -201,7 +220,7 @@ public sealed class Refill
         }
 
         float fraction = Math.Clamp(Elapsed / supply.Params.RefillTime, 0f, 1f);
-        int space = supply.Params.Capacity - supply.Loader;
+        int space = supply.FullLoad - supply.Loader;
         return supply.Transfer(_pod, (int)MathF.Floor(space * fraction));
     }
 

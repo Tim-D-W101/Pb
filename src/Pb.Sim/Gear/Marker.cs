@@ -156,6 +156,18 @@ public sealed class Marker
         _lowAirReported = false;
     }
 
+    /// <summary>
+    /// Front line: a full load of <paramref name="balls"/> and a full tank, behind the barrier. The fire mode and the trigger
+    /// stay as they are.
+    /// </summary>
+    public void Restock(int balls)
+    {
+        Paint.FillTo(balls);
+        Air.Fill();
+        Refill.Reset();
+        _lowAirReported = false;
+    }
+
     private void UpdateRefill(float dt, in MarkerInput input, bool pull, bool refillPressed, SimEventQueue events, int playerId, byte team, int tick)
     {
         LoaderParams p = Paint.Params;
