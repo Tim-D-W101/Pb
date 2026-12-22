@@ -67,6 +67,9 @@ public partial class CharacterVisual : Node3D
 
     public bool HasModel => _model is not null;
 
+    /// <summary>Which of the cast this is: their model's place in the data's list (-1 without one).</summary>
+    public int Cast { get; private set; } = -1;
+
     /// <summary>Not drawn at all (your own body without a model, its hitbox boxes, outside the third-person view).</summary>
     public bool Hidden { get; set; }
 
@@ -132,6 +135,7 @@ public partial class CharacterVisual : Node3D
             _model = CharacterModel.TryCreate(characters.Models[index % characters.Models.Length], tint, jersey, characters);
             if (_model is not null)
             {
+                Cast = index % characters.Models.Length;
                 AddChild(_model);
                 // Their own timing for breathing and shifting weight.
                 _model.Steps?.Vary(state.Id * 7919 + index);
@@ -149,6 +153,10 @@ public partial class CharacterVisual : Node3D
                 {
                     _marker = MarkerModel.Create(marker, new Vector3(0f, marker.MuzzleAbove_m, -gear.HalfExtents.Z));
                     _markerDef = _marker is null ? null : marker;
+                    if (_marker is not null)
+                    {
+                        MarkerModel.Dress(_marker, marker, jersey, characters!.TeamGlow);
+                    }
                 }
             }
         }
@@ -328,20 +336,24 @@ public partial class CharacterVisual : Node3D
         float flinch = _flinchAge < 0.04f ? _flinchAge / 0.04f : Mathf.Exp(-(_flinchAge - 0.04f) / 0.15f);
         poser.Flinch = flinch > 0.01f ? Vector3.Up.Cross(_flinchPush) * (_flinchStrength * flinch) : Vector3.Zero;
         poser.RightHanded = _shoulderShown >= 0f;
+        poser.GripInHand = new Vector2(_look.GripInHand_m[0], _look.GripInHand_m[1]);
+        poser.MostReachOut = Mathf.DegToRad(_look.ReachOut_deg);
         poser.HeadYaw = _poseNow.Alive ? Mathf.LerpAngle(_poseBefore.HeadYaw, _poseNow.HeadYaw, alpha) : 0f;
         poser.Breath = Breathe((float)GetProcessDeltaTime());
         poser.SupportRaise = _shadowOnly ? 0f : Raise();
 
-        // Wrists on the marker (in its own frame): the trigger hand at the pistol grip, the other under the front. Swapping
-        // shoulders, each hand slides along the marker from its old grip to its new one as the marker crosses the face (the
-        // drawn shoulder, on its spring), so they trade grips smoothly and stay on the marker the whole way.
+        // Hands on the marker: the trigger hand round the pistol grip, the other round the foregrip. Swapping shoulders,
+        // each hand slides along the marker from its old grip to its new one as the marker crosses the face (the drawn
+        // shoulder, on its spring), so they trade grips smoothly and stay on the marker the whole way.
         int marker = _indexOfPart[(int)HitboxPart.Marker];
         Transform3D frame = _parts[marker].GlobalTransform;
-        Vector3 triggerGrip, supportGrip;
+        Vector3 triggerGrip, supportGrip, triggerUp = Vector3.Up, supportUp = Vector3.Up;
         if (_marker is not null && _markerDef is not null)
         {
-            triggerGrip = MarkerModel.Point(_marker, _markerDef.TriggerWrist_m);
-            supportGrip = MarkerModel.Point(_marker, _markerDef.SupportWrist_m);
+            triggerGrip = MarkerModel.Point(_marker, _markerDef.TriggerHold_m);
+            supportGrip = MarkerModel.Point(_marker, _markerDef.SupportHold_m);
+            triggerUp = MarkerModel.Direction(_marker, _markerDef.TriggerHoldUp);
+            supportUp = MarkerModel.Direction(_marker, _markerDef.SupportHoldUp);
         }
         else
         {
@@ -352,10 +364,22 @@ public partial class CharacterVisual : Node3D
         }
 
         float rightHanded = Mathf.SmoothStep(-1f, 1f, _shoulderShown);
-        Vector3 rightHand = frame * supportGrip.Lerp(triggerGrip, rightHanded);
-        Vector3 leftHand = frame * triggerGrip.Lerp(supportGrip, rightHanded);
-        poser.TriggerHand = poser.RightHanded ? rightHand : leftHand;
-        poser.SupportHand = Refill(poser.RightHanded ? leftHand : rightHand, feet, eye, poser);
+        Hold On(float share, float side)
+        {
+            Vector3 grip = frame * supportGrip.Lerp(triggerGrip, share);
+            Vector3 up = frame.Basis * supportUp.Lerp(triggerUp, share);
+            // The hand comes at the grip from between straight behind it and its own shoulder, so the wrist needn't bend far.
+            Vector3 shoulder = feet + Vector3.Up * (eye - 0.2f) + poser.Right * (0.19f * side);
+            return HoldOf(grip, up, poser.Forward * 0.6f + (grip - shoulder).Normalized() * 0.8f, side > 0f);
+        }
+
+        Hold right = On(rightHanded, 1f), left = On(1f - rightHanded, -1f);
+        (Hold trigger, Hold support) = poser.RightHanded ? (right, left) : (left, right);
+        poser.TriggerHand = trigger.Wrist;
+        poser.TriggerHold = (trigger.Turn, 1f);
+        (support, float held) = Refill(support, feet, eye, poser);
+        poser.SupportHand = support.Wrist;
+        poser.SupportHold = (support.Turn, held);
 
         // Out: the support hand leaves the marker and goes up, open, over the head on its own side.
         if (poser.SupportRaise > 0f)
@@ -363,6 +387,7 @@ public partial class CharacterVisual : Node3D
             float side = poser.RightHanded ? -1f : 1f;
             Vector3 up = feet + Vector3.Up * (eye + 0.12f + _look.OutHandAbove_m) + poser.Right * (_look.OutHandOut_m * side) + poser.Forward * 0.04f;
             poser.SupportHand = poser.SupportHand.Lerp(up, poser.SupportRaise);
+            poser.SupportHold = (poser.SupportHold.Turn, poser.SupportHold.Held * (1f - Mathf.SmoothStep(0f, 0.35f, poser.SupportRaise)));
         }
 
         Seated(poser, alpha);
@@ -418,6 +443,9 @@ public partial class CharacterVisual : Node3D
             blender.Seated = !seated || _state.Seat < 0 || _sim.Vehicles.Of(_state) is not { } ride ? 0
                 : ride.Params.Seats[System.Math.Min(_state.Seat, ride.Params.Seats.Count - 1)].Drives ? 1 : 2;
             blender.SeatAim = 1f - _poseNow.Sling;
+            blender.Airborne = !_state.Grounded && !_state.OnLadder && !seated;
+            blender.Rising = _state.Velocity.Y;
+            blender.Sliding = _state.Stance == Stance.Sliding && _state.Alive && !seated;
             blender.Stepping = _state.Grounded && _state.Stance != Stance.Sliding && !_state.OnLadder && !seated;
             poser.Ground = _ground;
             poser.FloorHeight = feet.Y;
@@ -483,13 +511,32 @@ public partial class CharacterVisual : Node3D
 
         // At the wheel: the support hand on it, the trigger hand too as far as the marker's on its sling.
         if (ride.Params.Seats[_state.Seat].Drives && views.Grips(ride.Id, alpha, out Vector3 left,
-                out Vector3 rightGrip, out _))
+                out Vector3 rightGrip, out Vector3 column))
         {
-            float sling = Mathf.Lerp(_poseBefore.Sling, _poseNow.Sling, alpha);
-            Vector3 triggerSide = poser.RightHanded ? rightGrip : left, supportSide = poser.RightHanded ? left : rightGrip;
-            poser.SupportHand = supportSide;
-            poser.TriggerHand = poser.TriggerHand.Lerp(triggerSide, Mathf.SmoothStep(0f, 1f, sling));
+            float sling = Mathf.SmoothStep(0f, 1f, Mathf.Lerp(_poseBefore.Sling, _poseNow.Sling, alpha));
+            // Round the rim, thumbs up along it, from behind it.
+            Vector3 across = (rightGrip - left).Normalized(), top = across.Cross(column);
+            Hold onLeft = HoldOf(left, across * 0.5f + top * 0.85f, column, right: false);
+            Hold onRight = HoldOf(rightGrip, across * -0.5f + top * 0.85f, column, right: true);
+            (Hold triggerSide, Hold supportSide) = poser.RightHanded ? (onRight, onLeft) : (onLeft, onRight);
+            poser.SupportHand = supportSide.Wrist;
+            poser.SupportHold = (supportSide.Turn, 1f);
+            poser.TriggerHand = poser.TriggerHand.Lerp(triggerSide.Wrist, sling);
+            poser.TriggerHold = (poser.TriggerHold.Turn.Slerp(triggerSide.Turn, sling), 1f);
         }
+    }
+
+    /// <summary>A hand closed on something: where its wrist is and how it's turned (world space; <see cref="CharacterPoser.TriggerHold"/>).</summary>
+    private readonly record struct Hold(Vector3 Wrist, Quaternion Turn);
+
+    /// <summary>
+    /// A closed hand round a bar at <paramref name="grip"/>, its thumb towards <paramref name="thumb"/> along the bar, coming at
+    /// it along <paramref name="along"/>. Where the bar lies in the hand is the data's (characters.gripInHand_m).
+    /// </summary>
+    private Hold HoldOf(Vector3 grip, Vector3 thumb, Vector3 along, bool right)
+    {
+        Basis turn = Grasp.Turn(thumb, along, right);
+        return new Hold(grip - turn.X * _look!.GripInHand_m[0] - turn.Y * _look.GripInHand_m[1], turn.GetRotationQuaternion());
     }
 
     private float? _seatYaw;
@@ -531,11 +578,12 @@ public partial class CharacterVisual : Node3D
     }
 
     /// <summary>
-    /// Refilling from a pod (in step with the sim's refill; run on to the end if it stops early): the
-    /// support hand leaves <paramref name="grip"/> for the pods on the belt, pulls one out, brings it up
-    /// beside the loader to tip it in, and goes back. The marker stays where its hitbox is; only the hand moves.
+    /// Refilling from a pod (in step with the sim's refill; run on to the end if it stops early): the support hand leaves
+    /// <paramref name="grip"/> for the pods on the belt, pulls one out, brings it up beside the loader, tips it in from
+    /// above, and goes back. The marker stays where its hitbox is; only the hand moves. With it, how far the hand's closed
+    /// on what it holds (0: it hangs from the forearm).
     /// </summary>
-    private Vector3 Refill(Vector3 grip, Vector3 feet, float eye, CharacterPoser poser)
+    private (Hold Hand, float Held) Refill(Hold grip, Vector3 feet, float eye, CharacterPoser poser)
     {
         Pb.Sim.Gear.Marker marker = _state.Marker;
         float delta = (float)GetProcessDeltaTime();
@@ -548,25 +596,36 @@ public partial class CharacterVisual : Node3D
                 _pod.Visible = false;
             }
 
-            return grip;
+            return (grip, 1f);
         }
 
         float side = poser.RightHanded ? -1f : 1f;
         int loaderIndex = _indexOfPart[(int)HitboxPart.Loader];
         Transform3D loader = _parts[loaderIndex].GlobalTransform;
-        Vector3 loaderHalf = _half[loaderIndex];
-        // Beside the loader on the support side, a little below its top (with the marker shouldered, the
-        // loader's top is by the face), and the pods on the belt at the hip.
-        Vector3 pour = loader * new Vector3(0f, loaderHalf.Y * 0.4f, 0f) + poser.Right * ((loaderHalf.X + 0.07f) * side);
+        // The pod's mouth over the loader's top, tipped in from the support side; and the pods on the belt at the hip.
+        Vector3 into = (Vector3.Down * 0.62f - poser.Right * (0.78f * side)).Normalized();
+        Vector3 pod = loader * new Vector3(0f, _half[loaderIndex].Y, 0f) - into * 0.11f;
+        Vector3 shoulder = feet + Vector3.Up * (eye - 0.2f) + poser.Right * (0.19f * side);
+        Hold pour = HoldOf(pod, into, pod - shoulder, !poser.RightHanded);
         Vector3 hip = feet + Vector3.Up * (eye * 0.55f) + poser.Right * (0.2f * side) - poser.Forward * 0.04f;
-        Vector3 hand = f < 0.2f ? grip.Lerp(hip, Mathf.SmoothStep(0f, 0.2f, f))
-            : f < 0.6f ? hip + Vector3.Up * (0.02f * Mathf.Sin(f * 40f))
-            : f < 0.72f ? hip.Lerp(pour, Mathf.SmoothStep(0.6f, 0.72f, f))
-            : f < 0.85f ? pour + Vector3.Up * (0.01f * Mathf.Sin(f * 70f))
-            : pour.Lerp(grip, Mathf.SmoothStep(0.85f, 1f, f));
-        _pod ??= _model!.Pod(poser.RightHanded ? "LeftHand" : "RightHand", _paint);
+        _pod ??= _model!.Pod(poser.RightHanded ? "LeftHand" : "RightHand", _paint, _look!.GripInHand_m);
         _pod.Visible = f is > 0.3f and < 0.88f;
-        return hand;
+        if (f < 0.6f)
+        {
+            float down = Mathf.SmoothStep(0f, 0.2f, f);
+            Vector3 hand = grip.Wrist.Lerp(hip, down) + Vector3.Up * (f < 0.2f ? 0f : 0.02f * Mathf.Sin(f * 40f));
+            return (new Hold(hand, grip.Turn), 1f - Mathf.SmoothStep(0f, 0.12f, f));
+        }
+
+        if (f < 0.85f)
+        {
+            float up = Mathf.SmoothStep(0.6f, 0.72f, f);
+            Vector3 hand = hip.Lerp(pour.Wrist, up) + Vector3.Up * (f < 0.72f ? 0f : 0.01f * Mathf.Sin(f * 70f));
+            return (new Hold(hand, pour.Turn), up);
+        }
+
+        float home = Mathf.SmoothStep(0.85f, 1f, f);
+        return (new Hold(pour.Wrist.Lerp(grip.Wrist, home), pour.Turn.Slerp(grip.Turn, home)), 1f);
     }
 
     /// <summary>

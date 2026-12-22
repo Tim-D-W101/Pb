@@ -9,13 +9,13 @@
       "kind": "clip",
       "job": "tools/anim/build_clips.py",
       "generator": "blender-4.2-script",
-      "prompt": "The characters' animation set, keyframed by script on the generator's biped rig (clip_walk's): idle and crouched idle; walk, jog, run and the crouched walk forward, right, back and left; sprint; lean left and right; the refill; the flinch; hands up",
+      "prompt": "The characters' animation set, keyframed by script on the generator's biped rig (clip_walk's): idle and crouched idle; walk, jog, run and the crouched walk forward, right, back and left; sprint; lean left and right; the refill; the flinch; hands up; sitting in a buggy, driving and riding; the legs in the air, the landing and the slide",
       "source": "tools/anim/build_clips.py",
       "imported": "2026-11-01",
       "files": [
         "res://art/models/anim_set.glb"
       ],
-      "notes": "blender -b --factory-startup -P tools/anim/build_clips.py -- game/art/models/clip_walk.glb game/art/models/anim_set.glb (the rig only, 24 clips at 30 frames a second)"
+      "notes": "blender -b --factory-startup -P tools/anim/build_clips.py -- game/art/models/clip_walk.glb game/art/models/anim_set.glb (the rig only, 29 clips at 30 frames a second)"
     },
     {
       "id": "oil_drum",

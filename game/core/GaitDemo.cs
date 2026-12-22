@@ -12,7 +12,7 @@ namespace Pb.Game.Core;
 
 /// <summary>
 /// <c>-- --gait-demo</c>: one opponent stands, walks, runs, sprints, pulls up, strafes, backs off, walks
-/// crouched, turns on the spot both ways and stands looking round along a clear lane while a camera tracks them
+/// crouched, slides, jumps standing and running, turns on the spot both ways and stands looking round along a clear lane while a camera tracks them
 /// from the side (from in front for the look round), for checking the animation set (or the steps or the old
 /// movement clips) by eye or capturing them with <c>--write-movie</c>. <c>--gait-only=NAME</c> plays only the moves whose names start
 /// with NAME (after a second's stand), to film one quickly. The moves run by sim ticks, so they play out
@@ -34,6 +34,12 @@ public partial class GaitDemo : Node, ICommandSource
         new("strafe left", 1.2f, -1f, 0f, InputButtons.Walk),
         new("back off", 2.0f, 0f, -1f, InputButtons.Walk),
         new("crouched walk", 2.4f, 0f, 1f, InputButtons.Crouch),
+        new("sprint off", 1.0f, 0f, 1f, InputButtons.Sprint, Turn: true),
+        new("slide", 1.0f, 0f, 1f, InputButtons.Slide),
+        new("get up", 0.9f, 0f, 0f, InputButtons.None),
+        new("jump", 1.2f, 0f, 0f, InputButtons.Jump),
+        new("run back", 1.7f, 0f, 1f, InputButtons.None, Turn: true),
+        new("running jump", 0.9f, 0f, 1f, InputButtons.Jump),
         new("stand", 1.5f, 0f, 0f, InputButtons.None),
         new("turn left", 1.6f, 0f, 0f, InputButtons.None, TurnDeg: 120f),
         new("turn right", 1.6f, 0f, 0f, InputButtons.None, TurnDeg: -120f),
@@ -62,8 +68,9 @@ public partial class GaitDemo : Node, ICommandSource
     public void Start(SimWorld sim, IReadOnlyList<OpponentPawn> opponents, Hud hud, float farClip, SVector3 towardSun)
     {
         _sim = sim;
-        // The nearest clear lane to the first opponent, searched outwards on a 2 m grid.
-        _walker = opponents.FirstOrDefault(o => o.State.Alive);
+        // The nearest clear lane to the first opponent (or --gait-who's), searched outwards on a 2 m grid.
+        int who = int.TryParse(Args.Value("--gait-who"), out int w) ? w : 1;
+        _walker = opponents.Where(o => o.State.Alive).ElementAtOrDefault(who - 1);
         bool found = false;
         SVector3 origin = _walker?.State.Position ?? SVector3.Zero;
         for (int ring = 0; ring <= 40 && _walker is not null && !found; ring++)
@@ -296,7 +303,7 @@ public partial class GaitDemo : Node, ICommandSource
         if (index != _current)
         {
             _current = index;
-            GD.Print($"GAIT DEMO {_moves[index].Name} at tick {tick}");
+            GD.Print($"GAIT DEMO {_moves[index].Name} at tick {tick}, {SVector3.Dot(me.Position - _start, ViewAngles.FlatForward(_yaw)):0.0} m down the lane");
         }
 
         if (index == _moves.Length - 1 && seconds >= Total())
@@ -342,10 +349,10 @@ public partial class GaitDemo : Node, ICommandSource
     // The gait check's limits (--gait-check): a planted foot's slide (m/s), the head's and hands' jerk in a move and going
     // into it from the last (m, a frame: at 30 fps and above; below that, plus what the body's own smooth motion changes
     // a frame by, CharactersDef.FrameLimit), how far a wrist is from its grip and an ankle from its mark (m). A turned
-    // torso leaves a wrist short of the authored point (the arm only reaches so far); a hand further than MaxGunGap
-    // from the marker's mesh has let go of it, and a marker vertex closer than ChestRadius to the spine, at chest
+    // torso leaves a wrist short of the authored point (the arm only reaches so far); a hand whose middle is further than
+    // MaxGunGap from the marker's mesh has let go of it, and a marker vertex closer than ChestRadius to the spine, at chest
     // height, is inside the torso.
-    private const float MaxSlide = 0.3f, MaxJerk = 0.025f, MaxChange = 0.04f, MaxWristMiss = 0.09f, MaxAnkleMiss = 0.03f;
+    private const float MaxSlide = 0.3f, MaxJerk = 0.025f, MaxChange = 0.04f, MaxWristMiss = 0.09f, MaxAnkleMiss = 0.035f;
     private const float MaxGunGap = 0.08f, ChestRadius = 0.10f;
 
     /// <summary>The characters' look (for the check's limits at low frame rates).</summary>

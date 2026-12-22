@@ -48,8 +48,12 @@ namespace Pb.Game.Core;
 ///   --round-tour          the round's screens in order: briefing, pause menu, a duel, spectator view, summary
 ///   --role-demo=ROLE      a Marksman ("marksman") or a Flanker ("flanker") at work, with the bot overlay
 ///   --bot-demo            bots fighting you from cover, seen from above with the F3 overlay, then through your eyes
-///   --gait-demo           an opponent walks, runs, sprints, pulls up, strafes, backs off, walks crouched and looks round
+///   --gait-demo           an opponent walks, runs, sprints, pulls up, strafes, backs off, walks crouched, slides, jumps and looks round
+///   --line-up[=N]         the players in pairs, one of each side, 10, 30 and 60 m off, then each of the cast close up, N
+///                         frames a picture (LineUpDemo; with --mode=teams --size=4)
+///   --hands-demo          your own marker and hands in first person: turning, running, a jump, a burst, a refill, the other shoulder
 ///   --gait-only=NAME      with --gait-demo, only the moves whose names start with NAME (e.g. "look", "sprint")
+///   --gait-who=N          with --gait-demo, the Nth opponent (1 at first), to see another of the cast
 ///   --cover-demo          an opponent tucks in behind low cover, stands to shoot over it and tucks in again, from the side
 ///   --cover-at=X,Z        with --cover-demo, the low cover nearest that point (else the nearest out in the open)
 ///   --ladder-demo         an opponent climbs a ladder, steps off at the top, turns round and climbs down, from the side
@@ -507,6 +511,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         bool botDemo = Args.Has("--bot-demo");
         string? roleDemo = Args.Value("--role-demo");
         bool gaitDemo = Args.Has("--gait-demo");
+        bool lineUp = Args.Has("--line-up");
         bool coverDemo = Args.Has("--cover-demo");
         bool ladderDemo = Args.Has("--ladder-demo");
         bool touchDemo = Args.Has("--touch-demo");
@@ -514,8 +519,8 @@ public partial class LevelMain : Node3D, ISimEventListener
         _botMatch = Args.Has("--bot-match");
         // Headless bot matches with the art on measure the characters' pops (CharacterPoser), printed with the result.
         Pb.Game.Player.CharacterPoser.TrackPops = _botMatch;
-        _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
-                    roleDemo is not null || gaitDemo || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
+        _scripted = Args.Has("--shots") || Args.Has("--place-stills") || Args.Has("--posture-demo") || Args.Has("--hands-demo") || Args.Has("--splat-demo") || Args.Has("--duel-demo") || Args.Has("--smoke-test") || botDemo ||
+                    roleDemo is not null || gaitDemo || lineUp || coverDemo || ladderDemo || _botMatch || Args.Has("--objective-demo") || Args.Has("--vehicle-demo") || touchDemo || thirdDemo;
         bool roundTour = Args.Has("--round-tour");
         _circuitTour = Args.Has("--circuit-tour");
         // Rounds played with others don't go in your records: they stay your bests alone. Neither does the circuit tour,
@@ -1126,6 +1131,10 @@ public partial class LevelMain : Node3D, ISimEventListener
             float azimuth = Mathf.DegToRad(_view.Lighting.SunAzimuth_deg);
             demo.Start(_sim, _pawns, _hud, _view.Camera.FarClip_m, new System.Numerics.Vector3(Mathf.Sin(azimuth), 0f, -Mathf.Cos(azimuth)));
         }
+        else if (lineUp)
+        {
+            LineUp(state);
+        }
         else if (coverDemo)
         {
             var demo = new CoverDemo { Name = "CoverDemo" };
@@ -1312,6 +1321,14 @@ public partial class LevelMain : Node3D, ISimEventListener
         }
 
         _smoke?.OnSimEvent(e);
+    }
+
+    /// <summary><c>--line-up</c>: the players in pairs down a clear line, then each of the cast close to.</summary>
+    private void LineUp(PlayerState you)
+    {
+        var demo = new LineUpDemo { Name = "LineUpDemo" };
+        AddChild(demo);
+        demo.Start(_sim, you, _pawns, _hud, _player.ViewModel, _settings.FovDeg, _view.Camera.FarClip_m, _view.Characters.Models.Length);
     }
 
     /// <summary>

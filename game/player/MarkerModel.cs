@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Pb.Game.Core;
 
@@ -30,8 +32,56 @@ public static class MarkerModel
         return model;
     }
 
+    /// <summary>
+    /// In a player's hands: the model's own pictures, its loader's shell in the side's colour (marker.gdshader), given off as
+    /// light by <paramref name="glow"/> as their clothes' is.
+    /// </summary>
+    public static void Dress(Node3D model, MarkerModelDef def, Color side, float glow)
+    {
+        var shader = GD.Load<Shader>("res://shaders/marker.gdshader");
+        foreach (MeshInstance3D mesh in Meshes(model))
+        {
+            for (int i = 0; i < mesh.GetSurfaceOverrideMaterialCount(); i++)
+            {
+                if (mesh.Mesh?.SurfaceGetMaterial(i) is not BaseMaterial3D source)
+                {
+                    continue;
+                }
+
+                var material = new ShaderMaterial { Shader = shader };
+                material.SetShaderParameter("albedo_tex", source.AlbedoTexture);
+                material.SetShaderParameter("orm_tex", source.RoughnessTexture);
+                material.SetShaderParameter("normal_tex", source.NormalTexture);
+                material.SetShaderParameter("team_glow", glow);
+                ColourLoader(material, model, mesh, def, side);
+                mesh.SetSurfaceOverrideMaterial(i, material);
+            }
+        }
+    }
+
+    /// <summary>The meshes at and under <paramref name="root"/>.</summary>
+    public static IEnumerable<MeshInstance3D> Meshes(Node root) =>
+        root.FindChildren("*", nameof(MeshInstance3D), recursive: true, owned: false).Prepend(root).OfType<MeshInstance3D>();
+
+    /// <summary>Tells a marker's material where on <paramref name="mesh"/> its loader is, and what colour to make it.</summary>
+    public static void ColourLoader(ShaderMaterial material, Node3D model, Node3D mesh, MarkerModelDef def, Color side)
+    {
+        // The mesh in the model's own frame, as imported: how high each of its points is there.
+        Transform3D at = Transform3D.Identity;
+        for (Node3D? node = mesh; node is not null && node != model; node = node.GetParent() as Node3D)
+        {
+            at = node.Transform * at;
+        }
+
+        material.SetShaderParameter("loader_from", new Vector4(at.Basis.X.Y, at.Basis.Y.Y, at.Basis.Z.Y, at.Origin.Y - def.LoaderFrom_m));
+        material.SetShaderParameter("loader_color", new Color(side, def.LoaderColor));
+    }
+
     /// <summary>A point on the model (as imported, metres) in the frame <see cref="Create"/> placed it in.</summary>
     public static Vector3 Point(Node3D model, float[] point) => model.Transform * Point(point);
+
+    /// <summary>A direction on the model (as imported) in the frame <see cref="Create"/> placed it in.</summary>
+    public static Vector3 Direction(Node3D model, float[] direction) => (model.Transform.Basis * Point(direction)).Normalized();
 
     private static Vector3 Point(float[] p) => new(p[0], p[1], p[2]);
 }

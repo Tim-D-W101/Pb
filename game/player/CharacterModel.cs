@@ -86,6 +86,7 @@ public partial class CharacterModel : Node3D
                 poser.ReachDropUpAccel = def.Steps.ReachDropUpAccel_mps2;
                 poser.LockRelease = def.FootLock.Release_mps2;
                 poser.LockMaxOffset = def.FootLock.MaxOffset_m;
+                poser.CrouchEase = def.CrouchEase_m;
                 poser.StepFrom = def.FootLock.StepFrom_m;
                 poser.StepTime = def.FootLock.Step_s;
                 poser.StepLiftHeight = def.FootLock.StepLift_m;
@@ -189,9 +190,10 @@ public partial class CharacterModel : Node3D
 
     /// <summary>
     /// A paint pod held in the hand on <paramref name="bone"/> (made the first time it's asked for, hidden
-    /// until shown): a smoked tube of <paramref name="paint"/>, its lid open, lying across the palm.
+    /// until shown): a smoked tube of <paramref name="paint"/>, its lid open, lying across the palm where the closed hand
+    /// holds things (<paramref name="gripInHand"/>, from the wrist: out of the palm, along the hand; m).
     /// </summary>
-    public Node3D Pod(string bone, Color paint)
+    public Node3D Pod(string bone, Color paint, float[] gripInHand)
     {
         BoneAttachment3D hand = Attachment(bone);
         if (hand.GetNodeOrNull<Node3D>("Pod") is { } pod)
@@ -200,7 +202,9 @@ public partial class CharacterModel : Node3D
         }
 
         float unit = 1f / Mathf.Max(_skeleton.GlobalTransform.Basis.Scale.X, 1e-4f);
-        pod = new Node3D { Name = "Pod", Visible = false, Basis = new Basis(Vector3.Right, Mathf.Pi * 0.5f), Position = new Vector3(0f, 0.06f, 0.03f) * unit };
+        // Its lid towards the thumb, which is +Z on a left hand and −Z on a right.
+        float thumb = bone.StartsWith("Left", StringComparison.Ordinal) ? 0.5f : -0.5f;
+        pod = new Node3D { Name = "Pod", Visible = false, Basis = new Basis(Vector3.Right, Mathf.Pi * thumb), Position = new Vector3(gripInHand[0], gripInHand[1], 0f) * unit };
         pod.AddChild(new MeshInstance3D
         {
             Name = "Tube",

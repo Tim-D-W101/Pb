@@ -13,6 +13,9 @@ namespace Pb.Game.Player;
 /// stay in step through every blend. The phase moves on by the ground covered over the blended clips' own stride, so a
 /// planted foot doesn't slide at any speed between theirs. Crouched, the crouched walk in the same four directions.</item>
 /// <item><b>Standing still</b>: the idle (or crouched idle) on its own clock, blended in as the body slows.</item>
+/// <item><b>In the air</b> (Phase 8): the legs by how fast the body's rising or falling, from the push-off through the knees
+/// up to the feet reaching for the ground; and as they touch down, the landing's give at the knees, added on top.</item>
+/// <item><b>Sliding</b> (Phase 8): down on one hip, a leg out ahead, for as long as the sim slides.</item>
 /// <item><b>Leaning</b>: the legs and hips brace (the lean poses); the sim's roll of the upper body is the poser's.</item>
 /// <item><b>Refilling</b>: the refill's body, in step with the sim's refill (its hands are the poser's IK, on the pod).</item>
 /// <item><b>Out</b>: hands up, standing tall, over whatever the legs are doing (walking off).</item>
@@ -48,7 +51,7 @@ public partial class ClipBlender : SkeletonModifier3D
     private float _layerWeight;
     private readonly BakedClip?[,] _moves = new BakedClip?[3, 4];
     private readonly BakedClip?[] _crouches = new BakedClip?[4];
-    private BakedClip? _sprint, _idle, _crouchIdle, _leanLeft, _leanRight, _refill, _hit, _handsUp, _sitDrive, _sitRide;
+    private BakedClip? _sprint, _idle, _crouchIdle, _leanLeft, _leanRight, _refill, _hit, _handsUp, _sitDrive, _sitRide, _air, _land, _slide;
     private float _seatW, _seatSpeed, _seatAimW, _seatAimSpeed;
     private readonly float[] _paceSpeeds = { 1.65f, 3f, 5.5f };
     private float _sprintPace = 7f;
@@ -56,6 +59,8 @@ public partial class ClipBlender : SkeletonModifier3D
     private float _pace, _paceRate;
     private float _sprintW, _sprintRate;
     private AnimBlendDef _blend = new();
+    private float _airW, _airSpeed, _airTime, _airAt = 0.5f, _slideW, _slideSpeed;
+    private float _landAge = 10f, _landStrength, _falling;
     private float _idleTime;
     private float _handsTime;
     private float _hitAge = 10f;
@@ -100,6 +105,18 @@ public partial class ClipBlender : SkeletonModifier3D
 
     /// <summary>On the ground (in the air, sliding or on a ladder the step cycle holds where it is).</summary>
     public bool Stepping { get; set; } = true;
+
+    /// <summary>Off the ground, jumping or dropping (not on a ladder or in a seat).</summary>
+    public bool Airborne { get; set; }
+
+    /// <summary>How fast the body's rising (m/s; falling is negative).</summary>
+    public float Rising { get; set; }
+
+    /// <summary>Sliding along the ground.</summary>
+    public bool Sliding { get; set; }
+
+    /// <summary>How far the feet stand on the ground there is under them (1), or hang where the jump's clip has them (0).</summary>
+    public float Footing => 1f - _airW;
 
     /// <summary>Where the step cycle is (cycles: 0 with the left foot landing).</summary>
     public float Phase { get; private set; }
@@ -173,6 +190,9 @@ public partial class ClipBlender : SkeletonModifier3D
         _handsUp = set["hands_up"];
         _sitDrive = set["sit_drive"];
         _sitRide = set["sit_ride"];
+        _air = set["air"];
+        _land = set["land"];
+        _slide = set["slide"];
         _pose = new Quaternion[_bones];
         _layer = new Quaternion[_bones];
         _upper = new bool[_bones];
@@ -225,7 +245,8 @@ public partial class ClipBlender : SkeletonModifier3D
         float movingTarget = Stepping ? Mathf.SmoothStep(_blend.MovingFrom * walk, _blend.MovingBy * walk, speed) : _moving;
         Follow.Toward(ref _moving, ref _movingSpeed, movingTarget, _blend.Moving_ps2, dt);
         _moving = Mathf.Clamp(_moving, 0f, 1f);
-        Follow.Toward(ref _crouchW, ref _crouchSpeed, Mathf.Clamp(Crouch, 0f, 1f), _blend.Crouch_ps2, dt);
+        // (None of the crouch while sliding, which is lower still: getting up, it would let go late and stop the body short.)
+        Follow.Toward(ref _crouchW, ref _crouchSpeed, Mathf.Clamp(Crouch, 0f, 1f) * (1f - _slideW), _blend.Crouch_ps2, dt);
         _crouchW = Mathf.Clamp(_crouchW, 0f, 1f);
         Follow.Toward(ref _leanW, ref _leanSpeed, Mathf.Clamp(Lean, -1f, 1f), _blend.Lean_ps2, dt);
 
@@ -270,10 +291,44 @@ public partial class ClipBlender : SkeletonModifier3D
         _refillW = Mathf.Clamp(_refillW, 0f, 1f);
         Follow.Toward(ref _outW, ref _outSpeed, Out ? 1f : 0f, _blend.Out_ps2, dt);
         _outW = Mathf.Clamp(_outW, 0f, 1f);
+        Fly(dt);
+        Follow.Toward(ref _slideW, ref _slideSpeed, Sliding ? 1f : 0f, _blend.Slide_ps2, dt);
+        _slideW = Mathf.Clamp(_slideW, 0f, 1f);
         Follow.Toward(ref _seatW, ref _seatSpeed, Seated > 0 ? 1f : 0f, _blend.Crouch_ps2, dt);
         _seatW = Mathf.Clamp(_seatW, 0f, 1f);
         Follow.Toward(ref _seatAimW, ref _seatAimSpeed, Seated == 1 ? Mathf.Clamp(SeatAim, 0f, 1f) : 0f, _blend.Crouch_ps2, dt);
         _seatAimW = Mathf.Clamp(_seatAimW, 0f, 1f);
+    }
+
+    /// <summary>
+    /// Off the ground and back on it. A step down or a bump in the ground isn't a jump: the legs leave the step cycle once
+    /// the body has been off the ground for <see cref="AnimBlendDef.AirAfter_s"/>, or is rising as a jump does.
+    /// </summary>
+    private void Fly(float dt)
+    {
+        bool up = Airborne && Rising > _blend.AirFull_mps * 0.5f;
+        if (Airborne)
+        {
+            _airTime = up ? Mathf.Max(_airTime + dt, _blend.AirAfter_s) : _airTime + dt;
+            _falling = Mathf.Max(0f, -Rising);
+            // Where in the jump: rising at full speed its start, at the top its middle, falling as fast its end.
+            float at = Mathf.Clamp(0.5f - 0.5f * Rising / _blend.AirFull_mps, 0f, 1f);
+            _airAt = _airW < 0.01f ? at : Mathf.Lerp(_airAt, at, 1f - Mathf.Exp(-dt / 0.04f));
+        }
+        else
+        {
+            if (_airTime >= _blend.AirAfter_s)
+            {
+                _landAge = 0f;
+                _landStrength = Mathf.Clamp(_falling / _blend.LandFull_mps, 0f, 1f);
+            }
+
+            _airTime = _falling = 0f;
+        }
+
+        _landAge += dt;
+        Follow.Toward(ref _airW, ref _airSpeed, Airborne && _airTime >= _blend.AirAfter_s ? 1f : 0f, _blend.Air_ps2, dt);
+        _airW = Mathf.Clamp(_airW, 0f, 1f);
     }
 
     /// <summary>The ground one cycle covers for the clips blended at this speed and direction (m).</summary>
@@ -459,8 +514,24 @@ public partial class ClipBlender : SkeletonModifier3D
             }
         }
 
-        LeftDown = left;
-        RightDown = right;
+        // Off the ground: the legs of the jump; sliding: down on a hip. (The arms are the marker's either way.)
+        if (_air is not null && _airW > 0.001f)
+        {
+            Sample(_air, _air.At(_airAt), _layer, out _layerHips, _layerAnkles, _layerBalls);
+            Mix(_layer, _layerHips, _airW, null);
+            drop = Mathf.Lerp(drop, _air.HipsDrop_m, _airW);
+        }
+
+        if (_slide is not null && _slideW > 0.001f)
+        {
+            Sample(_slide, _slide.At(_idleTime / _slide.Length_s), _layer, out _layerHips, _layerAnkles, _layerBalls);
+            Mix(_layer, _layerHips, _slideW, null);
+            drop = Mathf.Lerp(drop, _slide.HipsDrop_m, _slideW);
+        }
+
+        // (Not down until the legs are back from the jump's.)
+        LeftDown = left && _airW < 0.1f;
+        RightDown = right && _airW < 0.1f;
         PostureDrop = drop;
         if (Debug && (_debugFrame++ % 6) == 0)
         {
@@ -505,21 +576,32 @@ public partial class ClipBlender : SkeletonModifier3D
             Mix(_layer, _layerHips, _outW, _upper);
         }
 
-        // A hit: the flinch, as it turns each bone from its first frame, added on top.
+        // Landing: the knees give and the body bows over them; a hit: the flinch.
+        if (_land is not null && _landAge < _land.Length_s)
+        {
+            AddOnTop(_land, _landAge / _land.Length_s, _landStrength * (1f - _slideW));
+        }
+
         if (_hit is not null && _hitAge < _hit.Length_s)
         {
-            BakedClip.Cursor now = _hit.At(_hitAge / _hit.Length_s), start = _hit.At(0f);
-            for (int b = 0; b < _bones; b++)
-            {
-                if (_hitBones[b])
-                {
-                    Quaternion turn = _hit.Rotation(now, b) * _hit.Rotation(start, b).Inverse();
-                    _pose[b] = (Quaternion.Identity.Slerp(turn, _hitStrength) * _pose[b]).Normalized();
-                }
-            }
-
-            _hipsAt += (_hit.Hips(now) - _hit.Hips(start)) * _hitStrength;
+            AddOnTop(_hit, _hitAge / _hit.Length_s, _hitStrength);
         }
+    }
+
+    /// <summary>Adds a one-shot on top of the pose: how it turns the hips, spine and head from its first frame, and where it takes the hips.</summary>
+    private void AddOnTop(BakedClip clip, float through, float strength)
+    {
+        BakedClip.Cursor now = clip.At(through), start = clip.At(0f);
+        for (int b = 0; b < _bones; b++)
+        {
+            if (_hitBones[b])
+            {
+                Quaternion turn = clip.Rotation(now, b) * clip.Rotation(start, b).Inverse();
+                _pose[b] = (Quaternion.Identity.Slerp(turn, strength) * _pose[b]).Normalized();
+            }
+        }
+
+        _hipsAt += (clip.Hips(now) - clip.Hips(start)) * strength;
     }
 
     /// <summary>Adds <paramref name="weight"/> of <paramref name="clip"/> at the step phase into the layer.</summary>

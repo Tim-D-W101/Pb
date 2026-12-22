@@ -136,17 +136,25 @@
 
   // The generated marker, loader and tank as one model (the marker built in code is the fallback), in
   // first person (its muzzle on viewModel's muzzleTip_m, your hands moved onto its grips) and in every
-  // opponent's hands. Points on it as imported, in metres, its barrel along −X: the muzzle, the tops of
-  // the pistol grip and the foregrip (just under the frame), and where an opponent's wrists go.
+  // opponent's hands. Points on it as imported, in metres, its barrel along −X: the muzzle, and the tops of the pistol
+  // grip and the foregrip (just under the frame).
   "markerModel": {
     "model": "res://art/models/marker.glb",
     "muzzle_m": [-0.349, 0.206, 0.0],
     "pistolGrip_m": [0.089, 0.150, 0.0],
     "foregrip_m": [-0.041, 0.146, 0.0],
-    // Wrists, in the model's own frame (barrel along −X, up +Y). The glove's bulk is about 10 cm along
-    // the hand from the wrist bone, so the wrist sits behind and below the grip the palm should meet.
-    "triggerWrist_m": [0.10, 0.06, 0.0],
-    "supportWrist_m": [0.05, 0.08, 0.0],
+    // What hands close round, yours and everyone's: the middle of the pistol grip and of the foregrip where each is held, and which
+    // way it runs, up towards the thumb (the pistol grip rakes back).
+    "triggerHold_m": [0.086, 0.094, 0.0],
+    "triggerHoldUp": [-0.3, 0.95, 0.0],
+    "supportHold_m": [-0.041, 0.102, 0.0],
+    "supportHoldUp": [0.0, 1.0, 0.0],
+    // The loader's shell is in the side's colour (your own, in free-for-all): everything on the model above this height is
+    // the loader, and this much of the colour is taken (0 leaves it as smoke-black as it's made). In first person, where
+    // it's always in view, yours only has a band of it, from and to this far above the loader's bottom.
+    "loaderFrom_m": 0.2685,
+    "loaderColor": 0.9,
+    "viewBand_m": [0.049, 0.062],
     // On opponents the barrel runs this far above the middle of the marker's hitbox, out to its front.
     "muzzleAbove_m": 0.04,
     // Size in first person, against its real 0.70 m: the grips as far apart as the coded marker's.
@@ -1215,10 +1223,14 @@
     // How the blend's weights follow what the body does, as the most each one's rate may change a second (1/s²), so
     // they ease in and out alike at any frame rate: the step cycle coming in as the body speeds up (from "movingFrom" of
     // the walk's speed, all in by "movingBy"; after a stop it runs on at "lastStep" of it while it blends out, so the last
-    // step finishes), each direction, the crouch, the lean's brace, the sprint over the run, the refill, hands up when out.
+    // step finishes), each direction, the crouch, the lean's brace, the sprint over the run, the refill, hands up when out,
+    // the jump's legs ("air") and the slide. Off the ground for airAfter_s is a jump or a drop, not a step down; the jump's
+    // clip goes by how fast the body rises and falls (its start and end at airFull_mps, a jump's own speed), and landing
+    // at landFull_mps the knees give all the way.
     "animBlend": {
       "movingFrom": 0.15, "movingBy": 0.6, "lastStep": 0.35,
-      "moving_ps2": 60, "direction_ps2": 90, "crouch_ps2": 120, "lean_ps2": 120, "sprint_ps2": 60, "refill_ps2": 60, "out_ps2": 40
+      "moving_ps2": 60, "direction_ps2": 90, "crouch_ps2": 120, "lean_ps2": 120, "sprint_ps2": 60, "refill_ps2": 60, "out_ps2": 40,
+      "air_ps2": 110, "airAfter_s": 0.09, "airFull_mps": 3.2, "landFull_mps": 4.0, "slide_ps2": 24
     },
     // A foot that's down in the clips is held where it came down, across the ground (the clip still rolls it up over the
     // ball): turning while moving, or between two clips' strides, the clips alone would slide it. Once it lifts, the hold
@@ -1371,6 +1383,9 @@
     "maxLegYaw_deg": 65,
     // How far the hips drop for each metre the eye drops when crouching.
     "hipDropPerEyeDrop": 0.85,
+    // The clips take the hips down too (a crouch, a slide), and the lower of the two counts, eased over this much either
+    // side: going straight from one to the other stopped a body getting up from a slide half a metre a second in a frame.
+    "crouchEase_m": 0.06,
     // The drawn body follows the sim's crouch, lean and shoulder swap as fast as it can without its speed changing faster
     // than crouchAccel_mps2 (m/s², the eye height), leanAccel_radps2 (rad/s²) and shoulderAccel_ps2 (per s², the
     // shoulder going from -1 to 1), so a frame's change of pace is at most that × the frame time², at any frame rate.
@@ -1389,7 +1404,12 @@
     // Where the wrists sit on the marker: along it from the back (0) to the front (1), and below it.
     "triggerGrip": 0.3,
     "supportGrip": 0.85,
-    "gripDrop_m": 0.03
+    "gripDrop_m": 0.03,
+    // The players' gloves are modelled closed round a grip: where it lies in the hand, from the wrist (out of the palm, and
+    // along the hand). It's how tools/art/players/glove.py makes them.
+    "gripInHand_m": [0.036, 0.113],
+    // A hand that can't reach its grip (turning away, sitting back in a slide): the shoulder comes forward by up to this.
+    "reachOut_deg": 26
   },
 
   // Paint on your mask when a ball breaks near your face (spec §1.3): drops of the ball's colour that
