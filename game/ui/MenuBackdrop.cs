@@ -57,7 +57,8 @@ public partial class MenuBackdrop : Node3D
             {
                 watch.Start();
                 AddChild(world);
-                world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods);
+                world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods, view.TerrainView, view.GroundEdges);
+                world.ApplyPreset(preset);
                 level.BuildCollision(collision);
             },
             () =>
@@ -67,7 +68,7 @@ public partial class MenuBackdrop : Node3D
                 paths.Plan(level, collision, view.WornPaths);
                 var weeds = new WeedField { Name = "Weeds", Wind = view.GroundWind };
                 AddChild(weeds);
-                weeds.Build(level, collision, view.Weeds, paths.Clear);
+                weeds.Build(level, collision, view.Weeds, view.Turf, paths.Clear);
                 paths.Draw(level, collision, view.WornPaths);
                 weeds.ApplyPreset(preset);
                 var cracks = new Cracks { Name = "Cracks" };

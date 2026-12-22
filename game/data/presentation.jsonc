@@ -332,7 +332,8 @@
   // depth buffer the sunbeams need to stop at walls, so the beams switch off.
   // Per preset, the compound's lighting extras: the share of weeds drawn and how far (weedDensity,
   // weedDistance_m), sunbeam strength (lightShafts, 0 = off), dust motes in the beams, window fill
-  // lights, the things lying on the ground (groundDetail) and old paint (oldPaint), both off on Low. Ultra's volumetric fog
+  // lights, the things lying on the ground (groundDetail) and old paint (oldPaint), both off on Low; and the share of the
+  // trees' leafy boughs drawn (leafDensity) and whether the crowns cast dappled shadows (leafShadows). Ultra's volumetric fog
   // already shows real beams and SDFGI bounces light, so it tones the fake beams down and drops the
   // fill lights.
   "graphics": {
@@ -385,20 +386,20 @@
       // no old paint; and no 3D scene behind the menus.
       { "name": "mobile", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
         "ambientProbes": true, "shadowSize": 1024, "shadowDistance_m": 40, "shadowSplits": 1, "msaa": 0, "screenAa": "none",
-        "weedDensity": 0.25, "weedDistance_m": 18, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false,
-        "oldPaint": false, "viewScale": 0.6, "lodThreshold_px": 4, "menuBackdrop": false },
+        "weedDensity": 0.2, "weedDistance_m": 18, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false,
+        "oldPaint": false, "viewScale": 0.6, "leafDensity": 0.5, "lodThreshold_px": 4, "menuBackdrop": false },
       { "name": "low", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
         "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 60, "msaa": 0, "screenAa": "fxaa",
-        "weedDensity": 0.35, "weedDistance_m": 28, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false, "oldPaint": false },
+        "weedDensity": 0.35, "weedDistance_m": 28, "leafDensity": 0.6, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false, "oldPaint": false },
       { "name": "medium", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": true,
         "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 75, "msaa": 0, "screenAa": "fxaa",
-        "weedDensity": 0.5, "weedDistance_m": 35, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": true, "oldPaint": true },
+        "weedDensity": 0.5, "weedDistance_m": 35, "leafDensity": 0.8, "leafShadows": true, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": true, "oldPaint": true },
       { "name": "high", "ssao": true, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": true,
         "ambientProbes": true, "shadowSize": 4096, "shadowDistance_m": 90, "msaa": 0, "screenAa": "smaa",
-        "weedDensity": 0.75, "weedDistance_m": 45, "lightShafts": 1.0, "dust": true, "windowLights": true, "groundDetail": true, "oldPaint": true },
+        "weedDensity": 0.75, "weedDistance_m": 45, "leafShadows": true, "lightShafts": 1.0, "dust": true, "windowLights": true, "groundDetail": true, "oldPaint": true },
       { "name": "ultra", "ssao": true, "ssil": true, "sdfgi": true, "volumetricFog": true, "ssr": true, "glow": true,
         "ambientProbes": true, "shadowSize": 4096, "shadowDistance_m": 130, "msaa": 0, "screenAa": "smaa",
-        "weedDensity": 1.0, "weedDistance_m": 70, "lightShafts": 0.6, "dust": true, "windowLights": false, "groundDetail": true, "oldPaint": true }
+        "weedDensity": 1.0, "weedDistance_m": 70, "leafShadows": true, "lightShafts": 0.6, "dust": true, "windowLights": false, "groundDetail": true, "oldPaint": true }
     ]
   },
 
@@ -448,10 +449,20 @@
   // the sky. Keep the rings inside camera.farClip_m.
   "horizon": {
     "color": "#3b4232",
+    // The picture of a wood's edge the rings are made of (tools/art/foliage.py); silhouettes in "color" without it.
+    "picture": "res://art/textures/treeline.png",
     "rings": [
-      { "radius_m": 340, "minHeight_m": 6, "maxHeight_m": 17, "gaps": 0.3 },
-      { "radius_m": 680, "minHeight_m": 12, "maxHeight_m": 34, "gaps": 0.15 }
+      { "radius_m": 262, "minHeight_m": 3, "maxHeight_m": 8, "gaps": 0.5 },
+      { "radius_m": 350, "minHeight_m": 6, "maxHeight_m": 16, "gaps": 0.36 },
+      { "radius_m": 660, "minHeight_m": 10, "maxHeight_m": 24, "gaps": 0.25 }
     ],
+    // The country beyond, rising into low hills: from and to these distances from the place's middle, this high at the far
+    // edge (least and most), the hills and the fields about these sizes across; the fields' two greens and a straw, the share
+    // of it wooded and the woods' colour.
+    "hills": {
+      "from_m": 300, "to_m": 1400, "height_m": [10, 95], "size_m": 600, "fields_m": 120,
+      "fieldColors": ["#5f6d30", "#6f7a3a", "#94874f"], "woods": 0.42, "woodColor": "#3a4a26"
+    },
     // A town's edge far off, grey in the haze: chimneys and sawtooth sheds to the north-east, a
     // gasholder's frame to the north-west, flats to the south-west. Bearing: 0 north, 90 east.
     "landmarkColor": "#3c3e3e",
@@ -471,43 +482,140 @@
     "smoke": { "rise_mps": 1.4, "wind_mps": [3.2, 0.6], "lifetime_s": 50, "puffs": 96, "size_m": [6, 34], "color": "#8f8b84", "opacity": 0.5 }
   },
 
-  // Weeds and dry grass wherever rain falls (nothing overhead): thick on scrubland, patchy on dirt and
-  // gravel, in a network of cracks on asphalt and concrete, and along the foot of walls and props.
-  // Seeded by the level id, so they're the same every run. Presentation only: paint passes through.
+  // How the ground's patches and tracks run into the ground round them (game/world/GroundEdges.cs): raggedly, not at a ruled
+  // line. Looks only: the sim's own edge is in the middle of the ragged band.
+  "groundEdges": {
+    // The materials that do; a patch of anything else (a steel plate, a concrete slab) keeps its straight edge.
+    "ragged": ["grass_field", "grass_dry", "leaf_litter", "dirt", "gravel", "ballast", "mud", "asphalt_cracked"],
+    // A patch starts to thin this far inside its edge and is gone this far outside it; the same for a track's verges.
+    "inset_m": 0.7,
+    "outset_m": 0.6,
+    "roadInset_m": 0.45,
+    "roadOutset_m": 0.5,
+    // How solid a track is between its ruts, by its material (1 as solid as in them), so grass grows up its middle; how far
+    // each rut is from its middle, how wide, and how dark against the rest of it.
+    "roadMiddle": { "dirt": 0.42, "gravel": 0.62 },
+    "rut_m": 0.85,
+    "rutWidth_m": 0.55,
+    "rutShade": 0.84,
+    // How far over the ground a track is drawn (the sim has it 6 mm over).
+    "lift_m": 0.012
+  },
+
+  // The plants standing on open ground (nothing overhead): meadow grass and flowers in the fields, ferns and nettles in the
+  // woods, weeds on dirt and gravel, in a network of cracks on asphalt and concrete, and along the foot of walls and props.
+  // Seeded by the level id, so they're the same every run. Presentation only: paint passes through, and so does the bots'
+  // sight, so nothing here may stand taller than tallest_m where people play (the loader checks). The turf itself is "turf".
   "weeds": {
-    // Tufts per square metre by ground material id; materials not listed grow none. On the crack
+    // Eight plants, four across and two down, seen from the side (tools/art/foliage.py); painted in code without it.
+    "picture": "res://art/textures/undergrowth.png",
+    // Plants per square metre by ground material id; materials not listed grow none. On the crack
     // materials the density applies along the cracks only.
-    "density_perM2": { "grass_dry": 5.0, "dirt": 0.7, "gravel": 0.45, "asphalt_cracked": 3.0, "concrete_floor": 2.0 },
-    "grassMaterials": ["grass_dry"],
+    "density_perM2": { "grass_field": 1.1, "grass_dry": 1.6, "leaf_litter": 1.6, "dirt": 0.5, "gravel": 0.25, "asphalt_cracked": 3.0, "concrete_floor": 2.0 },
+    // cell: its place in the picture. height_m: how tall its card stands, least and most. width: the card's width as a multiple
+    // of that. turf: how far it takes the turf's colour where it stands (1 a grass, 0 its own colours).
+    "plants": {
+      "meadow": { "cell": 0, "height_m": [0.15, 0.3], "width": 1.45, "turf": 0.7 },
+      "seeding": { "cell": 1, "height_m": [0.22, 0.35], "width": 1.0, "turf": 0.6 },
+      "daisies": { "cell": 2, "height_m": [0.11, 0.17], "width": 2.0, "turf": 0 },
+      "dandelions": { "cell": 3, "height_m": [0.14, 0.22], "width": 1.6, "turf": 0 },
+      "fern": { "cell": 4, "height_m": [0.24, 0.35], "width": 2.15, "turf": 0 },
+      "nettles": { "cell": 5, "height_m": [0.22, 0.35], "width": 1.15, "turf": 0 },
+      "dock": { "cell": 6, "height_m": [0.12, 0.22], "width": 2.3, "turf": 0 },
+      "celandines": { "cell": 7, "height_m": [0.12, 0.2], "width": 1.7, "turf": 0 }
+    },
+    // The share of each plant on each ground; "cracks" in the crack network, "edges" along the foot of walls and props, and
+    // "other" on any ground not named.
+    "mix": {
+      "grass_field": { "meadow": 5, "seeding": 2, "daisies": 1.4, "dandelions": 0.7, "dock": 0.5 },
+      "grass_dry": { "meadow": 5, "seeding": 3.5, "nettles": 0.4, "dock": 0.6, "dandelions": 0.3 },
+      "leaf_litter": { "fern": 4, "nettles": 2, "celandines": 1.6, "meadow": 1.6, "dock": 0.6 },
+      "cracks": { "meadow": 3, "dandelions": 1, "dock": 1.5, "seeding": 0.6 },
+      "edges": { "meadow": 3.5, "seeding": 1.6, "nettles": 1.8, "dock": 1.4, "dandelions": 0.5 },
+      "other": { "meadow": 2.5, "seeding": 1, "dock": 1.4, "dandelions": 0.9, "nettles": 0.4 }
+    },
+    // Plants of a kind keep together: how much where one stands decides what it is (0 not at all, 1 altogether), and about how
+    // big the drifts of them are.
+    "drift": 0.72,
+    "driftSize_m": 6,
     "crackMaterials": ["asphalt_cracked", "concrete_floor"],
     "crackSpacing_m": 3.5,
     "crackWidth_m": 0.22,
-    // Along the foot of walls, columns and props: tufts per metre of edge, growing within this reach.
+    // How tall they stand in the cracks, as a share of their usual height.
+    "crackHeight": 0.65,
+    // Along the foot of walls, columns and props: plants per metre of edge, growing within this reach.
     "edgeDensity_perM": 2.2,
     "edgeReach_m": 0.3,
-    // Weeds grow in patches about this big, with about this share of the ground left bare.
+    // They grow in patches about this big, with about this share of the ground left bare.
     "clumpSize_m": 7,
     "bare": 0.3,
-    "heightMin_m": 0.12,
-    "heightMax_m": 0.55,
-    // A tuft's width as a multiple of its height.
-    "width": 1.25,
-    // Tints, from straw to olive (multiplied with the painted tuft).
-    "colors": ["#f0e2b8", "#e2d6a6", "#cfd09a", "#bcc48c", "#e8cfa0"],
-    // How far tips sway, how fast, and the size of the gusts that roll across.
-    "windSway_m": 0.05,
+    // The tallest anything may stand inside a place (0.35 at the most: below the knee), and how many times as tall it all is
+    // out past the bounds, where nobody can go.
+    "tallest_m": 0.35,
+    "beyondHeight": 1.7,
+    // Tints multiplied with the picture's own colours, and the ones for grasses on dry ground.
+    "colors": ["#ffffff", "#f4f7e2", "#e6efd4", "#fbf3da", "#dfe9cf"],
+    "dryMaterials": ["grass_dry", "dirt", "gravel"],
+    "dryColors": ["#fff3cc", "#f6eab8", "#f0efc8", "#e9e6b4", "#ffeec2"],
+    // How far tips sway, how fast, and the size of the gusts that roll across (the turf's too).
+    "windSway_m": 0.035,
     "windSpeed": 1.4,
     "gustSize_m": 12,
-    // People push the weeds aside as they go through (looks only): tufts within pushReach_m of
+    // People push the weeds aside as they go through (looks only): those within pushReach_m of
     // someone's feet lean away from them, up to pushLean_m at the tip, and lie a little flatter, and
-    // spring back over about pushLinger_s once they've passed. Bots do it too.
+    // spring back over about pushLinger_s once they've passed. Bots do it too. (And the turf.)
     "pushReach_m": 0.7,
-    "pushLean_m": 0.28,
+    "pushLean_m": 0.2,
     "pushLinger_s": 1.0,
     // Nothing grows this close to a pickup, so grass never hides a pod.
     "pickupClearance_m": 0.9,
-    // Tufts are grouped in squares this big, which are culled as a whole.
+    // Plants are grouped in squares this big, which are culled as a whole.
     "chunkSize_m": 16
+  },
+
+  // The blades of grass underfoot (game/world/Turf.cs): one square of tufts laid out over and over round whoever is looking, so
+  // it costs what's in view and nothing at load. Looks only, and low: the bots see through it. The graphics presets'
+  // weedDensity and weedDistance_m say how many are drawn and how far off.
+  "turf": {
+    // Tufts per square metre near the eye at a weed density of 1, and blades to a tuft.
+    "tufts_perM2": 84,
+    "blades": 9,
+    // Near the eye a blade curves over (three triangles) at a weed density of this or more; under it, on a phone, and further
+    // off, it's a single one.
+    "curvedFrom": 0.3,
+    // The square's side. Bigger is fewer draw calls and more blades drawn out of view.
+    "tile_m": 7,
+    // Drawn this share of the preset's weed distance, at most this far; at its thickest as far as thickShare of that, and
+    // thinning beyond (the blades left get wider).
+    "distanceShare": 1.0,
+    "distanceMax_m": 60,
+    "thickShare": 0.24,
+    // What grows on each kind of ground, by material id (none on the rest): the share of it covered, how tall as a multiple of
+    // the heights below, and how dry (0 lushColor, 1 strawColor). "(mown)" is the training ground's lane.
+    "grounds": {
+      "grass_field": { "cover": 1.0, "height": 1.0, "dry": 0.0 },
+      "grass_dry": { "cover": 0.85, "height": 1.1, "dry": 0.4 },
+      "leaf_litter": { "cover": 0.2, "height": 1.0, "dry": 0.1 },
+      "dirt": { "cover": 0.09, "height": 0.8, "dry": 0.4 },
+      "gravel": { "cover": 0.04, "height": 0.7, "dry": 0.4 },
+      "(mown)": { "cover": 1.0, "height": 0.4, "dry": 0.1 }
+    },
+    // Where it grows is planned at a point every so far.
+    "mapCell_m": 0.5,
+    // The shortest and tallest a tuft stands on ground of height 1, about how big its taller clumps are, and how many times as
+    // tall it is out past the bounds.
+    "heightMin_m": 0.08,
+    "heightMax_m": 0.22,
+    "clumpSize_m": 1.7,
+    "beyondHeight": 1.6,
+    "bladeWidth_m": 0.0095,
+    // Its colours, matched to the ground's photos (grass_field's and grass_dry's averages), and how dark a blade's root and how
+    // light its tip is against them.
+    "lushColor": "#5b7230",
+    "strawColor": "#77703f",
+    "rootShade": 0.42,
+    "tipLight": 1.65,
+    "windSway_m": 0.03
   },
 
   // Cracks in the asphalt and concrete, drawn along the network the weeds grow in ("weeds":
@@ -782,10 +890,10 @@
   // (kit/materials.jsonc ids) under the levels' lighting and tree lines. Looks only: ranges/phase1.jsonc
   // decides what paint hits. The nets, backstop and boards also stop you walking through them.
   "trainingGround": {
-    // The lane, its photo tinted a little greener than the scrub round it, and the gravel behind the
+    // The lane, its photo tinted a little paler than the field round it (it's mown), and the gravel behind the
     // firing line where you stand; the paint of the lines across the lane and of the firing line.
-    "field": "grass_dry",
-    "fieldTint": "#d9e3b6",
+    "field": "grass_field",
+    "fieldTint": "#f2ffe2",
     "firingPoint": "gravel",
     "lineColor": "#e6e2d4",
     "firingLineColor": "#e0b22c",
@@ -950,8 +1058,10 @@
   // standLeafRange_m (fading over the last standFade_m), so a big site's far woods cost little.
   // The rolling ground (M5.8): water in its stream beds (Thornwick Woods' brook), waterDepth_m over the bed's bottom and
   // waterInset_m in from the foot of each bank, so a strip of mud shows either side; dark (waterColor, sRGB), smooth
-  // (waterRoughness) and reflecting (waterSpecular). Looks only: paint and people go through it to the mud.
-  "terrainView": { "waterDepth_m": 0.1, "waterInset_m": 0.3, "waterColor": "#1d2018", "waterRoughness": 0.24, "waterSpecular": 0.22 },
+  // (waterRoughness) and glinting in the sun (waterSpecular), taking waterSkyColor the lower you look along it, its ripples
+  // waterRipple steep and sliding along at waterFlow_mps. Looks only: paint and people go through it to the mud.
+  "terrainView": { "waterDepth_m": 0.1, "waterInset_m": 0.3, "waterColor": "#2f3222", "waterRoughness": 0.12, "waterSpecular": 0.4,
+    "waterSkyColor": "#a9b7c2", "waterRipple": 0.6, "waterFlow_mps": 0.25 },
 
   // The buggies (M5.7). From the seat the view takes seatTilt of the body's lean and pitch; the head sways against the
   // pulls of driving (headLag_mpmps2 metres per m/s² of them, at most headLagMax_m, springing back at headLag_hz damped
@@ -987,8 +1097,31 @@
     "reach_m": 140,
     "lineClearance_m": 14,
     "height_m": [8, 16],
-    "leafColors": ["#4c5a2c", "#56622f", "#465327", "#6a6a32", "#7c6830"],
+    // The picture of four boughs the crowns are made of (tools/art/foliage.py: two of beech, two of oak), painted at load
+    // without it, and the tints it's multiplied by, a tree to a tint: sunlit greens, one going over.
+    "leafPicture": "res://art/textures/leaf_clumps.png",
+    "leafColors": ["#ffffff", "#f3ffe0", "#e2f2d8", "#fff6d2", "#ffe9b8"],
+    // The bark's photo and relief, the size of the piece of trunk in it, and its tint; barkColor is what stands in for it.
+    "barkAlbedo": "res://art/textures/tree_bark_albedo.jpg",
+    "barkNormal": "res://art/textures/tree_bark_normal.jpg",
+    "barkTile_m": 1.4,
+    "barkTint": "#ffffff",
     "barkColor": "#3f3a33",
+    // How much moss the trunks' shady sides grow (0 none, 1 all over them).
+    "moss": 0.45,
+    "mossColor": "#5a6430",
+    // On the presets with leafShadows: how many big boughs cast each crown's shadow, and the share of them left open, for the
+    // sun to come through in flecks.
+    "shadowCards": 7,
+    "dapple": 0.42,
+    // Leaves on the hedges (walls of the "hedge" material): sprigs per square metre, their size (least and most), how far out
+    // of the hedge they may stand (0.12 at the most: paint breaks on the hedge's own faces), how far off they're drawn, and
+    // their tints.
+    "hedge_perM2": 20,
+    "hedgeSprig_m": [0.2, 0.38],
+    "hedgeOut_m": 0.1,
+    "hedgeRange_m": 110,
+    "hedgeColors": ["#a9b892", "#98ab80", "#b9c39a"],
     "sway_m": 0.12
   },
 

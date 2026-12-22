@@ -1,13 +1,14 @@
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 
-// Weeds and dry grass (WeedField.cs): crossed cards cut from a four-variant atlas, tinted per tuft
-// (instance colour times the darker-at-the-base vertex colour), swaying in rolling gusts and shrinking
-// into the ground with distance. They're lit like the ground under them (normal straight up), so no
-// card ever shows a dark back face.
+// The plants standing in the grass (WeedField.cs): crossed cards cut from a picture of eight, tinted per plant (instance
+// colour times the darker-at-the-base vertex colour; the grasses among them by the turf's own colour where they stand),
+// swaying in rolling gusts and shrinking into the ground with distance. They're lit like the ground under them (normal
+// straight up), so no card ever shows a dark back face, with a little light coming through from behind.
+#include "res://shaders/ground_tone.gdshaderinc"
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float variants = 4.0;
+uniform vec2 cells = vec2(4.0, 2.0);
 // Tufts shrink between these distances from the camera (the graphics preset sets them).
 uniform float fade_start = 34.0;
 uniform float fade_end = 45.0;
@@ -24,7 +25,8 @@ uniform int pusher_count = 0;
 uniform float push_reach = 0.7;
 uniform float push_lean = 0.28;
 
-varying float v_variant;
+varying flat vec2 v_cell;
+varying vec3 v_tint;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -54,15 +56,22 @@ void vertex() {
 	offset.xz += shove * push_lean * bend;
 	offset.y *= 1.0 - 0.45 * flatten * bend;
 	VERTEX = root + offset * grow;
-	v_variant = floor(INSTANCE_CUSTOM.r + 0.5);
+	float cell = floor(INSTANCE_CUSTOM.r + 0.5);
+	v_cell = vec2(mod(cell, cells.x), floor(cell / cells.x));
+	v_tint = COLOR.rgb * mix(vec3(1.0), turf_tone(root.xz), INSTANCE_CUSTOM.g);
 }
 
 void fragment() {
-	vec4 tex = texture(atlas, vec2((v_variant + clamp(UV.x, 0.01, 0.99)) / variants, UV.y));
-	ALBEDO = tex.rgb * COLOR.rgb;
-	ALPHA = tex.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	ROUGHNESS = 0.92;
-	SPECULAR = 0.25;
+	vec2 uv = (v_cell + clamp(UV, vec2(0.012), vec2(0.988))) / cells;
+	vec4 tex = texture(atlas, uv);
+	ALBEDO = tex.rgb * v_tint;
+	// Fine blades fade out in the smaller mipmaps: cut looser the smaller the plant is drawn, so it stays as full.
+	vec2 texels = uv * vec2(textureSize(atlas, 0));
+	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels)))));
+	ALPHA = clamp(tex.a * (1.0 + 0.35 * lod), 0.0, 1.0);
+	ALPHA_SCISSOR_THRESHOLD = 0.42;
+	ROUGHNESS = 0.85;
+	SPECULAR = 0.2;
+	BACKLIGHT = ALBEDO * 0.3;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 }

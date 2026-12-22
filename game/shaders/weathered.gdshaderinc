@@ -464,7 +464,7 @@ void fragment() {
 			col *= pattern == GRASS ? turf_tone(world_pos.xz) : soil_tone(world_pos.xz);
 			if (pattern == GRASS) {
 				// Close by you look down between the blades standing on it (Turf), where it's in their shade.
-				col *= mix(0.7, 1.0, smoothstep(1.5, 13.0, length(VERTEX)));
+				col *= mix(0.8, 1.0, smoothstep(1.5, 13.0, length(VERTEX)));
 			}
 			if (pattern == ASPHALT) {
 				// Old tarmac goes grey in the sun, but for where it has been patched with new.

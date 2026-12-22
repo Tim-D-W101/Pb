@@ -11,14 +11,14 @@ namespace Pb.Game.World;
 /// </summary>
 public sealed class TuftPainter
 {
-    private static readonly Color GrassRoot = new(0.36f, 0.33f, 0.2f);
-    private static readonly Color GrassTip = new(0.86f, 0.8f, 0.56f);
+    private static readonly Color GrassRoot = new(0.22f, 0.27f, 0.12f);
+    private static readonly Color GrassTip = new(0.55f, 0.62f, 0.32f);
     private static readonly Color StalkRoot = new(0.55f, 0.48f, 0.3f);
     private static readonly Color StalkTip = new(0.78f, 0.68f, 0.45f);
     private static readonly Color HeadRoot = new(0.8f, 0.68f, 0.42f);
     private static readonly Color HeadTip = new(0.92f, 0.82f, 0.56f);
-    private static readonly Color LeafRoot = new(0.26f, 0.32f, 0.13f);
-    private static readonly Color LeafTip = new(0.5f, 0.56f, 0.27f);
+    private static readonly Color LeafRoot = new(0.2f, 0.29f, 0.12f);
+    private static readonly Color LeafTip = new(0.38f, 0.52f, 0.24f);
     private static readonly Color Blossom = new(0.93f, 0.88f, 0.62f);
     private static readonly Color StemRoot = new(0.38f, 0.31f, 0.2f);
     private static readonly Color StemTip = new(0.62f, 0.54f, 0.37f);
@@ -58,6 +58,7 @@ public sealed class TuftPainter
         _x0 = cellX + 3;
         _x1 = cellX + cellWidth - 3;
         float centre = cellX + cellWidth * 0.5f;
+        // The eight cells hold what the picture's do (tools/art/foliage.py), as near as four shapes can.
         switch (variant)
         {
             case 0:
@@ -66,8 +67,11 @@ public sealed class TuftPainter
             case 1:
                 SeedGrass(centre);
                 break;
-            case 2:
+            case 2 or 3 or 6 or 7:
                 Broadleaf(centre);
+                break;
+            case 4:
+                Fern(centre);
                 break;
             default:
                 WiryWeed(centre);
@@ -175,6 +179,32 @@ public sealed class TuftPainter
             float width = _rng.Range(14f, 22f);
             Stroke(root, Clamp(control), Clamp(tip), t => width * MathF.Pow(MathF.Sin(MathF.PI * MathF.Min(1f, t * 1.05f)), 0.75f) + 1f,
                 Shade(LeafRoot), Shade(LeafTip));
+        }
+    }
+
+    /// <summary>Fronds arching out from the middle, a leaflet each side every little way along, shorter towards the tip.</summary>
+    private void Fern(float centre)
+    {
+        for (int i = 0; i < 9; i++)
+        {
+            float angle = Mathf.Lerp(-1.25f, 1.25f, (i + _rng.NextFloat() * 0.6f) / 9f);
+            float length = _rng.Range(0.42f, 0.62f) * Tall;
+            var root = new Vector2(centre + angle * 4f, Ground);
+            Vector2 control = Clamp(root + Along(angle * 0.5f) * length * 0.7f);
+            Vector2 tip = Clamp(root + Along(angle) * length * 0.8f + new Vector2(0f, length * 0.12f));
+            Stroke(root, control, tip, t => Mathf.Lerp(1.8f, 0.8f, t), Shade(LeafRoot), Shade(LeafTip));
+            for (int k = 2; k < 15; k++)
+            {
+                float t = k / 15f;
+                Vector2 at = Bezier(root, control, tip, t);
+                Vector2 tangent = (2f * (1f - t) * (control - root) + 2f * t * (tip - control)).Normalized();
+                float reach = 15f * MathF.Sin(MathF.PI * MathF.Min(1f, t * 0.8f + 0.2f)) + 2f;
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    Vector2 end = Clamp(at + tangent.Rotated(side * 1.15f) * reach);
+                    Stroke(at, (at + end) * 0.5f, end, s => Mathf.Lerp(4f, 1f, s), Shade(LeafRoot), Shade(LeafTip));
+                }
+            }
         }
     }
 

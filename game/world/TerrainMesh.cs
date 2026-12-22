@@ -97,11 +97,13 @@ public static class TerrainMesh
     public static int Water(Node3D parent, Terrain t, Pb.Game.Core.TerrainViewDef def)
     {
         int strips = 0;
-        var material = new StandardMaterial3D
-        {
-            AlbedoColor = Pb.Game.Core.Conv.ParseColor(def.WaterColor, new Color(0.17f, 0.18f, 0.14f)),
-            Roughness = def.WaterRoughness, MetallicSpecular = def.WaterSpecular,
-        };
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
+        material.SetShaderParameter("water", Color.FromHtml(def.WaterColor));
+        material.SetShaderParameter("sky", Color.FromHtml(def.WaterSkyColor));
+        material.SetShaderParameter("roughness", def.WaterRoughness);
+        material.SetShaderParameter("specular", def.WaterSpecular);
+        material.SetShaderParameter("ripple", def.WaterRipple);
+        material.SetShaderParameter("flow", def.WaterFlow_mps);
         foreach (Terrain.StreamBed bed in t.Streams)
         {
             float half = MathF.Max(0.1f, bed.Width * 0.5f - def.WaterInset_m);
@@ -129,7 +131,9 @@ public static class TerrainMesh
                 // Across the line at the point: square to the way it runs there (both ways averaged at a bend).
                 Vector2 along = (points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]).Normalized();
                 var across = new Vector2(-along.Y, along.X);
-                Vector2 p = points[i] + across * (side * half);
+                // Wider here, narrower there, neither bank following the other.
+                float wander = 1f + 0.16f * MathF.Sin(i * 0.83f + side) + 0.1f * MathF.Sin(i * 2.1f + side * 2.3f);
+                Vector2 p = points[i] + across * (side * half * wander);
                 return new Vector3(p.X, t.HeightAt(points[i].X, points[i].Y) + def.WaterDepth_m, p.Y);
             }
 
@@ -137,9 +141,12 @@ public static class TerrainMesh
             {
                 Vector3 a0 = Edge(i - 1, -1f), a1 = Edge(i - 1, 1f), b0 = Edge(i, -1f), b1 = Edge(i, 1f);
                 // Both windings' worth of check: the strip's faces point up.
-                foreach (Vector3 v in Vector3.Up.Dot((b0 - a0).Cross(a1 - a0)) < 0f ? new[] { a0, b0, a1, a1, b0, b1 } : new[] { a0, a1, b0, a1, b1, b0 })
+                foreach ((Vector3 v, float side, int row) in Vector3.Up.Dot((b0 - a0).Cross(a1 - a0)) < 0f
+                    ? new[] { (a0, -1f, i - 1), (b0, -1f, i), (a1, 1f, i - 1), (a1, 1f, i - 1), (b0, -1f, i), (b1, 1f, i) }
+                    : new[] { (a0, -1f, i - 1), (a1, 1f, i - 1), (b0, -1f, i), (a1, 1f, i - 1), (b1, 1f, i), (b0, -1f, i) })
                 {
                     tool.SetNormal(Vector3.Up);
+                    tool.SetUV(new Vector2(side, row));
                     tool.AddVertex(v);
                 }
             }

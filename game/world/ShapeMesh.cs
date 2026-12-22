@@ -56,9 +56,11 @@ public sealed class ShapeMesh
     /// A solid of revolution about the +Y axis of <paramref name="rotation"/> through <paramref name="center"/>:
     /// <paramref name="profile"/> holds (radius, height) points, walked so the surface faces outwards
     /// (bottom to top for an outer wall). Normals are smooth around the axis and across the profile
-    /// unless a point repeats, which makes a crease.
+    /// unless a point repeats, which makes a crease. <paramref name="around"/> is how much of the material goes once round it
+    /// (UV metres), the same all the way up, so a photo runs on unbroken where it tapers (0: each length by its own girth).
     /// </summary>
-    public void Lathe(int material, Vector3 center, Basis rotation, IReadOnlyList<Vector2> profile, int segments, float arcStart = 0f, float arcEnd = Mathf.Tau)
+    public void Lathe(int material, Vector3 center, Basis rotation, IReadOnlyList<Vector2> profile, int segments, float arcStart = 0f, float arcEnd = Mathf.Tau,
+        float around = 0f)
     {
         int n = profile.Count;
         if (n < 2)
@@ -99,8 +101,8 @@ public sealed class ShapeMesh
                 Vector2 own = new Vector2(b.Y - a.Y, -(b.X - a.X)).Normalized();
                 Vector2 na = i > 0 && (a - profile[i - 1]).LengthSquared() < 1e-10f ? own : normals[i];
                 Vector2 nb = i + 1 < n - 1 && (profile[i + 2] - b).LengthSquared() < 1e-10f ? own : normals[i + 1];
-                float r = (a.X + b.X) * 0.5f;
-                float u0 = t0 * MathF.Max(r, 0.05f), u1 = t1 * MathF.Max(r, 0.05f);
+                float r = around > 0f ? around / Mathf.Tau : MathF.Max((a.X + b.X) * 0.5f, 0.05f);
+                float u0 = t0 * r, u1 = t1 * r;
                 LatheVertex lv00 = new(d0, a, na, new Vector2(u0, lengths[i]));
                 LatheVertex lv01 = new(d1, a, na, new Vector2(u1, lengths[i]));
                 LatheVertex lv10 = new(d0, b, nb, new Vector2(u0, lengths[i + 1]));

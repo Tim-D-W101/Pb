@@ -55,6 +55,9 @@ public partial class RangeBuilder : Node3D
     /// <summary>Grass and weeds outside the lane and along the foot of everything, so a graphics preset can thin them.</summary>
     public WeedField? Weeds { get; private set; }
 
+    /// <summary>The copses round about (a preset's leaf share thins them).</summary>
+    public Woods? Trees { get; private set; }
+
     public Node3D? TargetNode(int index) => index >= 0 && index < _targets.Count ? _targets[index] : null;
 
     public void Build(RangeLayout layout, IReadOnlyList<KitMaterial> kit, PresentationDef view)
@@ -76,7 +79,7 @@ public partial class RangeBuilder : Node3D
         var walls = new StaticBody3D { Name = "DressingBody" };
         AddChild(walls);
 
-        BuildGround(layout);
+        BuildGround(layout, view.GroundEdges);
         BuildLines(layout);
         BuildBoards(layout, shapes, walls);
         float backstopZ = -layout.Length - 1f;
@@ -98,7 +101,7 @@ public partial class RangeBuilder : Node3D
         }
 
         AddChild(Horizon.Build(new Vector3(0f, 0f, -layout.Length * 0.5f), LevelBuilder.StableHash(layout.Id), view.Horizon));
-        var woods = new Woods { Name = "Woods" };
+        Woods woods = Trees = new Woods { Name = "Woods" };
         AddChild(woods);
         // Clear of the lane, its nets and backstop, and the shelter behind the firing point.
         woods.Build(new Rect2(-layout.Width * 0.5f - 12f, -layout.Length - 25f, layout.Width + 24f, layout.Length + 45f), LevelBuilder.StableHash(layout.Id), view.Woods, _def.Scenery);
@@ -108,7 +111,7 @@ public partial class RangeBuilder : Node3D
         BuildOldPaint(layout, backstopZ);
         Weeds = new WeedField { Name = "Weeds", Wind = view.GroundWind };
         AddChild(Weeds);
-        Weeds.Build(new RangeGround(layout, _def, backstopZ, _feet, _covered), (uint)LevelBuilder.StableHash(layout.Id), view.Weeds);
+        Weeds.Build(new RangeGround(layout, _def, backstopZ, _feet, _covered), (uint)LevelBuilder.StableHash(layout.Id), view.Weeds, view.Turf);
     }
 
     public void UpdateTargets(double time)
@@ -120,25 +123,17 @@ public partial class RangeBuilder : Node3D
     }
 
     /// <summary>The lane's grass from the firing line to the backstop, gravel behind the line, and scrub all round.</summary>
-    private void BuildGround(RangeLayout layout)
+    private void BuildGround(RangeLayout layout, GroundEdgesDef edges)
     {
         float lane = layout.Width;
         float near = FiringLineZ + 0.06f, far = -layout.Length - 1.5f;
-        AddChild(new MeshInstance3D
-        {
-            Name = "Lane",
-            Mesh = LevelBuilder.GroundMesh(new Vector2(lane, near - far), new Vector3(0f, 0f, (near + far) * 0.5f)),
-            MaterialOverride = _materials.Recoloured(Kit(_def.Field, "field"), Color.FromHtml(_def.FieldTint)),
-        });
+        AddChild(GroundEdges.Rect("Lane", new Rect2(-lane * 0.5f, far, lane, near - far), 0f,
+            _materials.EdgeVariant(_materials.Recoloured(Kit(_def.Field, "field"), Color.FromHtml(_def.FieldTint)), 1), edges));
 
         RangeHutDef hut = _def.Hut;
         float back = MathF.Max(layout.BackMargin + 2f, hut.Position_m[1] + hut.Depth_m * 0.5f + 1.5f);
-        AddChild(new MeshInstance3D
-        {
-            Name = "FiringPoint",
-            Mesh = LevelBuilder.GroundMesh(new Vector2(lane + 4f, back - near), new Vector3(0f, 0f, (near + back) * 0.5f)),
-            MaterialOverride = _materials[Kit(_def.FiringPoint, "firingPoint")],
-        });
+        AddChild(GroundEdges.Rect("FiringPoint", new Rect2(-lane * 0.5f - 2f, near, lane + 4f, back - near), 0f,
+            _materials.EdgeVariant(Kit(_def.FiringPoint, "firingPoint"), 2), edges));
 
         AddChild(new MeshInstance3D
         {
@@ -786,6 +781,15 @@ public partial class RangeBuilder : Node3D
         }
 
         public bool KeepClear(float x, float z, float radius) => false;
+
+        /// <summary>What's under a roof here, turf keeps out of.</summary>
+        public IEnumerable<(Vector2 Centre, Vector2 Across, Vector2 Half)> LowThings(float tall)
+        {
+            foreach (Rect2 r in _covered)
+            {
+                yield return (r.GetCenter(), Vector2.Right, r.Size * 0.5f);
+            }
+        }
 
         /// <summary>Whether <paramref name="p"/> is inside a convex outline (either winding), grown by <paramref name="margin"/>.</summary>
         private static bool Inside(Vector2[] outline, Vector2 p, float margin)
