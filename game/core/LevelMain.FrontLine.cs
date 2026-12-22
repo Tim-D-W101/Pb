@@ -43,12 +43,12 @@ public partial class LevelMain
         _driver.AddListener(_frontHud);
     }
 
-    /// <summary>The HUD's lines step aside for a card over the screen or the pause menu.</summary>
+    /// <summary>The HUD's lines step aside for a card over the screen, the scoreboard or the pause menu.</summary>
     private void ShowFrontLineHud()
     {
         if (_frontHud is not null)
         {
-            _frontHud.Visible = _overlay is null && !_pause.Open && _match.Phase is MatchPhase.Countdown or MatchPhase.Live;
+            _frontHud.Visible = _overlay is null && !_scoreboard.Visible && !_pause.Open && _match.Phase is MatchPhase.Countdown or MatchPhase.Live;
         }
     }
 

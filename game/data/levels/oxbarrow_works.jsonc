@@ -256,8 +256,8 @@
         { "barrier_m": [[7.9, 33], [20.1, 33]], "depth_m": 5.5 }
       ],
       "props": [
-        // The north barrier: a container between the two that stand there already.
-        { "prop": "container_green", "position_m": [3.8, 0, -4] },
+        // The north barrier: a container between the two that stand there already (red: its shady side is the one its side sees).
+        { "prop": "container_red", "position_m": [3.8, 0, -4] },
         // The south one, in front of the main gate: a container with sandbags either side.
         { "prop": "container_blue", "position_m": [14, 0, 33] },
         { "prop": "sandbag_wall", "position_m": [8.85, 0, 33] },
