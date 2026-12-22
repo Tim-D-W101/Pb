@@ -22,7 +22,17 @@ public sealed class FrontLineRules
 
     public required float MatchTime { get; init; }
 
+    /// <summary>How long you're sent back for (s) ...</summary>
     public required float SendBack { get; init; }
+
+    /// <summary>... this much longer (s) ...</summary>
+    public required float SendBackGrow { get; init; }
+
+    /// <summary>... for every this long nobody has scored (s of play) ...</summary>
+    public required float SendBackGrowEvery { get; init; }
+
+    /// <summary>... but never longer than this (s).</summary>
+    public required float SendBackMost { get; init; }
 
     public required float Shield { get; init; }
 
@@ -132,6 +142,7 @@ public sealed class FrontLineState
     private readonly List<(int Player, byte Team, Vector3 At)> _starts = new();
     private int _countdownTicks;
     private int _countdownSaid;
+    private int _ticksSincePoint;
 
     internal FrontLineState(FrontLineRules rules, FrontLineSite site, int balls, ulong seed)
     {
@@ -267,12 +278,20 @@ public sealed class FrontLineState
     }
 
     /// <summary>
+    /// How long being hit now sends you back for (s): the longer nobody has scored, the longer, so two sides that keep each
+    /// other from getting through don't do so for ever.
+    /// </summary>
+    public float SendBackNow(float dt) =>
+        MathF.Min(Rules.SendBackMost, Rules.SendBack + Rules.SendBackGrow * MathF.Floor(_ticksSincePoint * dt / Rules.SendBackGrowEvery));
+
+    /// <summary>
     /// One live tick, after its balls have flown: whoever was hit is sent back; each side's hold on the other's start area
     /// runs or stops; whoever's time is up comes back in; and everyone behind their own barrier fills up. True when a side
     /// scored (both can, on the same tick).
     /// </summary>
     internal bool Update(SimWorld sim, MatchState match, int firstEvent)
     {
+        _ticksSincePoint++;
         int count = sim.Events.Count;
         for (int i = firstEvent; i < count; i++)
         {
@@ -321,6 +340,7 @@ public sealed class FrontLineState
     /// <summary>After a point: everyone (still in the match) back behind their barrier with a full load, and nobody holding anything.</summary>
     internal void Restart(SimWorld sim)
     {
+        _ticksSincePoint = 0;
         foreach (FrontLineSide side in _sides)
         {
             side.Holding = 0f;
@@ -343,7 +363,8 @@ public sealed class FrontLineState
         victim.TimesOut++;
         victim.RefillTime = 0f;
         victim.ShieldUntilTick = -1;
-        victim.BackInTick = victim.Left ? -1 : sim.Tick + Math.Max(1, (int)MathF.Round(Rules.SendBack / sim.Dt));
+        float outFor = SendBackNow(sim.Dt);
+        victim.BackInTick = victim.Left ? -1 : sim.Tick + Math.Max(1, (int)MathF.Round(outFor / sim.Dt));
         if (match.StatsFor(victim.Id) is { } stats)
         {
             stats.TimesOut++;
@@ -359,7 +380,7 @@ public sealed class FrontLineState
             sim.Events.Add(new SimEvent
             {
                 Type = SimEventType.SentBack, Tick = sim.Tick, PlayerId = by, TargetId = victim.Id, Team = victim.Team, ColliderId = -1,
-                Position = victim.Position, Value = Rules.SendBack,
+                Position = victim.Position, Value = outFor,
             });
         }
     }

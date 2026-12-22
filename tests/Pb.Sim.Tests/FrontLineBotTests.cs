@@ -32,6 +32,8 @@ public class FrontLineBotTests
     [InlineData("oxbarrow_works", "yard", 4, 2)]
     [InlineData("rail_yard", "wagons", 3, 2)]
     [InlineData("thornwick_woods", "farm", 2, 2)]
+    [InlineData("sports_ground", "whole", 4, 2)]
+    [InlineData("sports_ground", "crossfire", 5, 2)]
     public void Even_sides_of_bots_finish_a_match_with_points_scored(string level, string place, int size, int seeds)
     {
         int points = 0, sentBack = 0;

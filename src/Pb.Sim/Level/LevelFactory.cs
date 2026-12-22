@@ -731,6 +731,7 @@ public static class LevelFactory
                 DeadZone = lift(ends[0].AreaMiddle),
                 SpawnScale = place.SpawnScale,
                 Still = place.Still,
+                Layout = place.Layout,
             },
             Ends = ends,
             Props = props,

@@ -24,6 +24,13 @@ public sealed class FrontLineDef : IValidatable
     /// <summary>Hit, you're out of the fight this long, then back behind your own barrier with a full load.</summary>
     public float SendBack_s { get; set; }
 
+    /// <summary>... longer by this for every <see cref="SendBackGrowEvery_s"/> of play without a point, up to <see cref="SendBackMost_s"/>.</summary>
+    public float SendBackGrow_s { get; set; }
+
+    public float SendBackGrowEvery_s { get; set; }
+
+    public float SendBackMost_s { get; set; }
+
     /// <summary>Just back, balls don't count on you for this long, until you fire or cross your barrier.</summary>
     public float Shield_s { get; set; }
 
@@ -76,6 +83,9 @@ public sealed class FrontLineDef : IValidatable
         v.InRange(nameof(PointsToWin), PointsToWin, 1, 50);
         v.InRange(nameof(MatchTime_s), MatchTime_s, 10, 3600);
         v.InRange(nameof(SendBack_s), SendBack_s, 0.1, 60);
+        v.InRange(nameof(SendBackGrow_s), SendBackGrow_s, 0, 30);
+        v.InRange(nameof(SendBackGrowEvery_s), SendBackGrowEvery_s, 1, 3600);
+        v.InRange(nameof(SendBackMost_s), SendBackMost_s, SendBack_s, 60);
         v.InRange(nameof(Shield_s), Shield_s, 0, 30);
         v.InRange(nameof(Refill_s), Refill_s, 0.1, 30);
         v.InRange(nameof(Hold_s), Hold_s, 0.1, 60);

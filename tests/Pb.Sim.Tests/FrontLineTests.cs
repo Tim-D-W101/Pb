@@ -279,6 +279,35 @@ public class FrontLineTests
         Assert.Equal(-1, m.Match.StatsFor(2)!.OutTick);
     }
 
+    /// <summary>Two sides that keep each other from scoring are out for longer and longer, up to a most; a point starts it over.</summary>
+    [Fact]
+    public void The_longer_nobody_scores_the_longer_you_are_sent_back_till_a_point()
+    {
+        Match2v2 m = Start();
+        float dt = m.Sim.Dt;
+        Assert.Equal(Rules.SendBack, m.Front.SendBackNow(dt));
+        m.Step((int)(Rules.SendBackGrowEvery * Second) + 1);
+        float grown = Rules.SendBack + Rules.SendBackGrow;
+        Assert.Equal(grown, m.Front.SendBackNow(dt), 3);
+        PlayerState shooter = m.Player(0), victim = m.Player(2);
+        victim.Position = m.Front.SideOf(1).End.Middle + m.Front.SideOf(1).End.Forward * 6f;
+        List<SimEvent> events = m.Shoot(shooter, victim);
+        SimEvent sent = Assert.Single(events, e => e.Type == SimEventType.SentBack);
+        Assert.Equal(grown, sent.Value, 3);
+        SimEvent back = Assert.Single(m.Step((int)(grown * Second) + 2, () => victim.Alive), e => e.Type == SimEventType.PlayerBackIn);
+        Assert.Equal(grown, (back.Tick - sent.Tick) / (float)Second, 2);
+
+        // Never past the most, however long it goes on.
+        m.Step((int)(Rules.SendBackGrowEvery * (Rules.SendBackMost / Rules.SendBackGrow + 1f) * Second));
+        Assert.Equal(Rules.SendBackMost, m.Front.SendBackNow(dt), 3);
+
+        // A point, and it's the short one again.
+        Break(m);
+        m.Step((int)(Rules.Hold * Second) + 2, () => m.Match.Phase != MatchPhase.Live);
+        Assert.Equal(1, m.Front.Sides[0].Points);
+        Assert.Equal(Rules.SendBack, m.Front.SendBackNow(dt));
+    }
+
     [Fact]
     public void Just_back_in_balls_dont_count_on_you_until_the_shield_runs_out()
     {

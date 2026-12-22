@@ -128,6 +128,10 @@ public class FrontLineLevelTests
         Assert.Equal(area.Props.Count + site.Props.Count, level.Props.Count);
         Assert.Equal(area.Props.Count, round.Props.Count);
         Assert.Null(round.FrontLine);
+
+        // Everything a round there has stands there in a front line too: on a field, that place's own layout of bunkers.
+        Assert.Equal(round.FieldLayout?.Id, level.FieldLayout?.Id);
+        Assert.Equal(round.Props.Select(p => (p.Type.Id, p.Position, p.Yaw)), level.Props.Take(round.Props.Count).Select(p => (p.Type.Id, p.Position, p.Yaw)));
         foreach (FrontLineEnd end in site.Ends)
         {
             // Something to stand behind all along each line: at crouching height, from behind it, most of it stops a ball.
@@ -163,6 +167,7 @@ public class FrontLineLevelTests
     [Theory]
     [InlineData("\"defaultBalls\": 100", "\"defaultBalls\": 75", "defaultBalls")]
     [InlineData("\"pointsToWin\": 3", "\"pointsToWin\": 0", "pointsToWin")]
+    [InlineData("\"sendBackMost_s\": 10", "\"sendBackMost_s\": 2", "sendBackMost_s")]
     [InlineData("\"balls\": [50, 100, 200]", "\"balls\": [50, 100, 2000]", "balls")]
     public void Rules_that_make_no_sense_are_refused(string from, string to, string says)
     {

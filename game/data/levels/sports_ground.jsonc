@@ -261,6 +261,12 @@
       }
     ]
   },
+  // Front line (rules.jsonc "frontLine"): on either layout, from end to end. The barriers are the field's own, which each
+  // side starts behind in every game here; a start area is the barrier's width and reaches back nearly to the net.
+  "frontLine": [
+    { "place": "whole", "ends": [{ "barrier_m": [[-7.5, 22], [7.5, 22]], "depth_m": 5 }, { "barrier_m": [[-7.5, -22], [7.5, -22]], "depth_m": 5 }] },
+    { "place": "crossfire", "ends": [{ "barrier_m": [[-7.5, 22], [7.5, 22]], "depth_m": 5 }, { "barrier_m": [[-7.5, -22], [7.5, -22]], "depth_m": 5 }] }
+  ],
   // The places are the field's layouts, each played on the whole field. It's a small field, so a side starts closer
   // together, and the sides nearer to each other, than in the big areas (spawnScale).
   "places": [

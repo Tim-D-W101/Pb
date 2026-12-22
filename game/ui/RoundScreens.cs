@@ -225,8 +225,8 @@ public static class RoundScreens
         {
             $"Both sides start behind their own barrier. Get someone behind theirs and hold it for {Secs(r.Hold)} with none of them there for a point: " +
             $"first to {r.PointsToWin} wins.",
-            $"Hit, you're sent back: after {Secs(r.SendBack)} you're behind your own barrier with a full load, and paint can't touch you for {Secs(r.Shield)}, " +
-            $"till you fire or cross it.{(r.TeammateHitsCount ? "" : " A teammate's paint doesn't count.")}",
+            $"Hit, you're sent back: after {Secs(r.SendBack)}{(r.SendBackGrow > 0f ? " (longer the longer nobody scores)" : "")} you're behind your own barrier " +
+            $"with a full load, and paint can't touch you for {Secs(r.Shield)}, till you fire or cross it.{(r.TeammateHitsCount ? "" : " A teammate's paint doesn't count.")}",
             $"You have {front.Balls} paintballs, all in the loader, and no pods. Run low and you're filled up after {Secs(r.Refill)} back behind your barrier.",
         };
     }

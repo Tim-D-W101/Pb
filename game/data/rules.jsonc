@@ -86,6 +86,11 @@
     // shield_s after that balls don't count on you, or until you fire or cross your barrier. A teammate's ball doesn't send
     // you back unless teammateHitsCount.
     "sendBack_s": 3,
+    // The longer nobody scores, the longer you're out: sendBackGrow_s more for every sendBackGrowEvery_s of play since the
+    // last point (or the go), up to sendBackMost_s. A point puts it back to sendBack_s.
+    "sendBackGrow_s": 1,
+    "sendBackGrowEvery_s": 30,
+    "sendBackMost_s": 10,
     "shield_s": 3,
     "teammateHitsCount": false,
     // Behind your own barrier with less than a full load you're filled up again after refill_s there without firing. At
