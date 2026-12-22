@@ -86,9 +86,9 @@ public partial class Scoreboard : PanelContainer
             child.QueueFree();
         }
 
-        // A front line counts points for a side, and for each player the trips back too.
+        // A front line counts points for a side, and for each player the trips back too (a phone's column takes one short word).
         Pb.Sim.Match.FrontLineState? front = _sim.Match?.FrontLine;
-        _rows.AddChild(Row("", front is null ? "Put out" : "Sent back", "Hits", front is null ? "" : "Trips back", "Ping", UiKit.Dim, header: true));
+        _rows.AddChild(Row("", "Put out", "Hits", front is null ? "" : _phone ? "Trips" : "Trips back", "Ping", UiKit.Dim, header: true));
         IEnumerable<IGrouping<int, PlayerState>> sides = _mode == MatchModeKind.FreeForAll
             ? new[] { _sim.Players.GroupBy(_ => 0).First() }
             : _sim.Players.GroupBy(p => (int)p.Team).OrderBy(g => g.Key);

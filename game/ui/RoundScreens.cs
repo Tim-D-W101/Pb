@@ -401,7 +401,7 @@ public static class RoundScreens
             rows.Add(("Points", $"{front.Points} : {front.TheirPoints}"));
             rows.Add(("Sides' hits", $"{front.Hits} : {front.TheirHits}"));
             rows.Add(("You sent back", you.Eliminations.ToString()));
-            rows.Add(("Times you were", you.TimesOut.ToString()));
+            rows.Add(("Your trips back", you.TimesOut.ToString()));
         }
         else
         {

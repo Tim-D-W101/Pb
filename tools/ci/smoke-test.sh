@@ -81,7 +81,8 @@
 #          wider than that centred safe area. The elimination line and the objective's line must clear the notch too.
 #          The scoreboard is held up (--show-scoreboard)
 #          and must sit in that same centred safe area; the put-out's other line and the subtitles stay off it (the
-#          card is translucent). The short phone runs a 5 v 5, the tallest board
+#          card is translucent). The short phone runs a 5 v 5, the tallest board, and the wide one a front line's (Phase 8), the
+#          widest: there the summary comes once the other side has left, since a hit doesn't end the round for you
 #   art    (game/tools/ArtImport.cs): the art import's texture steps on a generated picture
 #   tools/ci/smoke-test.sh path/to/godot [range-ticks] [level-ticks]
 set -uo pipefail
@@ -184,6 +185,7 @@ run cards-wide res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --scree
 run cards-short res://scenes/Level.tscn -- --round-tour --touch --dpi=300 --screen=1600x720 --no-art --mode=teams --size=5 --objective=hold --show-scoreboard
 # The two that used to quit at the duel's report, before the summary: a free-for-all in the cold store (the
 # flyby and the mask shot hit a wall) and a 5 v 5 hold on the short phone in the hospital (nobody out in the open).
+run cards-frontline res://scenes/Level.tscn -- --round-tour --touch --dpi=400 --screen=2400x1080 --safe-area=110,0,110,50 --no-art --mode=frontline --size=5 --show-scoreboard
 run cards-ffa res://scenes/Level.tscn -- --round-tour --no-art --mode=ffa --size=4 --level=cold_store
 run cards-hospital res://scenes/Level.tscn -- --round-tour --touch --no-art --dpi=300 --screen=1600x720 --mode=teams --size=5 --objective=hold --level=hospital_wing
 run art res://tools/ArtImport.tscn -- --selftest
