@@ -63,7 +63,14 @@ public sealed class MaterialLibrary
             return edge;
         }
 
-        Material plain = this[index];
+        edge = EdgeVariant(this[index], order);
+        _edges[(index, order)] = edge;
+        return edge;
+    }
+
+    /// <summary>The same for a material of the kit's in another colour (<see cref="Recoloured"/>), made each time it's asked for.</summary>
+    public Material EdgeVariant(Material plain, int order)
+    {
         if (plain is ShaderMaterial shaded)
         {
             _edgeShader ??= GD.Load<Shader>("res://shaders/weathered_edge.gdshader");
@@ -75,15 +82,10 @@ public sealed class MaterialLibrary
             }
 
             variant.SetShaderParameter("edge_nudge", 0.00008f * order);
-            edge = variant;
-        }
-        else
-        {
-            edge = plain;
+            return variant;
         }
 
-        _edges[(index, order)] = edge;
-        return edge;
+        return plain;
     }
 
     /// <summary>The index of the kit material with this id, or −1.</summary>

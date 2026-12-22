@@ -101,6 +101,9 @@ public sealed class PresentationDef : IValidatable
 
     public WeedsDef Weeds { get; set; } = new();
 
+    /// <summary>The blades of grass underfoot.</summary>
+    public TurfDef Turf { get; set; } = new();
+
     public CracksDef Cracks { get; set; } = new();
 
     public DampDef Damp { get; set; } = new();
@@ -156,6 +159,9 @@ public sealed class PresentationDef : IValidatable
 
     /// <summary>What's drawn of the rolling ground beyond its own surfaces (M5.8): the water in its stream beds.</summary>
     public TerrainViewDef TerrainView { get; set; } = new();
+
+    /// <summary>How patches of ground and tracks run into what's round them.</summary>
+    public GroundEdgesDef GroundEdges { get; set; } = new();
 
     public YardFittingsDef YardFittings { get; set; } = new();
 
@@ -249,6 +255,7 @@ public sealed class PresentationDef : IValidatable
 
         Horizon.Validate(v.Scope(nameof(Horizon)));
         Weeds.Validate(v.Scope(nameof(Weeds)));
+        Turf.Validate(v.Scope(nameof(Turf)), Weeds.Tallest_m);
         Cracks.Validate(v.Scope(nameof(Cracks)));
         Damp.Validate(v.Scope(nameof(Damp)));
         Graffiti.Validate(v.Scope(nameof(Graffiti)));
@@ -277,6 +284,7 @@ public sealed class PresentationDef : IValidatable
         Woods.Validate(v.Scope(nameof(Woods)));
         VehicleView.Validate(v.Scope(nameof(VehicleView)));
         TerrainView.Validate(v.Scope(nameof(TerrainView)));
+        GroundEdges.Validate(v.Scope(nameof(GroundEdges)));
         YardFittings.Validate(v.Scope(nameof(YardFittings)));
         PlaceBoundary.Validate(v.Scope(nameof(PlaceBoundary)));
         WallHangings.Validate(v.Scope(nameof(WallHangings)));
@@ -2109,6 +2117,14 @@ public sealed class GraphicsPresetDef : IValidatable
     [Optional]
     public float ViewScale { get; set; } = 1f;
 
+    /// <summary>The share of the trees' and hedges' leafy boughs drawn (the ones left are drawn bigger).</summary>
+    [Optional]
+    public float LeafDensity { get; set; } = 1f;
+
+    /// <summary>Whether the crowns of a level's own trees cast dappled shadows (their trunks and branches always do).</summary>
+    [Optional]
+    public bool LeafShadows { get; set; }
+
     /// <summary>
     /// How small a mesh's detail may get on the screen before a simpler version of it is drawn (Godot's mesh LOD
     /// threshold, in pixels): higher drops detail nearer.
@@ -2146,22 +2162,38 @@ public sealed class GraphicsPresetDef : IValidatable
         v.InRange(nameof(Anisotropy), Anisotropy, 0, 4);
         v.InRange(nameof(CloudSteps), CloudSteps, 0, 64);
         v.InRange(nameof(ViewScale), ViewScale, 0.2, 2);
+        v.InRange(nameof(LeafDensity), LeafDensity, 0.1, 1);
         v.InRange(nameof(LodThreshold_px), LodThreshold_px, 0, 32);
     }
 }
 
 /// <summary>
-/// Weeds and dry grass wherever rain falls (nothing overhead): on scrubland and dirt, in cracks in the
-/// asphalt, along the foot of walls and around props. Placement is seeded by the level id, so it's the
-/// same every run. Presentation only: paint and players pass through weeds.
+/// The plants standing on open ground (nothing overhead): meadow grass, flowers, ferns, nettles and the rest, each a card cut
+/// from a picture of eight; in cracks in the asphalt, along the foot of walls and around props too. Placement is seeded by the
+/// level id, so it's the same every run. Presentation only: paint and players pass through them, and so does the sim's sight,
+/// so none stands taller than <see cref="Tallest_m"/> where people play. The turf under them is <see cref="TurfDef"/>'s.
 /// </summary>
 public sealed class WeedsDef : IValidatable
 {
-    /// <summary>Tufts per square metre by ground material id. Materials not listed grow none.</summary>
+    /// <summary>The mixes that aren't a ground material's: what grows in cracks, along edges, and on ground without a mix of its own.</summary>
+    public const string CrackMix = "cracks", EdgeMix = "edges", OtherMix = "other";
+
+    /// <summary>The picture of the plants, four cells across and two down.</summary>
+    public string Picture { get; set; } = "";
+
+    /// <summary>Plants per square metre by ground material id. Materials not listed grow none.</summary>
     public Dictionary<string, float> Density_perM2 { get; set; } = new();
 
-    /// <summary>Grassland: grasses outnumber weeds here.</summary>
-    public string[] GrassMaterials { get; set; } = System.Array.Empty<string>();
+    /// <summary>The plants by name.</summary>
+    public Dictionary<string, WeedPlantDef> Plants { get; set; } = new();
+
+    /// <summary>What share of each plant grows on each ground material, and in cracks, along edges, and on any other ground.</summary>
+    public Dictionary<string, Dictionary<string, float>> Mix { get; set; } = new();
+
+    /// <summary>Plants of a kind drift together: how much where one stands decides what it is (0 not at all, 1 altogether), and how big the drifts are.</summary>
+    public float Drift { get; set; }
+
+    public float DriftSize_m { get; set; }
 
     /// <summary>On these materials weeds only grow in cracks.</summary>
     public string[] CrackMaterials { get; set; } = System.Array.Empty<string>();
@@ -2171,7 +2203,10 @@ public sealed class WeedsDef : IValidatable
 
     public float CrackWidth_m { get; set; }
 
-    /// <summary>Tufts per metre along the foot of walls, columns and props on open ground, within this reach of them.</summary>
+    /// <summary>How tall plants in cracks stand, as a share of their usual height.</summary>
+    public float CrackHeight { get; set; }
+
+    /// <summary>Plants per metre along the foot of walls, columns and props on open ground, within this reach of them.</summary>
     public float EdgeDensity_perM { get; set; }
 
     public float EdgeReach_m { get; set; }
@@ -2181,15 +2216,18 @@ public sealed class WeedsDef : IValidatable
 
     public float Bare { get; set; }
 
-    public float HeightMin_m { get; set; }
+    /// <summary>No plant (nor the turf) stands taller than this inside a place: the sim sees through them, so they must never hide anybody.</summary>
+    public float Tallest_m { get; set; }
 
-    public float HeightMax_m { get; set; }
+    /// <summary>How many times as tall they stand out past a place's bounds, where nobody can go.</summary>
+    public float BeyondHeight { get; set; }
 
-    /// <summary>A tuft's width as a multiple of its height.</summary>
-    public float Width { get; set; }
-
-    /// <summary>Tufts are tinted with one of these, from straw to olive.</summary>
+    /// <summary>Plants are tinted with one of these; the grasses on dry ground with one of the dry ones.</summary>
     public string[] Colors { get; set; } = System.Array.Empty<string>();
+
+    public string[] DryMaterials { get; set; } = System.Array.Empty<string>();
+
+    public string[] DryColors { get; set; } = System.Array.Empty<string>();
 
     /// <summary>How far tips sway, how fast, and the size of the gusts that roll across.</summary>
     public float WindSway_m { get; set; }
@@ -2198,10 +2236,10 @@ public sealed class WeedsDef : IValidatable
 
     public float GustSize_m { get; set; }
 
-    /// <summary>No tufts this close to a pickup, so grass never hides a pod.</summary>
+    /// <summary>No plants this close to a pickup, so grass never hides a pod.</summary>
     public float PickupClearance_m { get; set; }
 
-    /// <summary>Tufts are grouped in squares this big so whole groups can be culled.</summary>
+    /// <summary>Plants are grouped in squares this big so whole groups can be culled.</summary>
     public float ChunkSize_m { get; set; }
 
     /// <summary>People push the weeds aside: within this reach of someone's feet, leaning this far at the tip, and springing back over this long after they've gone.</summary>
@@ -2221,15 +2259,48 @@ public sealed class WeedsDef : IValidatable
             }
         }
 
+        v.InRange(nameof(Tallest_m), Tallest_m, 0.05, 0.35);
+        foreach ((string name, WeedPlantDef plant) in Plants)
+        {
+            plant.Validate(v.Scope($"{nameof(Plants)}.{name}"), Tallest_m);
+        }
+
+        foreach ((string site, Dictionary<string, float> shares) in Mix)
+        {
+            float all = 0f;
+            foreach ((string plant, float share) in shares)
+            {
+                all += share;
+                if (share < 0f || !Plants.ContainsKey(plant))
+                {
+                    v.Error(nameof(Mix), $"'{site}': '{plant}' isn't one of the plants, or its share is below 0");
+                }
+            }
+
+            if (all <= 0f)
+            {
+                v.Error(nameof(Mix), $"'{site}' has nothing in it");
+            }
+        }
+
+        foreach (string site in new[] { CrackMix, EdgeMix, OtherMix })
+        {
+            if (!Mix.ContainsKey(site))
+            {
+                v.Error(nameof(Mix), $"needs a mix for '{site}'");
+            }
+        }
+
+        v.InRange(nameof(Drift), Drift, 0, 1);
+        v.InRange(nameof(DriftSize_m), DriftSize_m, 0.5, 100);
         v.InRange(nameof(CrackSpacing_m), CrackSpacing_m, 0.5, 50);
         v.InRange(nameof(CrackWidth_m), CrackWidth_m, 0.01, CrackSpacing_m);
+        v.InRange(nameof(CrackHeight), CrackHeight, 0.1, 1);
         v.InRange(nameof(EdgeDensity_perM), EdgeDensity_perM, 0, 20);
         v.InRange(nameof(EdgeReach_m), EdgeReach_m, 0.05, 2);
         v.InRange(nameof(ClumpSize_m), ClumpSize_m, 0.5, 100);
         v.InRange(nameof(Bare), Bare, 0, 0.95);
-        v.InRange(nameof(HeightMin_m), HeightMin_m, 0.02, 2);
-        v.InRange(nameof(HeightMax_m), HeightMax_m, HeightMin_m, 2);
-        v.InRange(nameof(Width), Width, 0.2, 4);
+        v.InRange(nameof(BeyondHeight), BeyondHeight, 1, 5);
         v.InRange(nameof(WindSway_m), WindSway_m, 0, 0.5);
         v.InRange(nameof(WindSpeed), WindSpeed, 0, 10);
         v.InRange(nameof(GustSize_m), GustSize_m, 1, 200);
@@ -2238,19 +2309,138 @@ public sealed class WeedsDef : IValidatable
         v.InRange(nameof(PushLinger_s), PushLinger_s, 0.05, 10);
         v.InRange(nameof(PickupClearance_m), PickupClearance_m, 0, 5);
         v.InRange(nameof(ChunkSize_m), ChunkSize_m, 4, 64);
-        if (Colors.Length == 0)
+        foreach ((string name, string[] colors) in new[] { (nameof(Colors), Colors), (nameof(DryColors), DryColors) })
         {
-            v.Error(nameof(Colors), "needs at least one colour");
-        }
-
-        foreach (string c in Colors)
-        {
-            if (!Godot.Color.HtmlIsValid(c))
+            if (colors.Length == 0)
             {
-                v.Error(nameof(Colors), $"'{c}' is not a valid colour");
+                v.Error(name, "needs at least one colour");
+            }
+
+            foreach (string c in colors)
+            {
+                TrainingGroundDef.Colour(v, name, c);
             }
         }
     }
+}
+
+/// <summary>One of the plants in <see cref="WeedsDef"/>'s picture.</summary>
+public sealed class WeedPlantDef
+{
+    /// <summary>Its cell in the picture (0 to 7, across then down).</summary>
+    public int Cell { get; set; }
+
+    /// <summary>How tall its card stands, least and most (m; the plant fills most of it), and how wide it is as a multiple of that.</summary>
+    public float[] Height_m { get; set; } = System.Array.Empty<float>();
+
+    public float Width { get; set; }
+
+    /// <summary>How far it takes the colour of the turf where it stands (1 a grass, 0 a flower or a fern in its own colours).</summary>
+    public float Turf { get; set; }
+
+    public void Validate(Validator v, float tallest)
+    {
+        v.InRange(nameof(Cell), Cell, 0, 7);
+        FlockDef.Pair(v, nameof(Height_m), Height_m, 0.02f, tallest);
+        v.InRange(nameof(Width), Width, 0.2, 4);
+        v.InRange(nameof(Turf), Turf, 0, 1);
+    }
+}
+
+/// <summary>
+/// The blades of grass underfoot (game/world/Turf.cs): how thick, tall and dry they are by ground material, and how they look.
+/// How many are drawn and how far off comes from the graphics preset ("weedDensity", "weedDistance_m").
+/// </summary>
+public sealed class TurfDef
+{
+    /// <summary>Tufts per square metre near the eye at a weed density of 1, and blades to a tuft.</summary>
+    public float Tufts_perM2 { get; set; }
+
+    public int Blades { get; set; }
+
+    /// <summary>The weed density from which a blade near the eye curves over (three triangles, not one).</summary>
+    public float CurvedFrom { get; set; }
+
+    /// <summary>The square of tufts laid out over and over (m on a side).</summary>
+    public float Tile_m { get; set; }
+
+    /// <summary>How far it's drawn as a share of the preset's weed distance, at most how far, and the share of that where it's at its thickest.</summary>
+    public float DistanceShare { get; set; }
+
+    public float DistanceMax_m { get; set; }
+
+    public float ThickShare { get; set; }
+
+    /// <summary>How the ground's kinds grow it, by material id (none on the rest).</summary>
+    public Dictionary<string, TurfGroundDef> Grounds { get; set; } = new();
+
+    /// <summary>The plan of it is a point every so far.</summary>
+    public float MapCell_m { get; set; }
+
+    /// <summary>The shortest and tallest a tuft stands on ground of height 1, the size of its taller clumps, and how many times as tall it is past the bounds.</summary>
+    public float HeightMin_m { get; set; }
+
+    public float HeightMax_m { get; set; }
+
+    public float ClumpSize_m { get; set; }
+
+    public float BeyondHeight { get; set; }
+
+    public float BladeWidth_m { get; set; }
+
+    /// <summary>Its colour where it's lush and where it's dry (as the ground's photos are), and how dark a blade's root and how light its tip is against that.</summary>
+    public string LushColor { get; set; } = "";
+
+    public string StrawColor { get; set; } = "";
+
+    public float RootShade { get; set; }
+
+    public float TipLight { get; set; }
+
+    public float WindSway_m { get; set; }
+
+    public void Validate(Validator v, float tallest)
+    {
+        v.InRange(nameof(Tufts_perM2), Tufts_perM2, 1, 200);
+        v.InRange(nameof(Blades), Blades, 1, 20);
+        v.InRange(nameof(CurvedFrom), CurvedFrom, 0, 2);
+        v.InRange(nameof(Tile_m), Tile_m, 2, 32);
+        v.InRange(nameof(DistanceShare), DistanceShare, 0.1, 4);
+        v.InRange(nameof(DistanceMax_m), DistanceMax_m, 5, 200);
+        v.InRange(nameof(ThickShare), ThickShare, 0.05, 1);
+        v.InRange(nameof(MapCell_m), MapCell_m, 0.1, 4);
+        v.InRange(nameof(HeightMin_m), HeightMin_m, 0.01, tallest);
+        v.InRange(nameof(HeightMax_m), HeightMax_m, HeightMin_m, tallest);
+        v.InRange(nameof(ClumpSize_m), ClumpSize_m, 0.1, 50);
+        v.InRange(nameof(BeyondHeight), BeyondHeight, 1, 5);
+        v.InRange(nameof(BladeWidth_m), BladeWidth_m, 0.001, 0.05);
+        v.InRange(nameof(RootShade), RootShade, 0, 2);
+        v.InRange(nameof(TipLight), TipLight, 0, 3);
+        v.InRange(nameof(WindSway_m), WindSway_m, 0, 0.5);
+        TrainingGroundDef.Colour(v, nameof(LushColor), LushColor);
+        TrainingGroundDef.Colour(v, nameof(StrawColor), StrawColor);
+        foreach ((string material, TurfGroundDef ground) in Grounds)
+        {
+            Validator scope = v.Scope($"{nameof(Grounds)}.{material}");
+            scope.InRange(nameof(TurfGroundDef.Cover), ground.Cover, 0, 1);
+            // The sim sees through it: never tall enough to hide anybody.
+            scope.InRange(nameof(TurfGroundDef.Height), ground.Height, 0, System.Math.Min(2, tallest / System.Math.Max(HeightMax_m, 0.01f)));
+            scope.InRange(nameof(TurfGroundDef.Dry), ground.Dry, 0, 1);
+        }
+    }
+}
+
+/// <summary>How turf grows on one kind of ground.</summary>
+public sealed class TurfGroundDef
+{
+    /// <summary>The share of the ground it covers.</summary>
+    public float Cover { get; set; }
+
+    /// <summary>How tall it stands, as a multiple of <see cref="TurfDef"/>'s heights.</summary>
+    public float Height { get; set; }
+
+    /// <summary>How dry it is: 0 the lush colour, 1 the straw.</summary>
+    public float Dry { get; set; }
 }
 
 /// <summary>
@@ -3491,6 +3681,14 @@ public sealed class HorizonDef : IValidatable
 
     public HorizonRingDef[] Rings { get; set; } = System.Array.Empty<HorizonRingDef>();
 
+    /// <summary>The picture of a wood's edge the rings are made of (silhouettes in <see cref="Color"/> without it).</summary>
+    [Optional]
+    public string? Picture { get; set; }
+
+    /// <summary>The country rising round the place.</summary>
+    [Optional]
+    public HillsDef? Hills { get; set; }
+
     /// <summary>Buildings far off among the trees, and their colour (looks only).</summary>
     [Optional]
     public LandmarkDef[]? Landmarks { get; set; }
@@ -3520,9 +3718,107 @@ public sealed class HorizonDef : IValidatable
         }
 
         Smoke?.Validate(v.Scope(nameof(Smoke)));
+        Hills?.Validate(v.Scope(nameof(Hills)));
         if (LandmarkColor is not null && !Godot.Color.HtmlIsValid(LandmarkColor))
         {
             v.Error(nameof(LandmarkColor), $"'{LandmarkColor}' is not a valid colour");
+        }
+    }
+}
+
+/// <summary>
+/// The country round a place on the horizon, fields and woods rising into low hills: from and to these distances from the
+/// place's middle, as high as this (least and most) at the far edge, the hills and the fields about these sizes across, the
+/// fields' three colours (two greens and a straw), and the share of it wooded and the woods' colour.
+/// </summary>
+public sealed class HillsDef : IValidatable
+{
+    public float From_m { get; set; }
+
+    public float To_m { get; set; }
+
+    public float[] Height_m { get; set; } = System.Array.Empty<float>();
+
+    public float Size_m { get; set; }
+
+    public float Fields_m { get; set; }
+
+    public string[] FieldColors { get; set; } = System.Array.Empty<string>();
+
+    public float Woods { get; set; }
+
+    public string WoodColor { get; set; } = "";
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(From_m), From_m, 100, 5000);
+        v.InRange(nameof(To_m), To_m, From_m + 50, 5000);
+        FlockDef.Pair(v, nameof(Height_m), Height_m, 0f, 400f);
+        v.InRange(nameof(Size_m), Size_m, 1, 2000);
+        v.InRange(nameof(Fields_m), Fields_m, 10, 1000);
+        v.InRange(nameof(Woods), Woods, 0, 1);
+        if (FieldColors.Length != 3)
+        {
+            v.Error(nameof(FieldColors), "takes three colours");
+        }
+
+        foreach (string c in FieldColors)
+        {
+            TrainingGroundDef.Colour(v, nameof(FieldColors), c);
+        }
+
+        TrainingGroundDef.Colour(v, nameof(WoodColor), WoodColor);
+    }
+}
+
+/// <summary>
+/// How the ground's patches and tracks run into the ground round them (game/world/GroundEdges.cs), instead of stopping at a
+/// ruled line.
+/// </summary>
+public sealed class GroundEdgesDef : IValidatable
+{
+    /// <summary>The materials with ragged edges, by id; patches of any other keep straight ones.</summary>
+    public string[] Ragged { get; set; } = System.Array.Empty<string>();
+
+    /// <summary>A patch starts thinning this far inside its edge, and is gone this far outside.</summary>
+    public float Inset_m { get; set; }
+
+    public float Outset_m { get; set; }
+
+    /// <summary>The same for a track's verges.</summary>
+    public float RoadInset_m { get; set; }
+
+    public float RoadOutset_m { get; set; }
+
+    /// <summary>How solid a track is between its ruts, by its material's id (1 as solid as in them; whole for one not listed).</summary>
+    public Dictionary<string, float> RoadMiddle { get; set; } = new();
+
+    /// <summary>How far each rut is from a track's middle, how wide, and how dark against the rest of it.</summary>
+    public float Rut_m { get; set; }
+
+    public float RutWidth_m { get; set; }
+
+    public float RutShade { get; set; }
+
+    /// <summary>How far over the ground a track is drawn.</summary>
+    public float Lift_m { get; set; }
+
+    public void Validate(Validator v)
+    {
+        v.InRange(nameof(Inset_m), Inset_m, 0, 5);
+        v.InRange(nameof(Outset_m), Outset_m, 0, 5);
+        v.InRange(nameof(RoadInset_m), RoadInset_m, 0, 2);
+        v.InRange(nameof(RoadOutset_m), RoadOutset_m, 0, 2);
+        v.InRange(nameof(Rut_m), Rut_m, 0.2, 3);
+        v.InRange(nameof(RutWidth_m), RutWidth_m, 0.05, 2);
+        v.InRange(nameof(RutShade), RutShade, 0, 1);
+        v.InRange(nameof(Lift_m), Lift_m, 0, 0.05);
+        foreach ((string material, float middle) in RoadMiddle)
+        {
+            if (middle < 0f || middle > 1f)
+            {
+                v.Error(nameof(RoadMiddle), $"'{material}': {middle} is outside 0–1");
+            }
         }
     }
 }
@@ -5279,7 +5575,40 @@ public sealed class WoodsDef : IValidatable
 
     public string[] LeafColors { get; set; } = System.Array.Empty<string>();
 
+    /// <summary>The picture of four boughs the leaves are cut from (one is painted at load without it).</summary>
+    public string LeafPicture { get; set; } = "";
+
+    /// <summary>The bark's photo and its relief, how big a piece of trunk it shows, and a tint; a plain colour without it.</summary>
+    public string BarkAlbedo { get; set; } = "";
+
+    public string BarkNormal { get; set; } = "";
+
+    public float BarkTile_m { get; set; }
+
+    public string BarkTint { get; set; } = "";
+
     public string BarkColor { get; set; } = "";
+
+    /// <summary>How much moss grows on the trunks' shady sides (0 none, 1 all over them), and its colour.</summary>
+    public float Moss { get; set; }
+
+    public string MossColor { get; set; } = "";
+
+    /// <summary>The crowns' shadows: cards to a tree, and the share of each left open for the sun to come through.</summary>
+    public int ShadowCards { get; set; }
+
+    public float Dapple { get; set; }
+
+    /// <summary>Leaves on the hedges: sprigs per square metre, their size, how far out of the hedge they may stand, how far off they're drawn, and their tints.</summary>
+    public float Hedge_perM2 { get; set; }
+
+    public float[] HedgeSprig_m { get; set; } = System.Array.Empty<float>();
+
+    public float HedgeOut_m { get; set; }
+
+    public float HedgeRange_m { get; set; }
+
+    public string[] HedgeColors { get; set; } = System.Array.Empty<string>();
 
     public float Sway_m { get; set; }
 
@@ -5319,6 +5648,27 @@ public sealed class WoodsDef : IValidatable
         }
 
         TrainingGroundDef.Colour(v, nameof(BarkColor), BarkColor);
+        TrainingGroundDef.Colour(v, nameof(BarkTint), BarkTint);
+        TrainingGroundDef.Colour(v, nameof(MossColor), MossColor);
+        v.InRange(nameof(BarkTile_m), BarkTile_m, 0.1, 10);
+        v.InRange(nameof(Moss), Moss, 0, 1);
+        v.InRange(nameof(ShadowCards), ShadowCards, 0, 40);
+        v.InRange(nameof(Dapple), Dapple, 0, 0.9);
+        v.InRange(nameof(Hedge_perM2), Hedge_perM2, 0, 20);
+        FlockDef.Pair(v, nameof(HedgeSprig_m), HedgeSprig_m, 0.05f, 3f);
+        // Paint breaks on the hedge's own faces: its leaves mustn't stand far out of them.
+        v.InRange(nameof(HedgeOut_m), HedgeOut_m, 0, 0.12);
+        v.InRange(nameof(HedgeRange_m), HedgeRange_m, 10, 1000);
+        if (HedgeColors.Length == 0)
+        {
+            v.Error(nameof(HedgeColors), "needs at least one colour");
+        }
+
+        foreach (string c in HedgeColors)
+        {
+            TrainingGroundDef.Colour(v, nameof(HedgeColors), c);
+        }
+
         v.InRange(nameof(Sway_m), Sway_m, 0, 2);
     }
 }
@@ -6080,12 +6430,21 @@ public sealed class TerrainViewDef : IValidatable
 
     public float WaterSpecular { get; set; } = 0.6f;
 
+    /// <summary>What it takes from the sky looking along it (sRGB), how steep its ripples are, and how fast it slides along (m/s).</summary>
+    public string WaterSkyColor { get; set; } = "#a9b7c2";
+
+    public float WaterRipple { get; set; } = 0.35f;
+
+    public float WaterFlow_mps { get; set; } = 0.25f;
+
     public void Validate(Validator v)
     {
         v.InRange(nameof(WaterDepth_m), WaterDepth_m, 0, 2);
         v.InRange(nameof(WaterInset_m), WaterInset_m, 0, 5);
         v.InRange(nameof(WaterRoughness), WaterRoughness, 0, 1);
         v.InRange(nameof(WaterSpecular), WaterSpecular, 0, 1);
+        v.InRange(nameof(WaterRipple), WaterRipple, 0, 3);
+        v.InRange(nameof(WaterFlow_mps), WaterFlow_mps, 0, 5);
     }
 }
 

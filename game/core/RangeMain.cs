@@ -374,6 +374,7 @@ public partial class RangeMain : Node3D, ISimEventListener
         }
 
         _world.Weeds?.ApplyPreset(preset);
+        _world.Trees?.Leaves(preset.LeafDensity, false);
     }
 
     private void SaveAndToast(string message)

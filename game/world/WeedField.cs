@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Pb.Game.Core;
 using Pb.Sim.Collision;
@@ -13,21 +14,22 @@ using SVector3 = System.Numerics.Vector3;
 namespace Pb.Game.World;
 
 /// <summary>
-/// Weeds and dry grass wherever rain falls: crossed cards in one MultiMesh per square of ground (so
-/// they cull), swaying in the wind and shrinking into the ground with distance. Tufts are placed at
-/// load, seeded by the level id: thick on grassland, patchy on dirt and gravel, in a crack network on
-/// asphalt and concrete, and along the foot of walls and props. A tuft goes only where a small sphere
-/// dropped from the sky lands on the ground, so nothing grows indoors except under holes in the roof.
-/// Presentation only: paint and players pass through weeds.
+/// What grows on open ground: the taller plants (presentation.jsonc "weeds": clumps of meadow grass, daisies, ferns,
+/// nettles), and under them the turf itself (<see cref="Turf"/>). A plant is three crossed cards cut from a picture of eight
+/// (made from scanned plants by tools/art/foliage.py; painted in code when the art isn't there), in one MultiMesh per square
+/// of ground (so they cull), swaying in the wind and shrinking into the ground with distance. They're placed at load, seeded
+/// by the level id: what grows where, and how thick, by the ground's material; in a crack network on asphalt and concrete;
+/// and along the foot of walls and props. A plant goes only where a small sphere dropped from the sky lands on the ground, so
+/// nothing grows indoors except under holes in the roof. Presentation only: paint and players pass through them, and as the
+/// sim's sight does too, none stands taller than <see cref="WeedsDef.Tallest_m"/> where people play.
 /// </summary>
 public partial class WeedField : Node3D
 {
-    /// <summary>The atlas holds four tuft variants side by side, each this many pixels wide.</summary>
-    private const int Variants = 4;
+    /// <summary>The picture's cells: four across and two down.</summary>
+    private const int Across = 4, Down = 2;
 
-    private const int CellPx = 128;
-
-    private const int HeightPx = 256;
+    /// <summary>The size of a cell painted in code (px).</summary>
+    private const int CellPx = 128, HeightPx = 256;
 
     /// <summary>Weeds also grow this far past the level bounds, thinning out, so they don't stop at a line.</summary>
     private const float Margin = 24f;
@@ -36,20 +38,6 @@ public partial class WeedField : Node3D
     private const float Clearance = 0.08f;
 
     private const float GroundTop = GroundSurvey.GroundTop;
-
-    /// <summary>
-    /// Variant mix (fine grass, seeding grass, broadleaf weed, wiry weed) and height factor for each kind
-    /// of spot: grassland, other open ground, cracks, and the foot of walls and props.
-    /// </summary>
-    private static readonly float[][] Mix =
-    {
-        new[] { 0.45f, 0.35f, 0.1f, 0.1f },
-        new[] { 0.25f, 0.15f, 0.3f, 0.3f },
-        new[] { 0.3f, 0.1f, 0.35f, 0.25f },
-        new[] { 0.3f, 0.2f, 0.25f, 0.25f },
-    };
-
-    private static readonly float[] HeightFactor = { 1.25f, 0.85f, 0.6f, 1.1f };
 
     /// <summary>The most people the shader pushes the weeds aside for (now, and two points behind each).</summary>
     private const int MaxPushers = 32;
@@ -66,13 +54,10 @@ public partial class WeedField : Node3D
     private float _pushLinger = 1f;
     private Pb.Sim.SimWorld? _sim;
 
-    private enum Site
-    {
-        Grass,
-        Ground,
-        Crack,
-        Edge,
-    }
+    /// <summary>The blades underfoot.</summary>
+    private Turf? _turf;
+
+    private static ImageTexture? _painted;
 
     public int TuftCount { get; private set; }
 
@@ -80,11 +65,11 @@ public partial class WeedField : Node3D
     public Vector2 Wind { get; set; } = new(0.82f, 0.57f);
 
     /// <summary>Weeds over a level; nothing grows where <paramref name="clear"/> says (the worn paths).</summary>
-    public void Build(LevelLayout level, ICollisionWorld world, WeedsDef def, Func<float, float, bool>? clear = null) =>
-        Build(new LevelGround(level, world, clear), (uint)LevelBuilder.StableHash(level.Id), def);
+    public void Build(LevelLayout level, ICollisionWorld world, WeedsDef def, TurfDef turf, Func<float, float, bool>? clear = null) =>
+        Build(new LevelGround(level, world, clear), (uint)LevelBuilder.StableHash(level.Id), def, turf, level.Terrain);
 
     /// <summary>Weeds over any place that can say what its ground is (the training ground's), seeded by <paramref name="seed"/>.</summary>
-    public void Build(IWeedGround ground, uint seed, WeedsDef def)
+    public void Build(IWeedGround ground, uint seed, WeedsDef def, TurfDef? turf = null, Terrain? terrain = null)
     {
         foreach (Node child in GetChildren())
         {
@@ -93,6 +78,8 @@ public partial class WeedField : Node3D
 
         _chunks.Clear();
         _chunkSize = def.ChunkSize_m;
+        // The turf's plan is worked out on another core while this one places the plants (both only ask what the ground is).
+        Task<TurfMap>? plan = turf is null ? null : Task.Run(() => TurfMap.Make(ground, turf, Margin, def.PickupClearance_m * 0.6f));
         var rng = new Pcg32(seed, 0x5EED);
         var placer = new Placer(ground, def, seed);
         var tufts = new List<Tuft>();
@@ -101,8 +88,8 @@ public partial class WeedField : Node3D
         TuftCount = tufts.Count;
 
         _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/weeds.gdshader") };
-        _material.SetShaderParameter("atlas", Atlas(seed));
-        _material.SetShaderParameter("variants", (float)Variants);
+        _material.SetShaderParameter("atlas", ArtFiles.Load<Texture2D>(def.Picture) ?? (_painted ??= Atlas(1u)));
+        _material.SetShaderParameter("cells", new Vector2(Across, Down));
         _material.SetShaderParameter("sway", def.WindSway_m);
         _material.SetShaderParameter("wind_speed", def.WindSpeed);
         _material.SetShaderParameter("gust_size", def.GustSize_m);
@@ -141,16 +128,24 @@ public partial class WeedField : Node3D
                 UseCustomData = true,
                 Mesh = mesh,
             };
-            multimesh.InstanceCount = list.Count;
+            // Handed over in one go (its transform as three rows, its colour and custom data): a call each for a hundred
+            // thousand plants is a good part of a second.
+            var buffer = new float[list.Count * 20];
             for (int i = 0; i < list.Count; i++)
             {
                 Tuft t = list[i];
-                float w = t.Height * def.Width;
+                float w = t.Height * t.Width;
                 Basis basis = Basis.FromEuler(new Vector3(t.TiltX, 0f, t.TiltZ)) * new Basis(Vector3.Up, t.Yaw) * Basis.FromScale(new Vector3(w, t.Height, w));
-                multimesh.SetInstanceTransform(i, new Transform3D(basis, t.Position));
-                multimesh.SetInstanceColor(i, t.Tint);
-                multimesh.SetInstanceCustomData(i, new Color(t.Variant, 0f, 0f, 0f));
+                Span<float> f = buffer.AsSpan(i * 20, 20);
+                (f[0], f[1], f[2], f[3]) = (basis.X.X, basis.Y.X, basis.Z.X, t.Position.X);
+                (f[4], f[5], f[6], f[7]) = (basis.X.Y, basis.Y.Y, basis.Z.Y, t.Position.Y);
+                (f[8], f[9], f[10], f[11]) = (basis.X.Z, basis.Y.Z, basis.Z.Z, t.Position.Z);
+                (f[12], f[13], f[14], f[15]) = (t.Tint.R, t.Tint.G, t.Tint.B, 1f);
+                (f[16], f[17]) = (t.Cell, t.Turf);
             }
+
+            multimesh.InstanceCount = list.Count;
+            multimesh.Buffer = buffer;
 
             var node = new MultiMeshInstance3D
             {
@@ -161,6 +156,14 @@ public partial class WeedField : Node3D
             };
             AddChild(node);
             _chunks.Add((node, list.Count));
+        }
+
+        _turf = null;
+        if (plan is not null && turf is not null)
+        {
+            _turf = new Turf { Name = "Turf" };
+            AddChild(_turf);
+            _turf.Build(plan.GetAwaiter().GetResult(), terrain, turf, Wind, def);
         }
     }
 
@@ -178,6 +181,7 @@ public partial class WeedField : Node3D
         _material?.SetShaderParameter("fade_end", preset.WeedDistance_m);
         _material?.SetShaderParameter("fade_start", preset.WeedDistance_m * 0.7f);
         _drawDistance = preset.WeedDistance_m;
+        _turf?.ApplyPreset(preset);
     }
 
     /// <summary>People in <paramref name="sim"/> push the weeds aside as they go through them, bots too.</summary>
@@ -223,9 +227,11 @@ public partial class WeedField : Node3D
 
         _material.SetShaderParameter(Pushers, _pushers);
         _material.SetShaderParameter(PusherCount, count);
+        _turf?.Material?.SetShaderParameter(Pushers, _pushers);
+        _turf?.Material?.SetShaderParameter(PusherCount, count);
     }
 
-    private readonly record struct Tuft(Vector3 Position, float Height, float Yaw, float TiltX, float TiltZ, int Variant, Color Tint);
+    private readonly record struct Tuft(Vector3 Position, float Height, float Yaw, float TiltX, float TiltZ, float Width, int Cell, float Turf, Color Tint);
 
     /// <summary>
     /// What a weed field needs to know about a place: where to scatter, the ground's material at a point,
@@ -244,6 +250,12 @@ public partial class WeedField : Node3D
         IEnumerable<(List<Vector2> Outline, Vector2 Centre)> Feet();
 
         bool KeepClear(float x, float z, float radius);
+
+        /// <summary>
+        /// The things standing or lying on the ground that turf less than <paramref name="tall"/> high would show through: each
+        /// one's middle, the way its first side runs, and half its sides less a little.
+        /// </summary>
+        IEnumerable<(Vector2 Centre, Vector2 Across, Vector2 Half)> LowThings(float tall) => Array.Empty<(Vector2, Vector2, Vector2)>();
     }
 
     /// <summary>A compound level's ground: the ground survey, the walls, columns and props standing on it, and its pickups.</summary>
@@ -304,6 +316,36 @@ public partial class WeedField : Node3D
             return false;
         }
 
+        public IEnumerable<(Vector2 Centre, Vector2 Across, Vector2 Half)> LowThings(float tall)
+        {
+            foreach (LevelPrimitive p in _level.Primitives)
+            {
+                Aabb bounds = p.Bounds;
+                float ground = _survey.GroundAt(p.Center.X, p.Center.Z);
+                // Floors, steps, slabs and whatever low lies about; a wall or a big prop too, for where it's hollow. Not the
+                // ground's own patches and tracks, nor anything up off the ground.
+                if (p.Role == PrimitiveRole.GroundPatch || !p.Has(PrimitiveFlags.Paint) || bounds.Min.Y > ground + tall || bounds.Max.Y < ground + 0.02f)
+                {
+                    continue;
+                }
+
+                SVector3 up = SVector3.Transform(SVector3.UnitY, p.Rotation), x = SVector3.Transform(SVector3.UnitX, p.Rotation);
+                var across = new Vector2(x.X, x.Z);
+                Vector2 half = new Vector2(p.HalfExtents.X, p.HalfExtents.Z);
+                if (up.Y < 0.95f || across.LengthSquared() < 0.5f)
+                {
+                    across = Vector2.Right;
+                    half = new Vector2(bounds.Max.X - bounds.Min.X, bounds.Max.Z - bounds.Min.Z) * 0.5f;
+                }
+
+                half -= Vector2.One * 0.08f;
+                if (half.X > 0.1f && half.Y > 0.1f)
+                {
+                    yield return (new Vector2(p.Center.X, p.Center.Z), across.Normalized(), half);
+                }
+            }
+        }
+
         /// <summary>The outline of a primitive's foot on the ground (upright boxes and cylinders exactly, anything else by its bounds).</summary>
         private static void Footprint(LevelPrimitive p, List<Vector2> outline)
         {
@@ -348,8 +390,9 @@ public partial class WeedField : Node3D
         private readonly uint _seed;
         private readonly HashSet<string> _cracked;
         private readonly CrackNetwork _network;
-        private readonly HashSet<string> _grass;
-        private readonly Color[] _colors;
+        private readonly Color[] _colors, _dry;
+        private readonly HashSet<string> _dryGround;
+        private readonly Dictionary<string, (WeedPlantDef Plant, float Share)[]> _mixes = new(StringComparer.Ordinal);
 
         public Placer(IWeedGround ground, WeedsDef def, uint seed)
         {
@@ -358,8 +401,14 @@ public partial class WeedField : Node3D
             _seed = seed;
             _cracked = new HashSet<string>(def.CrackMaterials, StringComparer.Ordinal);
             _network = new CrackNetwork(def.CrackSpacing_m, seed);
-            _grass = new HashSet<string>(def.GrassMaterials, StringComparer.Ordinal);
+            _dryGround = new HashSet<string>(def.DryMaterials, StringComparer.Ordinal);
             _colors = def.Colors.Select(c => Color.FromHtml(c)).ToArray();
+            _dry = def.DryColors.Select(c => Color.FromHtml(c)).ToArray();
+            foreach ((string site, Dictionary<string, float> shares) in def.Mix)
+            {
+                float all = shares.Values.Sum();
+                _mixes[site] = shares.Select(s => (def.Plants[s.Key], s.Value / all)).ToArray();
+            }
         }
 
         /// <summary>Tufts over open ground: one chance per cell of a jittered grid, weighted by the ground's density.</summary>
@@ -390,8 +439,7 @@ public partial class WeedField : Node3D
                     float chance = density * cell * cell * Clump(px, pz) * Inside(px, pz) * (crack ? Crack(px, pz) : 1f);
                     if (roll < chance && !NearPickup(px, pz) && OpenGround(px, pz, out float y))
                     {
-                        Site site = crack ? Site.Crack : _grass.Contains(material) ? Site.Grass : Site.Ground;
-                        tufts.Add(Make(px, y, pz, site, ref rng));
+                        tufts.Add(Make(px, y, pz, crack ? WeedsDef.CrackMix : material, material, ref rng));
                     }
                 }
             }
@@ -425,31 +473,41 @@ public partial class WeedField : Node3D
                         float roll = rng.NextFloat();
                         if (roll < 0.15f + 0.85f * Clump(q.X, q.Y) && !NearPickup(q.X, q.Y) && OpenGround(q.X, q.Y, out float y))
                         {
-                            tufts.Add(Make(q.X, y, q.Y, Site.Edge, ref rng));
+                            tufts.Add(Make(q.X, y, q.Y, WeedsDef.EdgeMix, MaterialAt(q.X, q.Y), ref rng));
                         }
                     }
                 }
             }
         }
 
-        private Tuft Make(float x, float y, float z, Site site, ref Pcg32 rng)
+        private Tuft Make(float x, float y, float z, string site, string material, ref Pcg32 rng)
         {
-            float[] mix = Mix[(int)site];
-            float pick = rng.NextFloat();
-            int variant = 0;
-            while (variant < Variants - 1 && pick >= mix[variant])
+            (WeedPlantDef Plant, float Share)[] mix = _mixes.TryGetValue(site, out var found) ? found : _mixes[WeedsDef.OtherMix];
+            // The same plants keep together: which one it is leans on where it is as well as on the deal.
+            float pick = Math.Clamp(ValueNoise(x / _def.DriftSize_m, z / _def.DriftSize_m, _seed + 2) * 1.5f - 0.25f, 0f, 1f);
+            pick = Math.Clamp(Mathf.Lerp(rng.NextFloat(), pick, _def.Drift), 0f, 0.9999f);
+            int k = 0;
+            while (k < mix.Length - 1 && pick >= mix[k].Share)
             {
-                pick -= mix[variant];
-                variant++;
+                pick -= mix[k].Share;
+                k++;
             }
 
-            float height = Mathf.Lerp(_def.HeightMin_m, _def.HeightMax_m, MathF.Pow(rng.NextFloat(), 1.6f)) * HeightFactor[(int)site];
-            Color tint = _colors[(int)(rng.NextUInt() % (uint)_colors.Length)] * rng.Range(0.9f, 1.1f);
+            WeedPlantDef plant = mix[k].Plant;
+            bool beyond = Inside(x, z) < 1f;
+            float height = Mathf.Lerp(plant.Height_m[0], plant.Height_m[1], MathF.Pow(rng.NextFloat(), 1.4f)) * (beyond ? _def.BeyondHeight : 1f);
+            if (site == WeedsDef.CrackMix)
+            {
+                height *= _def.CrackHeight;
+            }
+
+            Color[] colors = plant.Turf > 0f && _dryGround.Contains(material) ? _dry : _colors;
+            Color tint = colors[(int)(rng.NextUInt() % (uint)colors.Length)] * rng.Range(0.9f, 1.1f);
             tint.A = 1f;
             // Sunk a little so the base never shows a seam; the scrubland past the bounds lies 3 cm lower.
-            float sink = Inside(x, z) < 1f ? 0.05f : 0.02f;
+            float sink = beyond ? 0.05f : 0.02f;
             return new Tuft(new Vector3(x, y - sink, z), MathF.Max(height, 0.05f), rng.NextFloat() * Mathf.Tau,
-                rng.Symmetric(0.12f), rng.Symmetric(0.12f), variant, tint.SrgbToLinear());
+                rng.Symmetric(0.12f), rng.Symmetric(0.12f), plant.Width, plant.Cell, plant.Turf, tint.SrgbToLinear());
         }
 
         private string MaterialAt(float x, float z) => _ground.MaterialAt(x, z);
@@ -509,7 +567,7 @@ public partial class WeedField : Node3D
         tool.Begin(Mesh.PrimitiveType.Triangles);
         void V(Vector3 p, float u, float v)
         {
-            float shade = Mathf.Lerp(1f, 0.5f, v);
+            float shade = Mathf.Lerp(1f, 0.72f, v);
             tool.SetNormal(Vector3.Up);
             tool.SetColor(new Color(shade, shade, shade));
             tool.SetUV(new Vector2(u, v));
@@ -532,16 +590,24 @@ public partial class WeedField : Node3D
         return tool.Commit();
     }
 
-    /// <summary>The four tuft variants, painted procedurally (sRGB, with the colour bled into the clear pixels for clean mipmaps).</summary>
+    /// <summary>The eight plants painted in code, for when the picture of them isn't there (sRGB, colour bled into the clear pixels for clean mipmaps).</summary>
     private static ImageTexture Atlas(uint seed)
     {
-        var painter = new TuftPainter(CellPx * Variants, HeightPx, new Pcg32(seed, 0xA71A5));
-        for (int v = 0; v < Variants; v++)
+        const int Cells = Across * Down;
+        var painter = new TuftPainter(CellPx * Cells, HeightPx, new Pcg32(seed, 0xA71A5));
+        for (int v = 0; v < Cells; v++)
         {
             painter.Paint(v, v * CellPx, CellPx);
         }
 
-        Image image = Image.CreateFromData(CellPx * Variants, HeightPx, false, Image.Format.Rgba8, painter.ToBytes(CellPx));
+        // Painted in a row, then the second half moved under the first.
+        Image row = Image.CreateFromData(CellPx * Cells, HeightPx, false, Image.Format.Rgba8, painter.ToBytes(CellPx));
+        Image image = Image.CreateEmpty(CellPx * Across, HeightPx * Down, false, Image.Format.Rgba8);
+        for (int d = 0; d < Down; d++)
+        {
+            image.BlitRect(row, new Rect2I(d * CellPx * Across, 0, CellPx * Across, HeightPx), new Vector2I(0, d * HeightPx));
+        }
+
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
     }

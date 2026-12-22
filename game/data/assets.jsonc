@@ -109,17 +109,18 @@
     {
       "id": "dirt",
       "kind": "texture",
-      "job": "ec5db4ff-06a0-4015-994e-21215cf40696",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat top-down orthographic photo of one ground surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels. Top left: dry packed brown dirt with small pebbles and fine dust, about 3 m across. Top right: loose grey crushed gravel and small stones, about 2 m across. Bottom left: dry patchy yellowed grass and bare earth, neglected scrubland, about 3 m across. Bottom right: old black tar roofing felt covered in fine grey mineral granules, worn and patched, about 2 m across. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ec5db4ff-06a0-4015-994e-21215cf40696.png",
-      "imported": "2026-10-02",
+      "job": "polyhaven/brown_mud_dry",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Brown Mud Dry by Rob Tuytel: mud, dirt, stones, dry, ground",
+      "source": "https://polyhaven.com/a/brown_mud_dry",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/dirt_albedo.jpg",
         "res://art/textures/dirt_normal.jpg",
         "res://art/textures/dirt_roughness.jpg"
       ],
-      "notes": "1024 px, region 0.002778,0.002778,0.488889,0.488889, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.98 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in"
     },
     {
       "id": "gravel",
@@ -139,17 +140,18 @@
     {
       "id": "grass_dry",
       "kind": "texture",
-      "job": "ec5db4ff-06a0-4015-994e-21215cf40696",
-      "generator": "gpt_image_2_5",
-      "prompt": "Material reference sheet: a 2x2 grid of four equal square texture swatches separated by thin straight white lines. Each swatch is a flat top-down orthographic photo of one ground surface filling its square edge to edge, evenly lit by soft overcast daylight, no shadows, no perspective, no objects, no text, no labels. Top left: dry packed brown dirt with small pebbles and fine dust, about 3 m across. Top right: loose grey crushed gravel and small stones, about 2 m across. Bottom left: dry patchy yellowed grass and bare earth, neglected scrubland, about 3 m across. Bottom right: old black tar roofing felt covered in fine grey mineral granules, worn and patched, about 2 m across. Photorealistic, high detail, seamless tileable textures for a video game.",
-      "source": "https://d8j0ntlcm91z4.cloudfront.net/user_39nxVZ3Av8M6nfjlDNFuyHGnYRG/hf_20261002_001238_ec5db4ff-06a0-4015-994e-21215cf40696.png",
-      "imported": "2026-10-02",
+      "job": "polyhaven/forrest_ground_01",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Forest Ground 01 by Rob Tuytel: grass, twigs, forest, leaves, sticks, foliage, dead grass, plant litter, underbrush, underbrush",
+      "source": "https://polyhaven.com/a/forrest_ground_01",
+      "imported": "2026-12-22",
       "files": [
         "res://art/textures/grass_dry_albedo.jpg",
         "res://art/textures/grass_dry_normal.jpg",
         "res://art/textures/grass_dry_roughness.jpg"
       ],
-      "notes": "1024 px, region 0.002778,0.506944,0.488889,0.488889, flatten 0.8, seam band 0.12, normal strength 2, roughness 0.98 ± 0.15"
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
     },
     {
       "id": "roof_felt",
@@ -1351,6 +1353,112 @@
         "res://art/models/arms_normal.jpg"
       ],
       "notes": "14000 triangles for the two, one material"
+    },
+    {
+      "id": "grass_field",
+      "kind": "texture",
+      "job": "ambientcg/Grass004",
+      "generator": "ambientCG (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Grass004, a photographed surface",
+      "source": "https://ambientcg.com/a/Grass004",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/grass_field_albedo.jpg",
+        "res://art/textures/grass_field_normal.jpg",
+        "res://art/textures/grass_field_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.35 baked in"
+    },
+    {
+      "id": "mud",
+      "kind": "texture",
+      "job": "polyhaven/brown_mud_03",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Brown Mud 03 by Rob Tuytel: mud, dirt, stones, dry, ground, soil, wet soil, footprints, earth, muddy surface",
+      "source": "https://polyhaven.com/a/brown_mud_03",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/mud_albedo.jpg",
+        "res://art/textures/mud_normal.jpg",
+        "res://art/textures/mud_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "tree_bark",
+      "kind": "texture",
+      "job": "polyhaven/bark_brown_02",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Bark Brown 02 by Rob Tuytel: bark, tree, forest, knots, wooden knots, tree trunk",
+      "source": "https://polyhaven.com/a/bark_brown_02",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/tree_bark_albedo.jpg",
+        "res://art/textures/tree_bark_normal.jpg",
+        "res://art/textures/tree_bark_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.5 baked in"
+    },
+    {
+      "id": "leaf_clumps",
+      "kind": "texture",
+      "job": "tools/art/foliage.py",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "Four leafy boughs side by side, their leaves laid along twigs: from ambientCG's LeafSet014, LeafSet016, LeafSet024 (CC0)",
+      "source": "tools/art/foliage.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/leaf_clumps.png"
+      ],
+      "notes": "2048 × 512 px with its cut-out in the alpha"
+    },
+    {
+      "id": "leaf_litter",
+      "kind": "texture",
+      "job": "polyhaven/forest_leaves_03",
+      "generator": "Poly Haven (free library)",
+      "licence": "CC0-1.0",
+      "prompt": "Forest Leaves 03 by Rob Tuytel, Dimitrios Savva: leaves, autumn, dry, nature, forest, ground, cover, dirt, debris, brown",
+      "source": "https://polyhaven.com/a/forest_leaves_03",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/leaf_litter_albedo.jpg",
+        "res://art/textures/leaf_litter_normal.jpg",
+        "res://art/textures/leaf_litter_roughness.jpg"
+      ],
+      "notes": "1024 px, the photo's own maps, occlusion 0.4 baked in"
+    },
+    {
+      "id": "undergrowth",
+      "kind": "texture",
+      "job": "tools/art/foliage.py",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "Eight clumps of small plants seen from the side: meadow, seeding, daisies, dandelions, fern, nettles, dock, celandines. From Poly Haven's celandine_01, dandelion_01, fern_02, grass_medium_01, grass_medium_02, nettle_plant, weed_plant_02 and ambientCG's FlowerSet001 (all CC0), planted and drawn in Blender",
+      "source": "tools/art/foliage.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/undergrowth.png"
+      ],
+      "notes": "1024 × 512 px with its cut-out in the alpha"
+    },
+    {
+      "id": "treeline",
+      "kind": "texture",
+      "job": "tools/art/foliage.py",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "A wood's edge from far off, from the game's own picture of boughs (ambientCG's CC0 LeafSet014, 016 and 024)",
+      "source": "tools/art/foliage.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/textures/treeline.png"
+      ],
+      "notes": "2048 × 256 px with its cut-out in the alpha"
     }
   ]
 }

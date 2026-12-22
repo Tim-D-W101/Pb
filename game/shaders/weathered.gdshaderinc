@@ -25,6 +25,8 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D roughness_tex : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
 
+#include "res://shaders/ground_tone.gdshaderinc"
+
 const int PLAIN = 0;
 const int CONCRETE = 1;
 const int BLOCK = 2;
@@ -70,7 +72,8 @@ void vertex() {
 #ifdef EDGE_DITHER
 	// Drawn over the ground it lies on, at the same height (splats and things on the ground stay on top of it).
 	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
-	POSITION.z *= 1.0 + edge_nudge;
+	// The phone's renderer has depth from 1 at the eye to -1 far off, the others from 1 to 0.
+	POSITION.z += edge_nudge * (CURRENT_RENDERER == RENDERER_COMPATIBILITY ? POSITION.z + POSITION.w : POSITION.z);
 #endif
 }
 
@@ -358,11 +361,9 @@ void surface_pattern(vec2 m, vec3 wp, float px, out vec3 col, out float rough, o
 		col = c * (0.88 + 0.24 * fine);
 		h = fine * 0.0008;
 	} else if (pattern == GRASS) {
-		// Dry scrub: green and straw patches at two scales, so it doesn't tile in the distance.
-		float patchy = fbm2(m * 0.6) * 0.6 + fbm2(m * 0.03 + 40.0) * 0.8 - 0.2;
+		// Turf without a photo: blades close by, its colour wandering as the photographed turf's does.
 		float blade = mix(0.5, hash12(floor(m * 90.0)), detail_fade(px, 0.011));
-		col = mix(c, srgb(vec3(0.52, 0.48, 0.32)), smoothstep(0.3, 0.75, patchy)) * (0.82 + 0.34 * blade);
-		col = mix(col, c * 0.6, smoothstep(0.55, 0.8, fbm2(m * 0.12 + 9.0)) * 0.5); // darker clumps
+		col = c * turf_tone(wp.xz) * (0.8 + 0.4 * blade) * (0.86 + 0.28 * noise2(m * 1.7));
 		h = blade * 0.003;
 		rough = 0.98;
 	} else {
@@ -402,7 +403,7 @@ void fragment() {
 	// The rolling ground's cover where it meets other ground (M5.8, TerrainMesh draws it over the ground under it): drawn
 	// where its share at this point (the vertex colour's alpha: 1 at its own grid points, 0 at the others') beats a ragged
 	// threshold, so the edge wanders like a real one instead of following the grid's triangles.
-	float ragged = 0.65 * noise2(world_pos.xz * 1.3) + 0.35 * noise2(world_pos.xz * 4.1 + vec2(17.0, 5.0));
+	float ragged = 0.5 * noise2(world_pos.xz * 1.3) + 0.3 * noise2(world_pos.xz * 4.1 + vec2(17.0, 5.0)) + 0.2 * noise2(world_pos.xz * 15.0 + vec2(3.0, 41.0));
 	if (COLOR.a < mix(0.15, 0.85, ragged)) {
 		discard;
 	}
@@ -413,7 +414,18 @@ void fragment() {
 	float rough;
 	float metal;
 	float h;
-	surface_pattern(m, world_pos, px, col, rough, metal, h);
+	// Level ground with a photo (DIRT, GRAVEL, GRASS or ASPHALT, facing up) takes nothing from the drawn pattern, whose noise
+	// is dear on a phone when the ground is half the screen.
+	bool ground = use_textures && has_roughness_tex && break_up && (pattern == GRASS || pattern == DIRT || pattern == GRAVEL || pattern == ASPHALT) &&
+		world_normal.y > 0.6;
+	if (ground) {
+		col = base_color;
+		rough = roughness_base;
+		metal = metallic_base;
+		h = 0.0;
+	} else {
+		surface_pattern(m, world_pos, px, col, rough, metal, h);
+	}
 
 	// A picture's rows run down it, while the level's UVs run up its walls: v is flipped so photos
 	// stand the right way up (rust and damp run down), and the normal map's green with it below.
@@ -439,12 +451,38 @@ void fragment() {
 			col = texture(albedo_tex, tuv).rgb;
 		}
 		col *= texture_tint;
-		// Broad light and dark patches tens of metres across, so a photo repeating every couple of
-		// metres doesn't read as a grid over a yard or a long wall.
-		col *= mix(0.84, 1.12, fbm2(world_pos.xz * 0.045 + vec2(world_pos.y * 0.03)));
+		if (ground) {
+			// The ground reaches to the horizon, where a photo a couple of metres across shows as a grid however it's
+			// shuffled. Further off its light and dark are taken more and more from the same photo laid out several times
+			// bigger and turned, whose own repeat is too far apart to see (its smallest mipmap is its average), and its
+			// colour wanders with the place (ground_tone.gdshaderinc; the grass on it goes the same way).
+			float far = smoothstep(3.0, 26.0, length(VERTEX));
+			vec2 wide = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * tuv * 0.137;
+			vec3 grey = vec3(0.3, 0.59, 0.11);
+			float swathe = dot(texture(albedo_tex, wide).rgb, grey) / max(dot(textureLod(albedo_tex, wide, 12.0).rgb, grey), 0.004);
+			col *= mix(1.0, clamp(swathe, 0.4, 1.9), 0.25 + 0.45 * far);
+			col *= pattern == GRASS ? turf_tone(world_pos.xz) : soil_tone(world_pos.xz);
+			if (pattern == GRASS) {
+				// Close by you look down between the blades standing on it (Turf), where it's in their shade.
+				col *= mix(0.8, 1.0, smoothstep(1.5, 13.0, length(VERTEX)));
+			}
+			if (pattern == ASPHALT) {
+				// Old tarmac goes grey in the sun, but for where it has been patched with new.
+				float patched = smoothstep(0.66, 0.68, tone_noise(world_pos.xz * 0.16 + vec2(7.0, 31.0)) + 0.05 * tone_noise(world_pos.xz * 3.0));
+				col *= mix(1.42, 0.92, patched);
+			}
+		} else {
+			// Broad light and dark patches tens of metres across, so a photo repeating every couple of
+			// metres doesn't read as a grid over a yard or a long wall.
+			col *= mix(0.84, 1.12, fbm2(world_pos.xz * 0.045 + vec2(world_pos.y * 0.03)));
+		}
 		h = 0.0;
 		if (has_roughness_tex) {
 			rough = look(roughness_tex, tuv, off_a, off_b, blend).r;
+			if (ground) {
+				// Open ground is all grain: a low sun along it would shine off a photo's smoother patches like a wet floor.
+				rough = mix(rough, 1.0, pattern == GRASS ? 0.8 : 0.5) * mix(1.0, roughness_base, 0.6);
+			}
 		}
 	}
 
@@ -479,6 +517,10 @@ void fragment() {
 		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 	}
 
+#ifdef EDGE_DITHER
+	// A track's ruts are darker than the rest of it (GroundEdges).
+	col *= COLOR.rgb;
+#endif
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
 	METALLIC = clamp(metal, 0.0, 1.0);

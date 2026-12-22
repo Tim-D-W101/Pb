@@ -672,7 +672,7 @@ public partial class LevelMain : Node3D, ISimEventListener
 
         clock.Lap("starts");
         foreach (LevelBuilder.Part next in _world.BuildInParts(_level, new MaterialLibrary(_level.Materials), preset.AmbientProbes, _view.Horizon, _view.Woods,
-                     _view.TerrainView, _view.LightingAt(_level.Id).Rooms))
+                     _view.TerrainView, _view.GroundEdges, _view.LightingAt(_level.Id).Rooms))
         {
             LoadPart part = next switch
             {
@@ -733,7 +733,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         Lap("worn paths");
         _weeds = new WeedField { Name = "Weeds", Wind = _view.GroundWind };
         AddChild(_weeds);
-        _weeds.Build(_level, _sim.Collision, _view.Weeds, paths.Clear);
+        _weeds.Build(_level, _sim.Collision, _view.Weeds, _view.Turf, paths.Clear);
         Lap("weeds");
         _weeds.Follow(_sim);
         paths.Draw(_level, _sim.Collision, _view.WornPaths);
@@ -1142,7 +1142,7 @@ public partial class LevelMain : Node3D, ISimEventListener
         {
             var tour = new ViewpointTour { Name = "ViewpointTour" };
             AddChild(tour);
-            tour.Start(_level.Viewpoints, _hud, _player.ViewModel, _view.Camera.FarClip_m);
+            tour.Start(_level.Viewpoints, _hud, _player.ViewModel, _view.Camera.FarClip_m, _level.GroundAt);
         }
         else if (_botMatch)
         {
@@ -3255,7 +3255,7 @@ public partial class LevelMain : Node3D, ISimEventListener
             _autoScale?.Reset(scale);
         }
 
-        _world.ViewScale(preset.ViewScale);
+        _world.ApplyPreset(preset);
         _weeds.ApplyPreset(preset);
         GD.Print(RenderInfo.Line(GetViewport()) + $"; preset {preset.Name}");
         DressWhatsShown(preset);

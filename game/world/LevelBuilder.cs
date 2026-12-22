@@ -62,11 +62,30 @@ public partial class LevelBuilder : Node3D
     /// <summary>How many trees stand out beyond the level (<see cref="Woods"/>).</summary>
     public int TreeCount { get; private set; }
 
-    /// <summary>The level's own woods (Thornwick's stands), if it has any.</summary>
+    /// <summary>How many sprigs of leaves stand out of its hedges (<see cref="Hedges"/>).</summary>
+    public int HedgeSprigs { get; private set; }
+
+    /// <summary>The level's own woods (Thornwick's stands), if it has any, and its hedges' leaves.</summary>
     private Woods? _stands;
 
-    /// <summary>The level's own woods drawn out to <paramref name="scale"/> of their ranges (the graphics preset's view scale).</summary>
-    public void ViewScale(float scale) => _stands?.ViewScale(scale);
+    /// <summary>The woods out beyond the level.</summary>
+    private Woods? _copses;
+
+    /// <summary>
+    /// The woods as a graphics preset has them: the level's own drawn out to its view scale's share of their ranges, and how
+    /// many of their leaves, and whether those cast shadows.
+    /// </summary>
+    public void ApplyPreset(GraphicsPresetDef preset)
+    {
+        _stands?.ViewScale(preset.ViewScale);
+        _stands?.Leaves(preset.LeafDensity, preset.LeafShadows && preset.Shadows);
+        _copses?.Leaves(preset.LeafDensity, false);
+    }
+
+    /// <summary>What lies round a level past its bounds: scrub, or the field it's in when its own ground is grass.</summary>
+    public static string Surroundings(LevelLayout level) => level.GroundMaterial.Id == FieldMaterial ? FieldMaterial : SurroundingsMaterial;
+
+    private const string FieldMaterial = "grass_field";
 
     /// <summary>Where rain runs off the buildings' and walls' details down their faces, for <see cref="RunOff"/>.</summary>
     public List<Drip> Drips { get; } = new();
@@ -86,9 +105,9 @@ public partial class LevelBuilder : Node3D
     /// templates (<see cref="LevelLayout.Buildings"/>).
     /// </summary>
     public void Build(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null, WoodsDef? woods = null,
-        TerrainViewDef? terrainView = null, RoomLightDef? rooms = null)
+        TerrainViewDef? terrainView = null, GroundEdgesDef? edges = null, RoomLightDef? rooms = null)
     {
-        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView, rooms))
+        foreach (Part _ in BuildInParts(level, materials, ambientProbes, horizon, woods, terrainView, edges, rooms))
         {
         }
     }
@@ -112,7 +131,7 @@ public partial class LevelBuilder : Node3D
     /// been run to its end.
     /// </summary>
     public IEnumerable<Part> BuildInParts(LevelLayout level, MaterialLibrary materials, bool ambientProbes = true, HorizonDef? horizon = null,
-        WoodsDef? woods = null, TerrainViewDef? terrainView = null, RoomLightDef? rooms = null)
+        WoodsDef? woods = null, TerrainViewDef? terrainView = null, GroundEdgesDef? edges = null, RoomLightDef? rooms = null)
     {
         _terrainView = terrainView;
         var clock = new Pb.Game.Core.LoadClock();
@@ -230,21 +249,24 @@ public partial class LevelBuilder : Node3D
         if (woods is not null)
         {
             Pb.Sim.Collision.Aabb b = level.Bounds;
-            var trees = new Woods { Name = "Woods" };
+            var trees = _copses = new Woods { Name = "Woods" };
             AddChild(trees);
             trees.Build(new Rect2(b.Min.X, b.Min.Z, b.Max.X - b.Min.X, b.Max.Z - b.Min.Z), StableHash(level.Id), woods, level.Scenery);
             TreeCount = trees.TreeCount;
-            if (level.Trees.Count > 0)
-            {
-                // The level's own woods, where the sim has their trunks.
-                var stands = _stands = new Woods { Name = "Stands" };
-                AddChild(stands);
-                stands.BuildStands(level.Trees, woods);
-                TreeCount += stands.TreeCount;
-            }
+            // The level's own woods, where the sim has their trunks, and its hedges' leaves.
+            var stands = _stands = new Woods { Name = "Stands" };
+            AddChild(stands);
+            stands.BuildStands(level.Trees, woods);
+            TreeCount += stands.TreeCount;
+            HedgeSprigs = Hedges.Build(stands, level, woods);
         }
 
         clock.Lap("horizon and woods");
+        if (edges is not null)
+        {
+            TerrainTriangles += GroundEdges.Build(this, level, render, _materials, edges);
+        }
+
         BuildMeshes(render);
         clock.Lap("meshes");
         BuildCollision(level);
@@ -287,7 +309,7 @@ public partial class LevelBuilder : Node3D
 
         // The playable ground, plus scrubland reaching well past where fog swallows it (the sky below
         // the horizon is fog-coloured, so there's no visible edge).
-        int grass = FindMaterial(level, SurroundingsMaterial, level.GroundMaterial.Index);
+        int grass = FindMaterial(level, Surroundings(level), level.GroundMaterial.Index);
         if (level.Terrain is { } terrain)
         {
             // The rolling ground over the level, and the scrubland round it (not under it, where it would show in the dips).

@@ -28,9 +28,9 @@ public partial class ViewpointTour : Node
     private int _viewFrames;
     private const int SettleFrames = 3;
 
-    public void Start(IReadOnlyList<Viewpoint> viewpoints, Hud hud, Node3D viewModel, float farClip)
+    public void Start(IReadOnlyList<Viewpoint> viewpoints, Hud hud, Node3D viewModel, float farClip, System.Func<float, float, float>? ground = null)
     {
-        _views = Args.Value("--views") is { } custom ? ParseViews(custom) : viewpoints;
+        _views = Args.Value("--views") is { } custom ? ParseViews(custom, Args.Has("--views-on-ground") ? ground : null) : viewpoints;
         _framesPerView = Args.Ticks("--shots", 40) ?? 40;
         hud.Visible = false;
         viewModel.Visible = false; // drawn with its own projection, so it would show through any camera
@@ -81,8 +81,8 @@ public partial class ViewpointTour : Node
         _frame++;
     }
 
-    /// <summary>Viewpoints from <c>--views</c>: <c>x,y,z,yaw,pitch</c> or <c>x,y,z&gt;tx,ty,tz</c>, separated by <c>;</c>.</summary>
-    private static List<Viewpoint> ParseViews(string text)
+    /// <summary>Viewpoints from <c>--views</c>: <c>x,y,z,yaw,pitch</c> or <c>x,y,z&gt;tx,ty,tz</c>, separated by <c>;</c>; with <c>--views-on-ground</c> their heights are above the ground there (rolling levels).</summary>
+    private static List<Viewpoint> ParseViews(string text, System.Func<float, float, float>? ground)
     {
         var views = new List<Viewpoint>();
         foreach (string item in text.Split(';', System.StringSplitOptions.RemoveEmptyEntries | System.StringSplitOptions.TrimEntries))
@@ -95,10 +95,12 @@ public partial class ViewpointTour : Node
                 continue;
             }
 
+            from[1] += ground?.Invoke(from[0], from[2]) ?? 0f;
             var position = new System.Numerics.Vector3(from[0], from[1], from[2]);
             float yaw, pitch;
             if (halves.Length > 1 && Numbers(halves[1]) is { Length: >= 3 } to)
             {
+                to[1] += ground?.Invoke(to[0], to[2]) ?? 0f;
                 // Yaw 0 faces −Z and positive yaw turns left; positive pitch looks up.
                 var d = new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
                 yaw = Mathf.Atan2(-d.X, -d.Z);
