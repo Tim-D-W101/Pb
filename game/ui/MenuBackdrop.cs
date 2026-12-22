@@ -45,6 +45,7 @@ public partial class MenuBackdrop : Node3D
         }
 
         GraphicsPresetDef preset = view.Graphics.Effective(settings.GraphicsPreset, settings.Graphics);
+        LightingDef light = view.LightingAt(level.Id, PresentationDef.MenuPlace);
         var environment = new WorldEnvironment { Name = "WorldEnvironment", Environment = new Godot.Environment() };
         var sun = new DirectionalLight3D { Name = "Sun", ShadowEnabled = true };
         var collision = new CollisionWorld();
@@ -57,7 +58,7 @@ public partial class MenuBackdrop : Node3D
             {
                 watch.Start();
                 AddChild(world);
-                world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods);
+                world.Build(level, new MaterialLibrary(level.Materials), preset.AmbientProbes, view.Horizon, view.Woods, rooms: light.Rooms);
                 level.BuildCollision(collision);
             },
             () =>
@@ -127,8 +128,8 @@ public partial class MenuBackdrop : Node3D
             {
                 AddChild(environment);
                 AddChild(sun);
-                Atmosphere.ApplyLighting(environment, sun, view.Lighting);
-                Atmosphere.ApplyPreset(environment, sun, GetViewport(), preset);
+                Atmosphere.ApplyLighting(environment, sun, light);
+                Atmosphere.ApplyPreset(environment, sun, GetViewport(), preset, view.Graphics.CornerShading);
                 Atmosphere.ApplyRenderScale(GetViewport(), settings.RenderScale, view.Graphics);
                 _camera = new Camera3D { Name = "Camera", Fov = _def.Fov_deg, Near = 0.1f, Far = view.Camera.FarClip_m };
                 AddChild(_camera);
