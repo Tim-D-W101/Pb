@@ -253,7 +253,7 @@ public partial class VehicleViews : Node3D
 
         int end = name.IndexOf(':');
         return int.TryParse(name.AsSpan(8, (end < 0 ? name.Length : end) - 8), out int i) && i >= 0 && i < _views.Count
-            ? new SplatAnchor(_views[i].Body, CullMask: RenderLayer)
+            ? new SplatAnchor(_views[i].Body, _views[i].Look is null ? 0f : _def.SplatReach_m, RenderLayer)
             : null;
     }
 

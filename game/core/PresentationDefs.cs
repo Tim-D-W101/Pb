@@ -5530,6 +5530,9 @@ public sealed class VehicleViewDef : IValidatable
 
     public float ArmLength_m { get; set; } = 0.36f;
 
+    /// <summary>How far in from the box that stops the paint the model's surface may lie for a splat to reach it (as on a character's model).</summary>
+    public float SplatReach_m { get; set; }
+
     /// <summary>The driver's elbows from their seat (out, up, behind): the model's hands on the wheel have their forearms come from there.</summary>
     public float[] Elbow_m { get; set; } = { 0.3f, 0.3f, 0f };
 
@@ -5576,6 +5579,7 @@ public sealed class VehicleViewDef : IValidatable
         v.InRange(nameof(BrakeLampGlow), BrakeLampGlow, 0, 20);
         v.InRange(nameof(ArmSpread_m), ArmSpread_m, 0, 0.3);
         v.InRange(nameof(ArmLength_m), ArmLength_m, 0.05, 2);
+        v.InRange(nameof(SplatReach_m), SplatReach_m, 0, 0.5);
         if (ArmPivot_m.Length != 3)
         {
             v.Error(nameof(ArmPivot_m), "needs three numbers: right, up, and in from the wheel");
