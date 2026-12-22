@@ -11,14 +11,16 @@ using Pb.Sim.Vehicles;
 namespace Pb.Game.World;
 
 /// <summary>
-/// The vehicles as you see and walk into them (Phase 5; M5.7 their handling): each a buggy built in code — a tub of
-/// panels on a tube frame, a roll cage, two seats, a steering wheel and four wheels on dampers — posed from the sim's
-/// <see cref="VehicleSet"/> smoothly between ticks, leaning and pitching as the sim has it. Each wheel rides the ground
-/// under it on its spring (found from the drawn pose, so they never float or sink), turns as far as the sim steers it and
-/// rolls (or spins, or locks) as the sim has it; the steering wheel turns with the front wheels; the back tyres throw up
-/// what they run on (dust, grass, mud, rubber smoke) as they roll and scrub. An <see cref="AnimatableBody3D"/> box moves
-/// with each, for walking into. A buggy is drawn on a render layer of its own, so paint that hits it stays on it as it
-/// drives off, and paint on the ground never lands on it.
+/// The vehicles as you see and walk into them (Phase 5; M5.7 their handling): each a buggy — the model built by
+/// tools/art/vehicles (Phase 8), in a paint colour and with a number of its own, its headlamps lit while someone's aboard
+/// and its tail lamps as it brakes; or, without the art, one built in code: a tub of panels on a tube frame, a roll cage,
+/// two seats, a steering wheel and four wheels on dampers — posed from the sim's <see cref="VehicleSet"/> smoothly between
+/// ticks, leaning and pitching as the sim has it. Each wheel rides the ground under it on its spring (found from the drawn
+/// pose, so they never float or sink), turns as far as the sim steers it and rolls (or spins, or locks) as the sim has it;
+/// the steering wheel turns with the front wheels; the back tyres throw up what they run on (dust, grass, mud, rubber
+/// smoke) as they roll and scrub. An <see cref="AnimatableBody3D"/> box moves with each, for walking into. A buggy is drawn
+/// on a render layer of its own, so paint that hits it stays on it as it drives off, and paint on the ground never lands on
+/// it.
 /// </summary>
 public partial class VehicleViews : Node3D
 {
@@ -31,6 +33,9 @@ public partial class VehicleViews : Node3D
     private const float RimRadius = 0.185f;
 
     private const float GripAngle = 1.05f;
+
+    /// <summary>The model's hands reach this far round the rim either way (rad) before the wheel slips through them.</summary>
+    private const float HandsTurn = 0.8f;
 
     private readonly List<View> _views = new();
     private VehicleSet? _vehicles;
@@ -58,6 +63,16 @@ public partial class VehicleViews : Node3D
         /// many for its dampers, which with five buggies in a place was a fifth of everything a phone was asked to draw.
         /// </summary>
         public required MultiMesh Wheels, Dampers;
+
+        /// <summary>The model's suspension arms, an upper and a lower to each wheel; null for the one built in code.</summary>
+        public MultiMesh? Arms;
+
+        /// <summary>The model's own material (its paint, number and lamps), and how its lamps were last lit.</summary>
+        public ShaderMaterial? Look;
+        public float Head = -1f, Tail = -1f;
+
+        /// <summary>Your own hands on the steering wheel, seen from the driver's seat: the left, the right; null without the model.</summary>
+        public MeshInstance3D? LeftHand, RightHand;
 
         /// <summary>How long each back tyre has thrown nothing up (s): its sprays aren't drawn once what they threw has gone.</summary>
         public readonly float[] Quiet = { 60f, 60f };
@@ -97,19 +112,25 @@ public partial class VehicleViews : Node3D
         int paint = Material("steel_yellow", "steel_painted"), frame = Material("steel_painted", "steel_painted");
         int rubber = Material("tyre_rubber", "steel_painted"), hub = Material("steel_galvanised", "steel_painted");
         int seat = Material("plastic_black", "steel_painted"), floor = Material("car_body", "steel_painted");
-        var meshes = new Dictionary<string, (ArrayMesh Body, ArrayMesh Wheel, ArrayMesh Steering, ArrayMesh Damper)>(StringComparer.Ordinal);
+        var meshes = new Dictionary<string, (Mesh Body, Mesh Wheel, Mesh Steering, Mesh Damper)>(StringComparer.Ordinal);
+        VehicleModel? model = VehicleModel.Load(_def.Model, "body", "wheel", "steering", "damper", "arm", "hand");
+        // What isn't painted a colour of its own (the wheels, arms and dampers) is one material for them all.
+        ShaderMaterial? plain = model?.Material(Colors.White);
         Texture2D soft = SoftDot();
         for (int i = 0; i < _vehicles.Count; i++)
         {
             VehicleParams p = _vehicles[i].Params;
             if (!meshes.TryGetValue(p.Id, out var mesh))
             {
-                mesh = (BuildBody(p, materials, paint, frame, seat, floor), BuildWheel(p, materials, rubber, hub), BuildSteering(materials, frame, seat),
-                    BuildDamper(materials, frame, hub));
+                mesh = model is not null
+                    ? (model.Part("body")!, model.Part("wheel")!, model.Part("steering")!, model.Part("damper")!)
+                    : (BuildBody(p, materials, paint, frame, seat, floor), BuildWheel(p, materials, rubber, hub), BuildSteering(materials, frame, seat),
+                        BuildDamper(materials, frame, hub));
                 meshes[p.Id] = mesh;
             }
 
-            var body = new MeshInstance3D { Name = $"Vehicle{i}", Mesh = mesh.Body, Layers = RenderLayer };
+            ShaderMaterial? look = model?.Material(_def.PaintColors.Count > 0 ? Color.FromHtml(_def.PaintColors[i % _def.PaintColors.Count]) : Colors.White, i % 16);
+            var body = new MeshInstance3D { Name = $"Vehicle{i}", Mesh = mesh.Body, Layers = RenderLayer, MaterialOverride = look };
             AddChild(body);
             float bottom = 0.15f;
             var wall = new AnimatableBody3D { Name = $"VehicleBody{i}", SyncToPhysics = false, TopLevel = true };
@@ -123,7 +144,7 @@ public partial class VehicleViews : Node3D
             // (The steering wheel is inside the cage, over the floor pan: no shadow of its own.)
             steering.AddChild(new MeshInstance3D
             {
-                Name = "Wheel", Mesh = mesh.Steering, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Name = "Wheel", Mesh = mesh.Steering, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = plain,
             });
             body.AddChild(steering);
             // Its wheels and its dampers, each four placed in the body's frame and drawn at once. Their box is where the
@@ -138,13 +159,28 @@ public partial class VehicleViews : Node3D
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh.Damper, InstanceCount = VehicleState.WheelCount, CustomAabb = reach,
             };
-            body.AddChild(new MultiMeshInstance3D { Name = "Wheels", Multimesh = wheels, Layers = RenderLayer });
+            body.AddChild(new MultiMeshInstance3D { Name = "Wheels", Multimesh = wheels, Layers = RenderLayer, MaterialOverride = plain });
             // (A damper is a thin strut up under the arch: its shadow was never seen.)
             body.AddChild(new MultiMeshInstance3D
             {
-                Name = "Dampers", Multimesh = dampers, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Name = "Dampers", Multimesh = dampers, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = plain,
             });
-            var view = new View { Body = body, Wall = wall, Steering = steering, Wheels = wheels, Dampers = dampers };
+            var view = new View { Body = body, Wall = wall, Steering = steering, Wheels = wheels, Dampers = dampers, Look = look };
+            if (model is not null)
+            {
+                view.Arms = new MultiMesh
+                {
+                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = model.Part("arm"), InstanceCount = 2 * VehicleState.WheelCount, CustomAabb = reach,
+                };
+                body.AddChild(new MultiMeshInstance3D
+                {
+                    Name = "Arms", Multimesh = view.Arms, Layers = RenderLayer, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = plain,
+                });
+                view.LeftHand = Hand("LeftHand", model, plain!);
+                view.RightHand = Hand("RightHand", model, plain!);
+                body.AddChild(view.LeftHand);
+                body.AddChild(view.RightHand);
+            }
 
             for (int k = 0; k < 2; k++)
             {
@@ -281,13 +317,74 @@ public partial class VehicleViews : Node3D
         }
 
         VehicleState v = _vehicles[i];
-        Transform3D wheel = Drawn(i, alpha) * SteeringFrame(v.Params) * new Transform3D(new Basis(Vector3.Up, v.Steer * _def.SteeringRatio), Vector3.Zero);
-        // The rim lies in the wheel's x-z plane; its top is toward −z (up and ahead, the column tilted back).
-        left = wheel * new Vector3(-MathF.Sin(GripAngle) * RimRadius, 0f, -MathF.Cos(GripAngle) * RimRadius);
-        right = wheel * new Vector3(MathF.Sin(GripAngle) * RimRadius, 0f, -MathF.Cos(GripAngle) * RimRadius);
+        // The rim lies in the wheel's x-z plane; its top is toward −z (up and ahead, the column tilted back). The hands go
+        // round with it so far, then let it slip through: a full lock would have them crossed over and upside down.
+        Transform3D wheel = Drawn(i, alpha) * SteeringFrame(v.Params) * new Transform3D(new Basis(Vector3.Up, HandsRound(v)), Vector3.Zero);
+        left = wheel * OnRim(-1f);
+        right = wheel * OnRim(1f);
         column = -wheel.Basis.Y.Normalized();
         return true;
     }
+
+    /// <summary>How far round the rim the hands have gone with the wheel (rad, positive to the left).</summary>
+    private float HandsRound(VehicleState v) => HandsTurn * MathF.Tanh(v.Steer * _def.SteeringRatio / HandsTurn);
+
+    /// <summary>A hand's grip on the rim in the wheel's frame: <paramref name="side"/> −1 the left, 1 the right.</summary>
+    private static Vector3 OnRim(float side) => new(side * MathF.Sin(GripAngle) * RimRadius, 0f, -MathF.Cos(GripAngle) * RimRadius);
+
+    /// <summary>
+    /// Your own hands on vehicle <paramref name="i"/>'s steering wheel as you see them from the driver's seat: the left
+    /// while you drive, the right too while the marker's on its sling. −1 for no vehicle. Nothing without the model.
+    /// </summary>
+    public void ShowHands(int i, bool left, bool right)
+    {
+        for (int k = 0; k < _views.Count; k++)
+        {
+            View view = _views[k];
+            if (view.LeftHand is null || view.RightHand is null || _vehicles is null)
+            {
+                continue;
+            }
+
+            view.LeftHand.Visible = k == i && left;
+            view.RightHand.Visible = k == i && right;
+            if (k == i)
+            {
+                view.LeftHand.Transform = HandFrame(_vehicles[k], -1f);
+                view.RightHand.Transform = HandFrame(_vehicles[k], 1f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A hand on the rim in the body's frame (the model's right hand, mirrored for the left): closed round the rim where
+    /// it holds it, rolled about it so the forearm comes back toward the driver's elbow.
+    /// </summary>
+    private Transform3D HandFrame(VehicleState v, float side)
+    {
+        VehicleParams p = v.Params;
+        Transform3D wheel = SteeringFrame(p) * new Transform3D(new Basis(Vector3.Up, HandsRound(v)), Vector3.Zero);
+        Vector3 grip = wheel * OnRim(side);
+        // The hand's frame: x along the rim, −z out from the wheel's middle, y up the column to the driver.
+        Vector3 outward = (grip - wheel.Origin).Normalized(), up = wheel.Basis.Y.Normalized();
+        Vector3 rim = outward.Cross(up);
+        var hand = new Basis(rim, up, -outward);
+        SeatParams seat = p.Seats[p.DriverSeat];
+        var elbow = new Vector3(seat.At.X + side * _def.Elbow_m[0], seat.At.Y + _def.Elbow_m[1], -seat.At.Z + _def.Elbow_m[2]);
+        // Where the elbow is about the rim (from up the column round toward the wheel's middle), and where the model's is.
+        Vector3 to = hand.Inverse() * (elbow - grip);
+        float roll = Mathf.Clamp(Mathf.Atan2(to.Z, to.Y) - ModelForearm, -HandsRoll, HandsRoll);
+        return new Transform3D(new Basis(rim, roll) * hand * Basis.FromScale(new Vector3(side, 1f, 1f)), grip);
+    }
+
+    /// <summary>The way the model's forearm leaves the rim (rad from up the column toward the wheel's middle), and the most a hand rolls about the rim.</summary>
+    private const float ModelForearm = 0.81f, HandsRoll = 0.6f;
+
+    private static MeshInstance3D Hand(string name, VehicleModel model, Material look) => new()
+    {
+        Name = name, Mesh = model.Part("hand"), MaterialOverride = look, Layers = RenderLayer, Visible = false,
+        CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+    };
 
     public override void _Process(double delta) => Place((float)Engine.GetPhysicsInterpolationFraction(), (float)delta);
 
@@ -326,7 +423,16 @@ public partial class VehicleViews : Node3D
                 // wheel ahead, a negative turn about +X.
                 Vector3 hubAt = WheelAt(p, w, pressed);
                 float spin = Mathf.Lerp(view.PreviousSpin[w], view.Spin[w], alpha);
-                view.Wheels.SetInstanceTransform(w, new Transform3D(new Basis(Vector3.Up, w < 2 ? v.Steer : 0f) * new Basis(Vector3.Right, -spin), hubAt));
+                Basis turned = new Basis(Vector3.Up, w < 2 ? v.Steer : 0f) * new Basis(Vector3.Right, -spin);
+                if (view.Arms is { } arms)
+                {
+                    // The model's wheel has its face to the right: turned about for the left side.
+                    turned = w % 2 == 0 ? turned * new Basis(Vector3.Up, Mathf.Pi) : turned;
+                    arms.SetInstanceTransform(2 * w, ArmFrame(w, hubAt, -1f));
+                    arms.SetInstanceTransform(2 * w + 1, ArmFrame(w, hubAt, 1f));
+                }
+
+                view.Wheels.SetInstanceTransform(w, new Transform3D(turned, hubAt));
                 if (DamperFrame(p, w, hubAt) is { } strut)
                 {
                     view.Dampers.SetInstanceTransform(w, strut);
@@ -340,7 +446,45 @@ public partial class VehicleViews : Node3D
 
             // The steering wheel turns with the front wheels (positive steer, to the left: anticlockwise to the driver).
             view.Steering.Transform = SteeringFrame(p) * new Transform3D(new Basis(Vector3.Up, v.Steer * _def.SteeringRatio), Vector3.Zero);
+            Light(view, v);
         }
+    }
+
+    /// <summary>The model's lamps: the headlamps and a low tail lamp while there's anyone aboard, the tail lamps up as it brakes.</summary>
+    private void Light(View view, VehicleState v)
+    {
+        if (view.Look is null)
+        {
+            return;
+        }
+
+        bool aboard = false;
+        foreach (int who in v.Occupants)
+        {
+            aboard |= who >= 0;
+        }
+
+        float head = aboard ? _def.HeadLampGlow : 0f;
+        float tail = !aboard ? 0f : v.Braking > 0.05f || v.Handbrake ? _def.BrakeLampGlow : _def.TailLampGlow;
+        if (head != view.Head || tail != view.Tail)
+        {
+            view.Look.SetShaderParameter("head_lamps", view.Head = head);
+            view.Look.SetShaderParameter("tail_lamps", view.Tail = tail);
+        }
+    }
+
+    /// <summary>
+    /// A suspension arm of the model in the body's frame, from its pivots on the frame out to the wheel's hub, the upper
+    /// (<paramref name="level"/> 1) or the lower (−1), drawn out to reach it as the wheel rides up and down.
+    /// </summary>
+    private Transform3D ArmFrame(int w, Vector3 hub, float level)
+    {
+        float side = w % 2 == 0 ? -1f : 1f, lift = level * _def.ArmSpread_m;
+        var pivot = new Vector3(side * _def.ArmPivot_m[0], _def.ArmPivot_m[1] + lift, hub.Z);
+        Vector3 along = hub + new Vector3(-side * _def.ArmPivot_m[2], lift, 0f) - pivot;
+        float length = along.Length();
+        Vector3 x = along / length, z = x.Cross(Vector3.Up).Normalized();
+        return new Transform3D(new Basis(x * (length / _def.ArmLength_m), z.Cross(x), z), pivot);
     }
 
     /// <summary>Wheel <paramref name="w"/>'s middle in the body's frame with its spring pressed <paramref name="pressed"/> m.</summary>

@@ -716,6 +716,23 @@
       "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
     },
     {
+      "id": "buggy",
+      "kind": "model",
+      "job": "tools/art/vehicles/build.py buggy",
+      "generator": "made for this game",
+      "licence": "CC0-1.0",
+      "prompt": "The woodsball buggy: a two-seat side-by-side on a tube frame, its wheels, steering wheel, arms and dampers parts of their own. Modelled and painted by script; the grain of its surfaces comes from CC0 photographs off ambientCG (DiamondPlate009, Fabric045, Leaking001, Leather027, Metal009, Metal012, Metal046B, Metal061A, PaintedMetal004, PaintedMetal012, Rubber004, Rust002, Rust004, Rust009, Scratches003, Scratches005, SurfaceImperfections003, SurfaceImperfections013, Ground048).",
+      "source": "tools/art/vehicles/build.py",
+      "imported": "2026-12-22",
+      "files": [
+        "res://art/models/buggy.glb",
+        "res://art/models/buggy_albedo.jpg",
+        "res://art/models/buggy_normal.jpg",
+        "res://art/models/buggy_masks.jpg"
+      ],
+      "notes": "Its parts named; the masks picture holds the vehicle's own paint (red), roughness (green) and metal (blue)."
+    },
+    {
       "id": "marker",
       "kind": "model",
       "job": "5e6212b4-2f41-411c-b6d4-d276d6d958d1",

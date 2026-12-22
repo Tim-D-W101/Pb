@@ -5507,6 +5507,32 @@ public sealed class VehicleViewDef : IValidatable
     /// <summary>The steering wheel turns this many times as far as the front wheels do.</summary>
     public float SteeringRatio { get; set; }
 
+    /// <summary>The model built by tools/art/vehicles (the shape built in code without the art), and the colours it's painted, one vehicle after another.</summary>
+    [Optional]
+    public string Model { get; set; } = "";
+
+    public List<string> PaintColors { get; set; } = new();
+
+    /// <summary>How brightly its lamps glow (1 is white paper in the sun): the headlamps, the tail lamps, and the tail lamps braking.</summary>
+    public float HeadLampGlow { get; set; }
+
+    public float TailLampGlow { get; set; }
+
+    public float BrakeLampGlow { get; set; }
+
+    /// <summary>
+    /// The model's suspension arms: where they pivot (right of its middle and up, and how far in from the wheel's middle
+    /// they end), how far above and below that the upper and lower ones are, and how long the model's arm is.
+    /// </summary>
+    public float[] ArmPivot_m { get; set; } = { 0.3f, 0.39f, 0.125f };
+
+    public float ArmSpread_m { get; set; }
+
+    public float ArmLength_m { get; set; } = 0.36f;
+
+    /// <summary>The driver's elbows from their seat (out, up, behind): the model's hands on the wheel have their forearms come from there.</summary>
+    public float[] Elbow_m { get; set; } = { 0.3f, 0.3f, 0f };
+
     /// <summary>The tyres' spray: so many bits at most from each back wheel at once, each lasting so long (s).</summary>
     public int SprayAmount { get; set; }
 
@@ -5545,6 +5571,29 @@ public sealed class VehicleViewDef : IValidatable
         v.InRange(nameof(EngineShake_m), EngineShake_m, 0, 0.02);
         v.InRange(nameof(GroundShake_m), GroundShake_m, 0, 0.05);
         v.InRange(nameof(SteeringRatio), SteeringRatio, 1, 20);
+        v.InRange(nameof(HeadLampGlow), HeadLampGlow, 0, 20);
+        v.InRange(nameof(TailLampGlow), TailLampGlow, 0, 20);
+        v.InRange(nameof(BrakeLampGlow), BrakeLampGlow, 0, 20);
+        v.InRange(nameof(ArmSpread_m), ArmSpread_m, 0, 0.3);
+        v.InRange(nameof(ArmLength_m), ArmLength_m, 0.05, 2);
+        if (ArmPivot_m.Length != 3)
+        {
+            v.Error(nameof(ArmPivot_m), "needs three numbers: right, up, and in from the wheel");
+        }
+
+        if (Elbow_m.Length != 3)
+        {
+            v.Error(nameof(Elbow_m), "needs three numbers: out, up and behind");
+        }
+
+        foreach (string color in PaintColors)
+        {
+            if (!Godot.Color.HtmlIsValid(color))
+            {
+                v.Error(nameof(PaintColors), $"'{color}' isn't a colour");
+            }
+        }
+
         v.InRange(nameof(SprayAmount), SprayAmount, 1, 512);
         v.InRange(nameof(SprayLifetime_s), SprayLifetime_s, 0.1, 10);
         v.InRange(nameof(DustFrom_mps), DustFrom_mps, 0, 50);
