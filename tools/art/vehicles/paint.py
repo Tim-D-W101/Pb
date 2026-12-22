@@ -227,7 +227,10 @@ class Canvas:
         own = self.mask / np.maximum(whole.mean(1), 1e-4)
         colour = np.clip(whole, 0.0, 1.0) * (1.0 - corner + corner * np.clip(self.shade, 0, 1))[:, None]
         srgb = np.where(colour < 0.0031308, colour * 12.92, 1.055 * np.maximum(colour, 1e-6) ** (1 / 2.4) - 0.055)
-        masks = np.stack([own, np.clip(self.rough, 0.04, 1.0), self.metal], 1)
+        # How much of its own paint shows is kept as 1 - √(what covers it), which the shader squares back: the graphics card's
+        # compressed pictures have only 32 steps of red, and one step short of full showed as pale blocks on black paint.
+        shown = 1 - np.sqrt(np.clip(1 - own, 0, 1))
+        masks = np.stack([shown, np.clip(self.rough, 0.04, 1.0), self.metal], 1)
         return tuple(self._fill(a) for a in (srgb, self.normals() * 0.5 + 0.5, np.clip(masks, 0, 1)))
 
     def _fill(self, values):

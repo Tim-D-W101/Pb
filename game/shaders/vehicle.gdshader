@@ -34,7 +34,9 @@ void vertex() {
 void fragment() {
 	vec3 look = texture(albedo_tex, UV).rgb;
 	vec3 masks = texture(masks_tex, UV).rgb;
-	ALBEDO = look * mix(vec3(1.0), paint, masks.r);
+	// Red is 1 - the root of what covers its own paint (paint.py says why).
+	float covered = (1.0 - masks.r) * (1.0 - masks.r);
+	ALBEDO = look * mix(paint, vec3(1.0), covered);
 	ROUGHNESS = masks.g;
 	METALLIC = masks.b;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
