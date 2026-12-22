@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using Pb.Game.Ballistics;
 using Pb.Game.Core;
@@ -178,6 +179,16 @@ public partial class CharacterVisual : Node3D
                     if (_marker is not null)
                     {
                         MarkerModel.Dress(_marker, marker, jersey, characters!.TeamGlow);
+                        foreach (MeshInstance3D mesh in MarkerModel.Meshes(_marker).ToList())
+                        {
+                            float unit = 1f;
+                            for (Node3D? node = mesh; node is not null; node = node.GetParent() as Node3D)
+                            {
+                                unit *= node.Transform.Basis.Scale.X;
+                            }
+
+                            ShadowShape.Behind(mesh, marker.Model, unit);
+                        }
                     }
                 }
             }
@@ -791,6 +802,17 @@ public partial class CharacterVisual : Node3D
     /// <summary>Draws <paramref name="geometry"/> as the character is drawn: all of it, or only its shadow.</summary>
     private void Draw(GeometryInstance3D geometry)
     {
+        if (geometry is ShadowShape)
+        {
+            return;
+        }
+
+        if (ShadowShape.Of(geometry) is { } shape)
+        {
+            shape.Alone = _shadowOnly;
+            return;
+        }
+
         if (!_drawn.TryGetValue(geometry, out var was))
         {
             _drawn[geometry] = was = (geometry.CastShadow, geometry.Visible);

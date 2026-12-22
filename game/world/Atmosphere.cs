@@ -1,5 +1,6 @@
 using Godot;
 using Pb.Game.Core;
+using Pb.Game.Player;
 
 namespace Pb.Game.World;
 
@@ -139,6 +140,7 @@ public static class Atmosphere
         };
         sun.DirectionalShadowBlendSplits = p.ShadowBlend;
         viewport.MeshLodThreshold = p.LodThreshold_px;
+        ShadowShape.Use(p.PlayerShadowCell_m);
         RenderingServer.DirectionalShadowAtlasSetSize(p.ShadowSize, true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)p.ShadowFilter);
         viewport.AnisotropicFilteringLevel = (Viewport.AnisotropicFiltering)p.Anisotropy;

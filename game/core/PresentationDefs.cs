@@ -2132,6 +2132,13 @@ public sealed class GraphicsPresetDef : IValidatable
     [Optional]
     public float LodThreshold_px { get; set; } = 1f;
 
+    /// <summary>
+    /// The size of cube (m) a player's shape is simplified to for casting their shadow (<c>ShadowShape</c>): no finer than the
+    /// shadow map's own dots; 0 has the players cast their own.
+    /// </summary>
+    [Optional]
+    public float PlayerShadowCell_m { get; set; }
+
     /// <summary>Whether the level is drawn in 3D behind the main menu (off on a phone: it'd keep the GPU busy in the menus).</summary>
     [Optional]
     public bool MenuBackdrop { get; set; } = true;
@@ -2164,6 +2171,7 @@ public sealed class GraphicsPresetDef : IValidatable
         v.InRange(nameof(ViewScale), ViewScale, 0.2, 2);
         v.InRange(nameof(LeafDensity), LeafDensity, 0.1, 1);
         v.InRange(nameof(LodThreshold_px), LodThreshold_px, 0, 32);
+        v.InRange(nameof(PlayerShadowCell_m), PlayerShadowCell_m, 0, 0.2);
     }
 }
 

@@ -441,11 +441,12 @@
       // rendering_method.mobile; on some phones Vulkan has drawn only the interface over a grey view): one shadow split,
       // small and near; no ambient occlusion, bounced light, reflections, fog volumes, glow or sunbeams; the woods drawn to
       // 60 % of their range and their detail dropped sooner; a quarter of the weeds, nearer; nothing lying on the ground,
-      // no old paint; and no 3D scene behind the menus.
+      // no old paint; the players' shadows cast by a plain shape of each, its points 5 cm apart (their own cost more than
+      // the players did); and no 3D scene behind the menus.
       { "name": "mobile", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
         "ambientProbes": true, "shadowSize": 1024, "shadowDistance_m": 40, "shadowSplits": 1, "shadowFilter": 0, "msaa": 0, "screenAa": "none",
         "weedDensity": 0.25, "weedDistance_m": 18, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false,
-        "oldPaint": false, "viewScale": 0.6, "leafDensity": 0.42, "lodThreshold_px": 4, "menuBackdrop": false },
+        "oldPaint": false, "viewScale": 0.6, "leafDensity": 0.42, "lodThreshold_px": 6, "playerShadowCell_m": 0.05, "menuBackdrop": false },
       { "name": "low", "ssao": false, "ssil": false, "sdfgi": false, "volumetricFog": false, "ssr": false, "glow": false,
         "ambientProbes": true, "shadowSize": 2048, "shadowDistance_m": 60, "shadowFilter": 1, "msaa": 0, "screenAa": "fxaa",
         "weedDensity": 0.35, "weedDistance_m": 28, "leafDensity": 0.6, "lightShafts": 0, "dust": false, "windowLights": false, "groundDetail": false, "oldPaint": false },

@@ -139,7 +139,8 @@ again when they don't: Settings, Video, on at first on a phone. Scripted runs dr
 `--mobile-bench` on a Thornwick Woods run measures the mobile preset against `graphics.mobileBudget` as the run quits: drawn
 (`--rendering-method gl_compatibility --rendering-driver opengl3_es`) it counts draw calls and triangles, headless it times
 the game's own work a frame (`--bench-hide=NAME,...` hides nodes to see what they cost). `tools/ci/mobile-bench.sh godot`
-runs CI's four (the vehicle demo's drive and a team round, each drawn on Mesa's OpenGL ES and timed headless).
+runs CI's six (the vehicle demo's drive, a team round and a front line on the farm, each drawn on Mesa's OpenGL ES and timed
+headless); a drawn one names the views its heaviest frames were seen from, as `--views` takes them.
 
 Playing with others from the command line (Phase 4; the menu's Play with others does the same):
 - **Hosting and joining:** `-- --host` (on `--port=N`, with `--password=WORD`) or `-- --join=ADDRESS`, as `--name=NAME`

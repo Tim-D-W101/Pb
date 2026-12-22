@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Pb.Game.Ballistics;
 using Pb.Game.Core;
@@ -136,6 +137,13 @@ public partial class CharacterModel : Node3D
             {
                 model.Attachment(bone);
             }
+        }
+
+        foreach (MeshInstance3D mesh in MarkerModel.Meshes(instance).Where(m => m.Skin is not null).ToList())
+        {
+            // The mesh has its own units, which its binds take to the bones'.
+            int bone = mesh.Skin.GetBindName(0).IsEmpty ? mesh.Skin.GetBindBone(0) : skeleton.FindBone(mesh.Skin.GetBindName(0));
+            ShadowShape.Behind(mesh, path, unit * (skeleton.GetBoneGlobalRest(bone) * mesh.Skin.GetBindPose(0)).Basis.Scale.X);
         }
 
         return model;

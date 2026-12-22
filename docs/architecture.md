@@ -2491,6 +2491,13 @@ Getting on a ladder from above, the sim turns a player round and slings the mark
 jumped 79 cm in a frame, behind the back. The drawn body now takes `characters.ladderTurn_s` over it, the hands going to the
 rails meanwhile; and a refill broken off and begun again eases from where the hand had got to (`refillEase_s`).
 
+**A phone's players cast plain shadows** (`ShadowShape`, a preset's `playerShadowCell_m`). A front line on the farm puts eight
+players in one yard, and the simplest version Godot can make of a man of 30,000 triangles still has 8,000 to 10,000: a
+seventh of all the triangles a frame drew were players' shadows, more than the players themselves, into a map whose dots
+are 8 cm apart. On the mobile preset each man's shadow is now cast by a shape of its own: his mesh with the points in each
+5 cm cube drawn together to their middle, some 2,800 triangles, on the same bones, and his marker's likewise (300).
+CI's phone benchmark plays that front line too, and says where its heaviest frames were seen from.
+
 ### 21.6 The Sports Ground
 
 `levels/sports_ground.jsonc`: a 36 × 45 m field with two layouts as places. The bunkers are kit props drawn by
